@@ -385,4 +385,8 @@ select test.fails('owner não altera o próprio acesso',
   format($$select public.update_member(%L, null, 'revoked')$$, (select id from public.tenant_users where user_id = test.uid('owner.a@t.local'))), '42501');
 
 call test.su();
+insert into auth.users(email, raw_user_meta_data) values ('novo@t.local', '{"full_name":"  Ana Nova ","phone":"(11) 98888-7777"}');
+select test.ok('perfil criado automaticamente no cadastro',
+  (select full_name = 'Ana Nova' and phone = '11988887777' from public.profiles where id = test.uid('novo@t.local')));
+
 select count(*) as testes_aprovados from test.results where ok;
