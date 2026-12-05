@@ -1,0 +1,138 @@
+import { useEffect, useState } from 'react'
+import { Trash2 } from 'lucide-react'
+import { publicAssetUrl, supabase } from '@/lib/supabase'
+import { useTenant } from '@/lib/tenant'
+import { useData } from '@/lib/useData'
+import { money, PAYMENT_METHODS, phoneMask } from '@/lib/format'
+import { Button, Card, Checkbox, Field, Input, PageHeader, Select, Spinner, Textarea, useToast } from '@/components/ui'
+import { FeatureGate, useAction } from '@/components/gates'
+import { uploadImage } from './Menu'
+
+interface S { tenant_id: string; description: string | null; logo_path: string | null; cover_path: string | null; primary_color: string
+  address_line: string | null; neighborhood: string | null; city: string | null; state: string | null; zip: string | null
+  accepts_delivery: boolean; accepts_pickup: boolean; min_order_value: number; default_delivery_fee: number; estimated_minutes: number
+  is_open_override: boolean | null; opening_hours: Record<string, [string, string][]>; payment_methods: string[]; whatsapp_template: string | null }
+interface Zone { id?: string; name: string; fee: number; min_order_value: number; estimated_minutes: number | null; is_active: boolean }
+const DAYS: [string, string][] = [['mon', 'Segunda'], ['tue', 'Terça'], ['wed', 'Quarta'], ['thu', 'Quinta'], ['fri', 'Sexta'], ['sat', 'Sábado'], ['sun', 'Domingo']]
+
+export default function SettingsPage() {
+  return <FeatureGate permission="settings.view"><Inner /></FeatureGate>
+}
+
+function Inner() {
+  const t = useTenant()
+  const run = useAction()
+  const toast = useToast()
+  const tid = t.tenant.tenant_id
+  const canEdit = t.hasPermission('settings.edit')
+  const settings = useData<S>(() => supabase.from('tenant_settings').select('*').eq('tenant_id', tid).single(), [tid])
+  const tenant = useData<{ name: string; whatsapp: string | null; email: string | null; phone: string | null }>(() =>
+    supabase.from('tenants').select('name, whatsapp, email, phone').eq('id', tid).single(), [tid])
+  const zones = useData<Zone[]>(() => supabase.from('delivery_zones').select('*').eq('tenant_id', tid).order('sort_order').order('name'), [tid])
+  const [s, setS] = useState<S | null>(null)
+  const [info, setInfo] = useState({ name: '', whatsapp: '', email: '', phone: '' })
+  const [zs, setZs] = useState<Zone[]>([])
+  useEffect(() => { if (settings.data) setS(settings.data) }, [settings.data])
+  useEffect(() => { if (tenant.data) setInfo({ name: tenant.data.name, whatsapp: tenant.data.whatsapp ?? '', email: tenant.data.email ?? '', phone: tenant.data.phone ?? '' }) }, [tenant.data])
+  useEffect(() => { if (zones.data) setZs(zones.data) }, [zones.data])
+
+  if (!s) return <Spinner />
+  async function save() {
+    if (!s) return
+    const { tenant_id: _ignored, ...rest } = s
+    void _ignored
+    const a = await run(() => supabase.from('tenant_settings').update(rest).eq('tenant_id', tid).select())
+    const b = await run(() => supabase.from('tenants').update({ name: info.name, whatsapp: info.whatsapp.replace(/\D/g, '') ? (info.whatsapp.replace(/\D/g, '').length <= 11 ? '55' : '') + info.whatsapp.replace(/\D/g, '') : null,
+      email: info.email || null, phone: info.phone.replace(/\D/g, '') || null }).eq('id', tid).select())
+    if (a && b) toast('Configurações salvas')
+  }
+  async function saveZones() {
+    for (const z of zs) {
+      const payload = { tenant_id: tid, name: z.name, fee: Number(z.fee), min_order_value: Number(z.min_order_value || 0), estimated_minutes: z.estimated_minutes || null, is_active: z.is_active }
+      if (!z.name.trim()) continue
+      await run(() => z.id ? supabase.from('delivery_zones').update(payload).eq('id', z.id).select() : supabase.from('delivery_zones').insert(payload).select())
+    }
+    toast('Regiões salvas'); zones.reload()
+  }
+  async function img(kind: 'logo' | 'cover', f?: File) {
+    if (!f) return
+    try { const p = await uploadImage(tid, f, kind); setS({ ...s!, [kind === 'logo' ? 'logo_path' : 'cover_path']: p }) } catch (e) { toast((e as Error).message, 'error') }
+  }
+  const hours = s.opening_hours ?? {}
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Configurações" subtitle={`Loja pública: ${location.origin}/${t.tenant.slug}`} actions={canEdit && <Button onClick={save}>Salvar alterações</Button>} />
+      <fieldset disabled={!canEdit} className="space-y-5">
+        <Card title="Estabelecimento">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Nome"><Input value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} /></Field>
+            <Field label="WhatsApp de pedidos"><Input value={phoneMask(info.whatsapp.replace(/^55(?=\d{10,11}$)/, ''))} onChange={(e) => setInfo({ ...info, whatsapp: e.target.value })} /></Field>
+            <Field label="E-mail"><Input type="email" value={info.email} onChange={(e) => setInfo({ ...info, email: e.target.value })} /></Field>
+            <Field label="Telefone"><Input value={info.phone} onChange={(e) => setInfo({ ...info, phone: e.target.value })} /></Field>
+          </div>
+          <div className="mt-3"><Field label="Descrição na loja"><Textarea value={s.description ?? ''} onChange={(e) => setS({ ...s, description: e.target.value })} /></Field></div>
+        </Card>
+        <Card title="Identidade visual">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Cor principal"><Input type="color" value={s.primary_color} onChange={(e) => setS({ ...s, primary_color: e.target.value.toUpperCase() })} className="h-10 p-1" /></Field>
+            <Field label="Logo">{s.logo_path && <img src={publicAssetUrl(s.logo_path)!} alt="Logo atual" className="mb-2 size-16 rounded-lg object-cover" />}
+              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => img('logo', e.target.files?.[0])} className="text-sm" /></Field>
+            <Field label="Capa">{s.cover_path && <img src={publicAssetUrl(s.cover_path)!} alt="Capa atual" className="mb-2 h-16 w-full rounded-lg object-cover" />}
+              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => img('cover', e.target.files?.[0])} className="text-sm" /></Field>
+          </div>
+        </Card>
+        <Card title="Endereço">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div className="sm:col-span-2"><Field label="Endereço"><Input value={s.address_line ?? ''} onChange={(e) => setS({ ...s, address_line: e.target.value })} /></Field></div>
+            <Field label="Bairro"><Input value={s.neighborhood ?? ''} onChange={(e) => setS({ ...s, neighborhood: e.target.value })} /></Field>
+            <Field label="Cidade"><Input value={s.city ?? ''} onChange={(e) => setS({ ...s, city: e.target.value })} /></Field>
+          </div>
+        </Card>
+        <Card title="Pedidos e entrega">
+          <div className="flex flex-wrap gap-5">
+            <Checkbox label="Faz entregas" checked={s.accepts_delivery} onChange={(v) => setS({ ...s, accepts_delivery: v })} />
+            <Checkbox label="Aceita retirada" checked={s.accepts_pickup} onChange={(v) => setS({ ...s, accepts_pickup: v })} />
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <Field label="Pedido mínimo (R$)"><Input type="number" step="0.01" value={s.min_order_value} onChange={(e) => setS({ ...s, min_order_value: Number(e.target.value) })} /></Field>
+            <Field label="Taxa de entrega padrão (R$)" hint="Usada quando não há regiões cadastradas"><Input type="number" step="0.01" value={s.default_delivery_fee} onChange={(e) => setS({ ...s, default_delivery_fee: Number(e.target.value) })} /></Field>
+            <Field label="Tempo estimado (min)"><Input type="number" value={s.estimated_minutes} onChange={(e) => setS({ ...s, estimated_minutes: Number(e.target.value) })} /></Field>
+          </div>
+          <fieldset className="mt-3"><legend className="text-sm font-medium text-stone-700">Formas de pagamento aceitas</legend>
+            <div className="mt-1 flex flex-wrap gap-4">{Object.entries(PAYMENT_METHODS).map(([k, v]) => (
+              <Checkbox key={k} label={v} checked={s.payment_methods.includes(k)} onChange={(c) => setS({ ...s, payment_methods: c ? [...s.payment_methods, k] : s.payment_methods.filter((x) => x !== k) })} />))}</div></fieldset>
+        </Card>
+        <Card title="Horário de funcionamento">
+          <Field label="Status da loja"><Select value={s.is_open_override === null ? 'auto' : s.is_open_override ? 'open' : 'closed'}
+            onChange={(e) => setS({ ...s, is_open_override: e.target.value === 'auto' ? null : e.target.value === 'open' })}>
+            <option value="auto">Seguir horários abaixo</option><option value="open">Forçar aberta</option><option value="closed">Forçar fechada</option></Select></Field>
+          <div className="mt-3 space-y-2">{DAYS.map(([k, label]) => {
+            const r = hours[k]?.[0]
+            return <div key={k} className="grid grid-cols-[90px_auto_1fr_1fr] items-center gap-2 text-sm">
+              <span>{label}</span>
+              <input type="checkbox" aria-label={`Abre ${label}`} className="accent-stone-900" checked={!!r} onChange={(e) => setS({ ...s, opening_hours: { ...hours, [k]: e.target.checked ? [['18:00', '23:00']] : [] } })} />
+              <Input type="time" aria-label={`Abertura ${label}`} disabled={!r} value={r?.[0] ?? ''} onChange={(e) => setS({ ...s, opening_hours: { ...hours, [k]: [[e.target.value, r?.[1] ?? '23:00']] } })} />
+              <Input type="time" aria-label={`Fechamento ${label}`} disabled={!r} value={r?.[1] ?? ''} onChange={(e) => setS({ ...s, opening_hours: { ...hours, [k]: [[r?.[0] ?? '18:00', e.target.value]] } })} />
+            </div>
+          })}</div>
+          <p className="mt-2 text-xs text-stone-500">Sem nenhum dia marcado, a loja é considerada sempre aberta. Horários que passam da meia-noite são aceitos.</p>
+        </Card>
+        <Card title="Regiões e taxas de entrega" actions={canEdit && <><Button variant="ghost" onClick={() => setZs([...zs, { name: '', fee: 0, min_order_value: 0, estimated_minutes: null, is_active: true }])}>Adicionar</Button><Button variant="secondary" onClick={saveZones}>Salvar regiões</Button></>}>
+          {zs.length === 0 ? <p className="text-sm text-stone-500">Sem regiões: a taxa padrão é usada.</p> : (
+            <div className="space-y-2">{zs.map((z, i) => (
+              <div key={z.id ?? i} className="grid grid-cols-[1fr_100px_110px_auto_auto] items-end gap-2">
+                <Field label="Bairro/região"><Input value={z.name} onChange={(e) => setZs(zs.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} /></Field>
+                <Field label="Taxa"><Input type="number" step="0.01" value={z.fee} onChange={(e) => setZs(zs.map((x, j) => j === i ? { ...x, fee: Number(e.target.value) } : x))} /></Field>
+                <Field label="Mínimo"><Input type="number" step="0.01" value={z.min_order_value} onChange={(e) => setZs(zs.map((x, j) => j === i ? { ...x, min_order_value: Number(e.target.value) } : x))} /></Field>
+                <Checkbox label="Ativa" checked={z.is_active} onChange={(v) => setZs(zs.map((x, j) => j === i ? { ...x, is_active: v } : x))} />
+                <Button variant="ghost" aria-label="Remover região" onClick={async () => { if (z.id) await run(() => supabase.from('delivery_zones').delete().eq('id', z.id!)); setZs(zs.filter((_, j) => j !== i)) }}><Trash2 className="size-4" /></Button>
+              </div>))}
+              <p className="text-xs text-stone-500">Exemplo: {zs[0]?.name || 'Centro'} — {money(zs[0]?.fee ?? 0)}</p>
+            </div>
+          )}
+        </Card>
+      </fieldset>
+    </div>
+  )
+}

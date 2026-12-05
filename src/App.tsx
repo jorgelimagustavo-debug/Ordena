@@ -1,0 +1,137 @@
+import { lazy, Suspense, type ReactNode } from 'react'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
+import { AuthProvider, useAuth } from '@/lib/auth'
+import { TenantProvider } from '@/lib/tenant'
+import { supabaseConfigured } from '@/lib/supabase'
+import { Spinner, ToastProvider } from '@/components/ui'
+import { ActionProvider } from '@/components/gates'
+import { AppShell } from '@/components/AppShell'
+
+const Landing = lazy(() => import('@/pages/public/Landing'))
+const Login = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.Login })))
+const Signup = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.Signup })))
+const ResetPassword = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.ResetPassword })))
+const Onboarding = lazy(() => import('@/pages/public/Onboarding'))
+const TenantPicker = lazy(() => import('@/pages/public/TenantPicker'))
+const Storefront = lazy(() => import('@/pages/public/Storefront'))
+const OrderTracking = lazy(() => import('@/pages/public/OrderTracking'))
+
+const Dashboard = lazy(() => import('@/pages/app/Dashboard'))
+const Orders = lazy(() => import('@/pages/app/Orders'))
+const Kitchen = lazy(() => import('@/pages/app/Kitchen'))
+const Deliveries = lazy(() => import('@/pages/app/Deliveries'))
+const CourierPanel = lazy(() => import('@/pages/app/CourierPanel'))
+const Menu = lazy(() => import('@/pages/app/Menu'))
+const Combos = lazy(() => import('@/pages/app/Combos'))
+const Promotions = lazy(() => import('@/pages/app/Promotions'))
+const Coupons = lazy(() => import('@/pages/app/Coupons'))
+const Inventory = lazy(() => import('@/pages/app/Inventory'))
+const Customers = lazy(() => import('@/pages/app/Customers'))
+const Crm = lazy(() => import('@/pages/app/Crm'))
+const Financial = lazy(() => import('@/pages/app/Financial'))
+const Reports = lazy(() => import('@/pages/app/Reports'))
+const Analytics = lazy(() => import('@/pages/app/Analytics'))
+const Team = lazy(() => import('@/pages/app/Team'))
+const SettingsPage = lazy(() => import('@/pages/app/Settings'))
+const Subscription = lazy(() => import('@/pages/app/Subscription'))
+
+const MasterShell = lazy(() => import('@/pages/master/MasterShell'))
+const MasterDashboard = lazy(() => import('@/pages/master/MasterDashboard'))
+const MasterTenants = lazy(() => import('@/pages/master/Tenants'))
+const MasterTenantDetail = lazy(() => import('@/pages/master/TenantDetail'))
+const MasterPlans = lazy(() => import('@/pages/master/Plans'))
+const MasterSimulator = lazy(() => import('@/pages/master/Simulator'))
+const MasterAudit = lazy(() => import('@/pages/master/Audit'))
+const MasterSettings = lazy(() => import('@/pages/master/PlatformSettings'))
+
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { session, loading } = useAuth()
+  if (loading) return <Spinner />
+  if (!session) return <Navigate to={`/entrar?next=${encodeURIComponent(location.pathname)}`} replace />
+  return <>{children}</>
+}
+
+function RequirePlatform({ children }: { children: ReactNode }) {
+  const { ctx, loading } = useAuth()
+  if (loading || !ctx) return <Spinner />
+  // A interface apenas esconde; o banco recusa qualquer RPC administrativa de não-admins.
+  if (!ctx.platform_role) return <Navigate to="/app" replace />
+  return <>{children}</>
+}
+
+function TenantRoute() {
+  const { slug } = useParams()
+  const { ctx } = useAuth()
+  if (!ctx) return <Spinner />
+  const m = ctx.memberships.find((x) => x.slug === slug)
+  if (!m) return <Navigate to="/app" replace />
+  return (
+    <TenantProvider key={m.tenant_id} tenant={m}>
+      <ActionProvider upgradePath={`/app/${m.slug}/assinatura`}><Outlet /></ActionProvider>
+    </TenantProvider>
+  )
+}
+
+function NotConfigured() {
+  return (
+    <div className="mx-auto max-w-lg p-8">
+      <h1 className="text-lg font-semibold">Configuração pendente</h1>
+      <p className="mt-2 text-sm text-stone-600">Defina VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY (veja DEPLOYMENT.md).</p>
+    </div>
+  )
+}
+
+export default function App() {
+  if (!supabaseConfigured) return <NotConfigured />
+  return (
+    <BrowserRouter>
+      <ToastProvider>
+        <AuthProvider>
+          <Suspense fallback={<Spinner />}>
+            <Routes>
+              <Route path="/" element={<Landing />} />
+              <Route path="/entrar" element={<Login />} />
+              <Route path="/cadastro" element={<Signup />} />
+              <Route path="/redefinir-senha" element={<ResetPassword />} />
+              <Route path="/pedido/:token" element={<OrderTracking />} />
+              <Route path="/onboarding" element={<RequireAuth><Onboarding /></RequireAuth>} />
+              <Route path="/app" element={<RequireAuth><TenantPicker /></RequireAuth>} />
+              <Route path="/app/:slug" element={<RequireAuth><TenantRoute /></RequireAuth>}>
+                <Route element={<AppShell />}>
+                  <Route index element={<Dashboard />} />
+                  <Route path="pedidos" element={<Orders />} />
+                  <Route path="cozinha" element={<Kitchen />} />
+                  <Route path="entregas" element={<Deliveries />} />
+                  <Route path="minhas-entregas" element={<CourierPanel />} />
+                  <Route path="cardapio" element={<Menu />} />
+                  <Route path="combos" element={<Combos />} />
+                  <Route path="promocoes" element={<Promotions />} />
+                  <Route path="cupons" element={<Coupons />} />
+                  <Route path="estoque" element={<Inventory />} />
+                  <Route path="clientes" element={<Customers />} />
+                  <Route path="crm" element={<Crm />} />
+                  <Route path="financeiro" element={<Financial />} />
+                  <Route path="relatorios" element={<Reports />} />
+                  <Route path="analises" element={<Analytics />} />
+                  <Route path="equipe" element={<Team />} />
+                  <Route path="configuracoes" element={<SettingsPage />} />
+                  <Route path="assinatura" element={<Subscription />} />
+                </Route>
+              </Route>
+              <Route path="/master" element={<RequireAuth><RequirePlatform><MasterShell /></RequirePlatform></RequireAuth>}>
+                <Route index element={<MasterDashboard />} />
+                <Route path="estabelecimentos" element={<MasterTenants />} />
+                <Route path="estabelecimentos/:id" element={<MasterTenantDetail />} />
+                <Route path="planos" element={<MasterPlans />} />
+                <Route path="simulador" element={<MasterSimulator />} />
+                <Route path="auditoria" element={<MasterAudit />} />
+                <Route path="configuracoes" element={<MasterSettings />} />
+              </Route>
+              <Route path="/:slug" element={<Storefront />} />
+            </Routes>
+          </Suspense>
+        </AuthProvider>
+      </ToastProvider>
+    </BrowserRouter>
+  )
+}
