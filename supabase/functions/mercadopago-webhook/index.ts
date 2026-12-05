@@ -16,6 +16,10 @@ Deno.serve(async (req) => {
   const type = body.type ?? url.searchParams.get('type') ?? url.searchParams.get('topic')
   const dataId = String(url.searchParams.get('data.id') ?? body.data?.id ?? '')
   if (type !== 'payment' || !dataId) return new Response('ignored', { status: 200 })
+  if (!Deno.env.get('MP_WEBHOOK_SECRET') || !Deno.env.get('MP_ACCESS_TOKEN')) {
+    console.error('Mercado Pago não configurado: defina MP_WEBHOOK_SECRET e MP_ACCESS_TOKEN')
+    return new Response('not configured', { status: 503 }) // o Mercado Pago reenvia depois
+  }
   if (!(await verifySignature(req, dataId))) return new Response('invalid signature', { status: 401 })
 
   const svc = serviceClient()

@@ -139,7 +139,7 @@ function SimTenant({ tenantId, plans, onChanged, toast }: { tenantId: string; pl
         </Card>
         <Card title="Registro da simulação">
           <ul className="max-h-72 space-y-1 overflow-y-auto text-xs">{log.map((l, i) => <li key={i} className="break-all">{l}</li>)}
-            {ov.data.events.slice(0, 15).map((e) => <li key={e.id} className="text-stone-500">{dateTime(e.created_at)} · {e.type}{e.to_status ? ` → ${e.to_status}` : ''}</li>)}</ul>
+            {ov.data.events.slice(0, 15).map((e, i) => <li key={`${e.created_at}-${i}`} className="text-stone-500">{dateTime(e.created_at)} · {e.type}{e.to_status ? ` → ${e.to_status}` : ''}</li>)}</ul>
         </Card>
       </div>
       <Card title="6. Matriz de permissões (plano × papel)" actions={<Button variant="secondary" onClick={testUsers}>Criar usuários de teste por papel</Button>}>

@@ -13,6 +13,11 @@ describe('format', () => {
   it('whatsappUrl codifica mensagem', () => {
     expect(whatsappUrl('+55 (41) 99999-0000', 'Olá #1')).toBe('https://wa.me/5541999990000?text=Ol%C3%A1%20%231')
   })
+  it('whatsappUrl adiciona o código do Brasil quando falta', () => {
+    expect(whatsappUrl('(41) 99999-0000', 'x')).toBe('https://wa.me/5541999990000?text=x')
+    expect(whatsappUrl('41 3333-4444', 'x')).toBe('https://wa.me/554133334444?text=x')
+    expect(whatsappUrl('041999990000', 'x')).toBe('https://wa.me/5541999990000?text=x')
+  })
 })
 
 describe('parseEngineError', () => {

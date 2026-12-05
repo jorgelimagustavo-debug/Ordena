@@ -1,7 +1,8 @@
 # Implantação
 
 ## 1. Supabase
-**Recomendado: um projeto novo** (o "Projeto 02" tem o protótipo MJ Food Connect com `profiles` incompatível).
+Projeto em uso: **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1), separado do "Projeto 02" (protótipo MJ Food Connect).
+Migrations 0001–0014 e as 4 Edge Functions já estão aplicadas nele. Para recriar em outro projeto:
 
 ```bash
 supabase link --project-ref <ref-do-projeto-novo>
@@ -31,8 +32,10 @@ Depois:
   ```
 
 ## 2. Vercel
-Projeto com framework Vite, build `npm run build`, saída `dist`. Variáveis:
-`VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (Production e Preview).
+Projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES) já criado: Vite, `npm ci`, `npm run build`, saída `dist`,
+com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (chaves públicas) em Production/Preview/Development.
+Falta conectar o repositório GitHub (Settings → Git) para os deploys automáticos. Depois do primeiro deploy,
+usar a URL de produção em `APP_URL`/`APP_ORIGINS` (secrets das Edge Functions) e em Auth → URL Configuration.
 
 ## 3. Testes locais
 ```bash
@@ -45,3 +48,8 @@ npm run typecheck && npm test && npm run build
 npm run test:db
 ```
 (`test:db` usa Postgres 16 local em `/usr/lib/postgresql/16/bin`.)
+
+Ponta a ponta contra um Supabase de homologação (nunca produção com clientes):
+```bash
+QA_USERS_FILE=/caminho/fora-do-repo/qa-users.json npm run test:e2e
+```

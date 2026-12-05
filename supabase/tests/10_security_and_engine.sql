@@ -389,4 +389,9 @@ insert into auth.users(email, raw_user_meta_data) values ('novo@t.local', '{"ful
 select test.ok('perfil criado automaticamente no cadastro',
   (select full_name = 'Ana Nova' and phone = '11988887777' from public.profiles where id = test.uid('novo@t.local')));
 
+select test.ok('telefone BR sem DDI recebe 55', private.normalize_phone('(41) 99999-0000') = '5541999990000');
+select test.ok('telefone com DDI preservado', private.normalize_phone('+55 41 3333-4444') = '554133334444');
+update public.tenants set whatsapp = '41 98888-0000' where id = test.get('A')::uuid;
+select test.ok('WhatsApp da loja normalizado ao salvar', (select whatsapp from public.tenants where id = test.get('A')::uuid) = '5541988880000');
+
 select count(*) as testes_aprovados from test.results where ok;
