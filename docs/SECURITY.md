@@ -1,0 +1,42 @@
+# Segurança
+
+## Isolamento entre estabelecimentos
+- RLS ligado em **todas** as tabelas de `public`; `anon` não lê nenhuma tabela operacional (loja só via RPC).
+- Chaves estrangeiras compostas `(tenant_id, id)` e gatilho que impede trocar `tenant_id`.
+- Funções `security definer` com `search_path=''`, no schema `private` (fora da API).
+- `execute` revogado de `anon` em todas as funções, exceto as da loja; privilégios padrão revogados para funções futuras.
+
+## Plano × permissão
+Cada escrita exige `can_perm` (papel **e** plano). Proprietário não consegue se dar permissões fora do plano,
+alterar a própria assinatura, conceder exceções, mudar `is_test`/status, nem se remover. Testado em
+`supabase/tests/10_security_and_engine.sql`.
+
+## LGPD
+- Administradores da plataforma **não** leem pedidos, clientes nem endereços de estabelecimentos reais.
+- Cozinha e entregador recebem dados mínimos via RPC (entregador só vê as próprias entregas, sem histórico do cliente).
+- Clientes têm registro de consentimento de marketing; exclusão de cliente exige permissão própria.
+
+## Segredos
+- O frontend só recebe a URL do projeto e a **chave publicável**.
+- `SUPABASE_SERVICE_ROLE_KEY`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` ficam apenas nos segredos das Edge Functions.
+- Nenhuma senha ou chave administrativa no código. Admins da plataforma são registros em `platform_admins`, inseridos pelo proprietário.
+- `.env*` no `.gitignore` (exceto `.env.example`, sem valores).
+
+## Cobrança
+- Valor sempre lido do banco; o navegador nunca define preço.
+- Webhook: assinatura HMAC validada, pagamento consultado na API do Mercado Pago, ambiente (sandbox/produção) conferido,
+  evento deduplicado, aplicação idempotente. Valor pago menor que o devido é recusado.
+- O retorno do navegador após o checkout **não** libera nada.
+- Estabelecimentos de teste só usam o provedor `simulator`; não há cobrança real em testes.
+
+## Anti-abuso na loja
+Limite de pedidos por telefone (`order_rate_limit_per_phone` a cada 10 min), validação de horário, zona, pedido mínimo,
+estoque e cupom (com bloqueio de linha) no servidor.
+
+## Cabeçalhos HTTP (Vercel)
+`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options: DENY`, `Permissions-Policy`.
+
+## Pontos a revisar no ambiente real
+- Rodar `get_advisors` (segurança e desempenho) do Supabase após aplicar as migrations.
+- Ativar proteção contra senhas vazadas e confirmação de e-mail no Auth.
+- Políticas do Storage só são criadas quando o schema `storage` existe; testar upload real.

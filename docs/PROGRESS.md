@@ -1,0 +1,43 @@
+# Progresso
+
+Última atualização: 2026-12-05.
+
+Homologação: Supabase **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1, free) — separado do protótipo "Projeto 02".
+Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), ainda sem repositório conectado.
+GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso a partir deste ambiente (ver Pendências).
+
+## Verificado (com evidência)
+| Área | Teste | Resultado |
+|---|---|---|
+| Banco (local) | `npm run test:db` — RLS, motor de planos, pedidos, cobrança, simulador, normalização de telefone | 116/116 |
+| Fluxo principal (Supabase real) | `npm run test:e2e` — login, onboarding em trial, cardápio via RLS, vitrine anônima, cotação no servidor, pedido gravado antes do WhatsApp, acompanhamento público, painel, permissões da cozinha, isolamento entre estabelecimentos, bloqueio de recurso (P0403) e de limite (80 produtos), MASTER, simulador (trial → vencimento → checkout → pagamento simulado → PRO ativo), simulador recusa estabelecimento real | 52/52 |
+| Operação (Supabase real) | `npm run test:e2e:ops` — autenticação (senha errada, renovação, saída local e global), entregador vinculado, **Realtime** (proprietário recebe; entregador sem `orders.view` não recebe), entrega sem GPS com regras de transição, histórico de status, financeiro (receita automática idempotente, despesa só com autor, resumo, relatório básico), **Storage** (envio, URL pública, bloqueios por papel/loja/tipo, remoção), matriz de papéis gerente/atendente/cozinha/entregador | 54/54 |
+| Navegador (Chromium, build de produção, Supabase real) | vitrine → sacola → pedido → `wa.me/55…` aberto só depois do `place_order`; pedido no painel; 4 telas MASTER; 0 erros JS | 9/9 |
+| Edge Functions publicadas | 401 sem login, 403 para não-admin/estabelecimento real, contas de teste por papel funcionando, webhook 503 enquanto o Mercado Pago não está configurado | ok |
+| Histórico de migrations | Arquivos locais renomeados para as versões registradas no projeto (0001–0015). Esquema remoto comparado com um banco limpo criado só pelos arquivos: colunas, índices, gatilhos, permissões, políticas, catálogo, permissões e planos idênticos; funções idênticas exceto comentários | ok |
+| Frontend | `tsc -b`, `vite build`, 7 testes unitários | ok |
+
+## Corrigido a partir dos testes reais
+- WhatsApp da loja sem DDI gerava `wa.me` para outro país → normalização no banco (0014) e no frontend.
+- Remover/substituir imagem no Storage não funcionava (faltava política de SELECT) → migration 0015.
+- Webhook retornava 500 sem segredos → 503 explícito. Índices de FKs (0013). Chave React no Simulador.
+
+## Não validado (depende de terceiros/proprietário)
+- Deploy na Vercel e teste do site publicado — aguarda acesso ao GitHub.
+- Mercado Pago sandbox ponta a ponta — aguarda credenciais de teste.
+- E-mails de Auth (confirmação, redefinição, convite `staff-invite`) — aguardam SMTP próprio.
+
+## Contas e dados de QA (homologação)
+| Conta | Acesso |
+|---|---|
+| `qa.owner@ordena.test` | proprietário da loja de QA (`qa-loja-*`) |
+| `qa.staff@ordena.test` | cozinha na loja de QA |
+| `qa.courier@ordena.test` | entregador na loja de QA |
+| `qa.admin@ordena.test` | `platform_admin` (não `platform_owner`) — dono dos estabelecimentos de teste do simulador |
+| `teste-<papel>-teste-basic-…@example.com` (4) | criadas pela função `admin-test-users` só no estabelecimento de teste |
+
+Segurança das credenciais: senhas aleatórias (≥ 96 bits) geradas no ambiente de trabalho, nunca versionadas nem
+exibidas; ao banco foi enviado apenas o hash bcrypt. E-mails em domínios reservados (`.test`, `example.com`), sem
+caixa postal real. Nenhuma conta de QA tem acesso a estabelecimento real.
+**Remoção antes da produção:** `supabase/scripts/remove_qa_data.sql` (transação única, mostra prévia, aborta se
+alguma conta de QA estiver ligada a estabelecimento real; testado localmente, inclusive o caso de aborto).

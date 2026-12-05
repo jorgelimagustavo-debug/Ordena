@@ -1,0 +1,22 @@
+import { supabase } from './supabase'
+
+export interface PublicPlan {
+  id: string; code: string; name: string; description: string | null; highlight: string | null; sort_order: number
+  version: { id: string; price_monthly: number; price_yearly: number | null; yearly_discount_pct: number; trial_days: number; promo_discount_pct: number }
+  entitlements: { feature_key: string; enabled: boolean; limit_value: number | null; config: Record<string, unknown> }[]
+}
+
+/** Planos públicos com a versão vigente (dados do banco, nunca fixos no código). */
+export async function fetchPublicPlans(): Promise<PublicPlan[]> {
+  const { data, error } = await supabase.from('plans')
+    .select('id, code, name, description, highlight, sort_order, current_version_id, version:plan_versions!plans_current_version_fk(id, price_monthly, price_yearly, yearly_discount_pct, trial_days, promo_discount_pct, entitlements:plan_entitlements(feature_key, enabled, limit_value, config))')
+    .eq('is_active', true).eq('is_public', true).order('sort_order')
+  if (error) throw error
+  return (data ?? []).filter((p: any) => p.version).map((p: any) => ({
+    ...p, entitlements: p.version.entitlements ?? [],
+  }))
+}
+
+export function yearlyPrice(v: PublicPlan['version']): number {
+  return v.price_yearly ?? Math.round(v.price_monthly * 12 * (1 - v.yearly_discount_pct / 100) * 100) / 100
+}

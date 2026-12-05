@@ -1,0 +1,66 @@
+# Implantação
+
+## 1. Supabase
+Projeto em uso: **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1), separado do "Projeto 02" (protótipo MJ Food Connect).
+Migrations 0001–0015 e as 4 Edge Functions já estão aplicadas nele. Os nomes dos arquivos em `supabase/migrations`
+usam as mesmas versões registradas no projeto, então `supabase db push` não reaplica nada.
+Novas migrations: crie com `supabase migration new <nome>` e aplique com `supabase db push` (ou pelo MCP,
+renomeando o arquivo para a versão registrada). Para recriar em outro projeto:
+
+```bash
+supabase link --project-ref <ref-do-projeto-novo>
+```
+```bash
+supabase db push
+```
+```bash
+supabase functions deploy billing-checkout staff-invite admin-test-users
+```
+```bash
+supabase functions deploy mercadopago-webhook --no-verify-jwt
+```
+```bash
+supabase secrets set MP_ENV=sandbox APP_URL=https://<app> APP_ORIGINS=https://<app>
+```
+`MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET`: cadastre pelo painel (Edge Functions → Secrets), não pelo chat.
+
+Depois:
+- Auth → URL Configuration: Site URL = `https://<app>`; Redirect URLs: `https://<app>/**`.
+- Auth: confirmação de e-mail e SMTP próprio (o SMTP padrão tem limite baixo).
+- Conferir o agendamento: `select jobname, schedule from cron.job;` deve listar `ordena_process_subscriptions` (a migration ativa o pg_cron quando disponível).
+- Definir o proprietário da plataforma (SQL Editor, com o e-mail dele):
+  ```sql
+  insert into public.platform_admins(user_id, role)
+  select id, 'platform_owner' from auth.users where email = '<email-do-proprietario>';
+  ```
+
+## 2. Vercel
+Projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES) já criado: Vite, `npm ci`, `npm run build`, saída `dist`,
+com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (chaves públicas) em Production/Preview/Development.
+Falta conectar o repositório GitHub (Settings → Git) para os deploys automáticos. Depois do primeiro deploy,
+usar a URL de produção em `APP_URL`/`APP_ORIGINS` (secrets das Edge Functions) e em Auth → URL Configuration.
+
+## 3. Testes locais
+```bash
+npm install
+```
+```bash
+npm run typecheck && npm test && npm run build
+```
+```bash
+npm run test:db
+```
+(`test:db` usa Postgres 16 local em `/usr/lib/postgresql/16/bin`.)
+
+Ponta a ponta contra um Supabase de homologação (nunca produção com clientes):
+```bash
+QA_USERS_FILE=/caminho/fora-do-repo/qa-users.json npm run test:e2e
+```
+```bash
+QA_USERS_FILE=/caminho/fora-do-repo/qa-users.json npm run test:e2e:ops
+```
+
+## 4. Antes de abrir para clientes
+1. Rodar `supabase/scripts/remove_qa_data.sql` (remove contas e estabelecimentos de QA, com prévia e travas).
+2. Auth: ativar proteção contra senhas vazadas, SMTP próprio, Site URL/Redirect URLs com o domínio final.
+3. Trocar `MP_ENV` para `production` só depois do sandbox validado, com o token de produção.

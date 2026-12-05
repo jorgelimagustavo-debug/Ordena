@@ -1,0 +1,3 @@
+# Configuração do Supabase CLI para este projeto (somente o necessário).
+[functions.mercadopago-webhook]
+verify_jwt = false

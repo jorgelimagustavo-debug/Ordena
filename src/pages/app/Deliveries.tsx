@@ -1,0 +1,102 @@
+import { useEffect, useState } from 'react'
+import { supabase } from '@/lib/supabase'
+import { useTenant } from '@/lib/tenant'
+import { useData } from '@/lib/useData'
+import { dateTime, money, ORDER_STATUS } from '@/lib/format'
+import { Badge, Button, Card, Checkbox, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Table } from '@/components/ui'
+import { FeatureGate, LimitMeter, useAction } from '@/components/gates'
+
+interface Courier { id: string; name: string; phone: string | null; vehicle: string | null; is_active: boolean; tenant_user_id: string | null }
+interface DOrder { id: string; number: number; customer_name: string; address: Record<string, string> | null; total: number; status: string; created_at: string
+  deliveries: { id: string; status: string; courier_id: string; assigned_at: string }[] }
+
+const DSTATUS: Record<string, string> = { assigned: 'Atribuída', picked_up: 'Em rota', delivered: 'Entregue', failed: 'Falhou', cancelled: 'Cancelada' }
+
+export default function Deliveries() {
+  return <FeatureGate feature="delivery_management" permission="deliveries.view"><DeliveriesInner /></FeatureGate>
+}
+
+function DeliveriesInner() {
+  const t = useTenant()
+  const run = useAction()
+  const tid = t.tenant.tenant_id
+  const couriers = useData<Courier[]>(() => supabase.from('couriers').select('*').eq('tenant_id', tid).order('name'), [tid])
+  const orders = useData<DOrder[]>(() => supabase.from('orders').select('id, number, customer_name, address, total, status, created_at, deliveries(id, status, courier_id, assigned_at)')
+    .eq('tenant_id', tid).eq('fulfillment', 'delivery').in('status', ['confirmed', 'preparing', 'ready', 'out_for_delivery']).order('created_at'), [tid])
+  const members = useData<{ id: string; display_name: string | null; roles: { base_role: string; name: string } }[]>(() =>
+    supabase.from('tenant_users').select('id, display_name, roles(base_role, name)').eq('tenant_id', tid).eq('status', 'active'), [tid])
+  const [edit, setEdit] = useState<Partial<Courier> | null>(null)
+
+  useEffect(() => {
+    const ch = supabase.channel(`deliv-${tid}`).on('postgres_changes', { event: '*', schema: 'public', table: 'deliveries', filter: `tenant_id=eq.${tid}` }, () => orders.reload()).subscribe()
+    return () => { supabase.removeChannel(ch) }
+  }, [tid, orders.reload])
+
+  async function saveCourier() {
+    if (!edit) return
+    const r = await run(() => supabase.rpc('upsert_courier', { p_tenant: tid, p_id: edit.id ?? null, p_name: edit.name, p_phone: edit.phone ?? null,
+      p_vehicle: edit.vehicle ?? null, p_member: edit.tenant_user_id || null, p_active: edit.is_active ?? true }), 'Entregador salvo')
+    if (r) { setEdit(null); couriers.reload(); t.reload() }
+  }
+
+  const active = (couriers.data ?? []).filter((c) => c.is_active)
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Entregas" actions={<><LimitMeter limitKey="max_couriers" />
+        {t.can('couriers.manage') && <Button onClick={() => setEdit({ is_active: true })}>Novo entregador</Button>}</>} />
+      <Card title="Pedidos para entrega">
+        {orders.loading ? <Spinner /> : !orders.data?.length ? <Empty title="Nenhuma entrega pendente" /> : (
+          <ul className="divide-y divide-stone-100">
+            {orders.data.map((o) => {
+              const d = o.deliveries[0]
+              return (
+                <li key={o.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
+                  <span className="w-14 font-semibold">#{o.number}</span>
+                  <span className="min-w-40 flex-1">{o.customer_name}<span className="block text-xs text-stone-500">{[o.address?.street, o.address?.number, o.address?.neighborhood].filter(Boolean).join(', ')}</span></span>
+                  <Badge tone={ORDER_STATUS[o.status].tone}>{ORDER_STATUS[o.status].label}</Badge>
+                  {d && <Badge tone="sky">{DSTATUS[d.status]} · {couriers.data?.find((c) => c.id === d.courier_id)?.name}</Badge>}
+                  {t.can('deliveries.manage') && o.status !== 'out_for_delivery' && (
+                    <Select aria-label={`Entregador do pedido ${o.number}`} className="w-48" value={d?.courier_id ?? ''}
+                      onChange={async (e) => { if (e.target.value) { await run(() => supabase.rpc('assign_delivery', { p_order: o.id, p_courier: e.target.value }), 'Entrega atribuída'); orders.reload() } }}>
+                      <option value="">Atribuir entregador…</option>
+                      {active.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </Select>
+                  )}
+                  <span className="tabular w-20 text-right">{money(o.total)}</span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </Card>
+      <Card title="Entregadores">
+        {!couriers.data?.length ? <Empty title="Nenhum entregador cadastrado" /> : (
+          <Table head={['Nome', 'Telefone', 'Veículo', 'Login', 'Status', '']}>
+            {couriers.data.map((c) => (
+              <tr key={c.id}><td className="px-3 py-2">{c.name}</td><td className="px-3 py-2">{c.phone ?? '—'}</td><td className="px-3 py-2">{c.vehicle ?? '—'}</td>
+                <td className="px-3 py-2">{c.tenant_user_id ? <Badge tone="green">com acesso</Badge> : <Badge>sem login</Badge>}</td>
+                <td className="px-3 py-2">{c.is_active ? <Badge tone="green">ativo</Badge> : <Badge>inativo</Badge>}</td>
+                <td className="px-3 py-2 text-right">{t.can('couriers.manage') && <Button variant="ghost" onClick={() => setEdit(c)}>Editar</Button>}</td></tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+      {edit && (
+        <Modal open onClose={() => setEdit(null)} title={edit.id ? 'Editar entregador' : 'Novo entregador'} footer={<Button onClick={saveCourier}>Salvar</Button>}>
+          <Field label="Nome"><Input value={edit.name ?? ''} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+          <Field label="Telefone"><Input value={edit.phone ?? ''} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></Field>
+          <Field label="Veículo"><Input value={edit.vehicle ?? ''} onChange={(e) => setEdit({ ...edit, vehicle: e.target.value })} /></Field>
+          <Field label="Login do entregador" hint="Membro da equipe com papel Entregador. Ele verá somente as entregas atribuídas a ele.">
+            <Select value={edit.tenant_user_id ?? ''} onChange={(e) => setEdit({ ...edit, tenant_user_id: e.target.value || null })}>
+              <option value="">Sem login</option>
+              {members.data?.filter((m) => m.roles.base_role === 'courier' || m.roles.base_role === 'custom').map((m) =>
+                <option key={m.id} value={m.id}>{m.display_name ?? m.id.slice(0, 8)} ({m.roles.name})</option>)}
+            </Select>
+          </Field>
+          <Checkbox label="Ativo" checked={edit.is_active ?? true} onChange={(v) => setEdit({ ...edit, is_active: v })} />
+        </Modal>
+      )}
+      <p className="text-xs text-stone-500">Atualizado {dateTime(new Date().toISOString())}. Rastreamento por GPS não faz parte desta versão.</p>
+    </div>
+  )
+}
