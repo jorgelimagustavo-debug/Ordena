@@ -10,7 +10,8 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "test:db": "bash scripts/db-test.sh",
-    "test:e2e": "node --env-file=.env.local scripts/e2e-remote.mjs"
+    "test:e2e": "node --env-file=.env.local scripts/e2e-remote.mjs",
+    "test:e2e:ops": "node --env-file=.env.local scripts/e2e-remote-ops.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
