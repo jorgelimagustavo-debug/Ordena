@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
@@ -68,6 +69,7 @@ function Inner() {
   return (
     <div className="space-y-5">
       <PageHeader title="Plano e assinatura" />
+      <PaymentReturn />
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Plano atual" className="lg:col-span-2">
           {!sub ? <p className="text-sm">Nenhuma assinatura. Escolha um plano abaixo.</p> : (
@@ -165,4 +167,12 @@ function Inner() {
       )}
     </div>
   )
+}
+
+/** Retorno do checkout: o navegador não confirma pagamento; só o webhook validado libera o plano. */
+function PaymentReturn() {
+  const [params] = useSearchParams()
+  if (params.get('retorno') !== 'mp') return null
+  return <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+    Recebemos seu retorno do Mercado Pago. Os recursos são liberados automaticamente assim que o pagamento for confirmado pelo Mercado Pago — isso pode levar alguns minutos. Recarregue a página para atualizar.</div>
 }
