@@ -59,7 +59,7 @@ export default function Plans() {
     <div className="space-y-5">
       <PageHeader title="Planos e recursos" subtitle="Preços, recursos e limites são dados versionados. Uma versão publicada não muda: crie uma nova versão para alterar. Assinantes mantêm o contrato da versão que compraram."
         actions={<><Button variant="secondary" onClick={() => setNewFeature({ key: '', name: '', kind: 'feature', module: '', description: '' })}>Novo recurso</Button>
-          <Button onClick={() => setNewPlan({ code: '', name: '', description: '', price: '', yearly: '', trial: '14' })}>Novo plano</Button></>} />
+          <Button onClick={() => setNewPlan({ code: '', name: '', description: '', price: '', yearly: '', trial: '3' })}>Novo plano</Button></>} />
       <div className="grid gap-4 lg:grid-cols-3">
         {plans.data.map((p) => {
           const vs = versions.data!.filter((v) => v.plan_id === p.id)

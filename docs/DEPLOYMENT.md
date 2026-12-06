@@ -2,7 +2,7 @@
 
 ## 1. Supabase
 Projeto em uso: **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1), separado do "Projeto 02" (protótipo MJ Food Connect).
-Migrations 0001–0015 e as 4 Edge Functions já estão aplicadas nele. Os nomes dos arquivos em `supabase/migrations`
+Migrations 0001–0016 e as 4 Edge Functions já estão aplicadas nele. Os nomes dos arquivos em `supabase/migrations`
 usam as mesmas versões registradas no projeto, então `supabase db push` não reaplica nada.
 Novas migrations: crie com `supabase migration new <nome>` e aplique com `supabase db push` (ou pelo MCP,
 renomeando o arquivo para a versão registrada). Para recriar em outro projeto:

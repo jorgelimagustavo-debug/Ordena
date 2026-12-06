@@ -9,17 +9,18 @@ GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso 
 ## Verificado (com evidência)
 | Área | Teste | Resultado |
 |---|---|---|
-| Banco (local) | `npm run test:db` — RLS, motor de planos, pedidos, cobrança, simulador, normalização de telefone | 116/116 |
+| Banco (local) | `npm run test:db` — RLS, motor de planos, pedidos, cobrança, simulador, normalização de telefone | 119/119 |
 | Fluxo principal (Supabase real) | `npm run test:e2e` — login, onboarding em trial, cardápio via RLS, vitrine anônima, cotação no servidor, pedido gravado antes do WhatsApp, acompanhamento público, painel, permissões da cozinha, isolamento entre estabelecimentos, bloqueio de recurso (P0403) e de limite (80 produtos), MASTER, simulador (trial → vencimento → checkout → pagamento simulado → PRO ativo), simulador recusa estabelecimento real | 52/52 |
 | Operação (Supabase real) | `npm run test:e2e:ops` — autenticação (senha errada, renovação, saída local e global), entregador vinculado, **Realtime** (proprietário recebe; entregador sem `orders.view` não recebe), entrega sem GPS com regras de transição, histórico de status, financeiro (receita automática idempotente, despesa só com autor, resumo, relatório básico), **Storage** (envio, URL pública, bloqueios por papel/loja/tipo, remoção), matriz de papéis gerente/atendente/cozinha/entregador | 54/54 |
 | Navegador (Chromium, build de produção, Supabase real) | vitrine → sacola → pedido → `wa.me/55…` aberto só depois do `place_order`; pedido no painel; 4 telas MASTER; 0 erros JS | 9/9 |
 | Edge Functions publicadas | 401 sem login, 403 para não-admin/estabelecimento real, contas de teste por papel funcionando, webhook 503 enquanto o Mercado Pago não está configurado | ok |
-| Histórico de migrations | Arquivos locais renomeados para as versões registradas no projeto (0001–0015). Esquema remoto comparado com um banco limpo criado só pelos arquivos: colunas, índices, gatilhos, permissões, políticas, catálogo, permissões e planos idênticos; funções idênticas exceto comentários | ok |
+| Histórico de migrations | Arquivos locais renomeados para as versões registradas no projeto (0001–0016). Esquema remoto comparado com um banco limpo criado só pelos arquivos: colunas, índices, gatilhos, permissões, políticas, catálogo, permissões e planos idênticos; funções idênticas exceto comentários | ok |
 | Frontend | `tsc -b`, `vite build`, 7 testes unitários | ok |
 
 ## Corrigido a partir dos testes reais
 - WhatsApp da loja sem DDI gerava `wa.me` para outro país → normalização no banco (0014) e no frontend.
 - Remover/substituir imagem no Storage não funcionava (faltava política de SELECT) → migration 0015.
+- Teste grátis reduzido de 14 para 3 dias (migration 0016): nova versão v2 publicada para BASIC, PRO e MASTER com preços e direitos idênticos; v1 (14 dias) arquivada. Assinaturas existentes mantêm o contrato. Verificado no banco remoto: loja nova criada por `create_tenant` recebe 3 dias.
 - Webhook retornava 500 sem segredos → 503 explícito. Índices de FKs (0013). Chave React no Simulador.
 
 ## Não validado (depende de terceiros/proprietário)

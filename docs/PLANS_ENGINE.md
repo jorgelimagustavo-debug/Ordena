@@ -53,7 +53,7 @@ Só funciona em estabelecimentos `is_test` (marcação imutável). Usa as mesmas
 |---|---|---|---|
 | Mensal | R$ 79,90 | R$ 149,90 | R$ 249,90 |
 | Anual | R$ 815,00 | R$ 1.529,00 | R$ 2.549,00 |
-| Teste | 14 dias | 14 dias | 14 dias |
+| Teste | 3 dias | 3 dias | 3 dias |
 | Produtos / categorias | 80 / 15 | 300 / 50 | ilimitado |
 | Funcionários / entregadores | 2 / 2 | 10 / 10 | ilimitado |
 | Recursos | Cardápio, WhatsApp, produtos, pedidos, clientes, entregas, financeiro básico, equipe | Tudo menos análises avançadas e estoque; financeiro completo | Tudo |

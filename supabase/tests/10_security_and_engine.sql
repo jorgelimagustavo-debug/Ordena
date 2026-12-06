@@ -353,9 +353,10 @@ insert into test.ctx values ('v2', public.admin_new_plan_version((select id from
 update public.plan_versions set price_monthly = 199.90 where id = test.get('v2')::uuid;
 update public.plan_entitlements set enabled = true where plan_version_id = test.get('v2')::uuid and feature_key = 'advanced_analytics';
 select public.admin_publish_plan_version(test.get('v2')::uuid);
-select test.ok('versão atual do PRO = v2', (select v.version from public.plans p join public.plan_versions v on v.id = p.current_version_id where p.code = 'pro') = 2);
-select test.ok('contrato do tenant B mantém v1 e preço', (select v.version from public.subscriptions s join public.plan_versions v on v.id = s.plan_version_id
-                                                         where s.tenant_id = test.get('B')::uuid and s.is_current) = 1);
+-- (v1 = 14 dias de teste, v2 = 3 dias pela migração 0016, v3 = nova versão publicada aqui)
+select test.ok('versão atual do PRO = v3', (select v.version from public.plans p join public.plan_versions v on v.id = p.current_version_id where p.code = 'pro') = 3);
+select test.ok('contrato do tenant B mantém v2 e preço', (select v.version from public.subscriptions s join public.plan_versions v on v.id = s.plan_version_id
+                                                         where s.tenant_id = test.get('B')::uuid and s.is_current) = 2);
 select test.ok('B não ganha analytics da v2 automaticamente', not private.has_feature(test.get('B')::uuid, 'advanced_analytics'));
 
 -- ===========================================================================
@@ -393,5 +394,15 @@ select test.ok('telefone BR sem DDI recebe 55', private.normalize_phone('(41) 99
 select test.ok('telefone com DDI preservado', private.normalize_phone('+55 41 3333-4444') = '554133334444');
 update public.tenants set whatsapp = '41 98888-0000' where id = test.get('A')::uuid;
 select test.ok('WhatsApp da loja normalizado ao salvar', (select whatsapp from public.tenants where id = test.get('A')::uuid) = '5541988880000');
+
+call test.su();
+select test.ok('teste grátis: versões atuais dos planos com 3 dias',
+  not exists (select 1 from public.plans p join public.plan_versions v on v.id = p.current_version_id where v.trial_days <> 3));
+select test.ok('teste grátis: versões antigas (14 dias) preservadas e arquivadas',
+  (select count(*) = 3 from public.plan_versions where trial_days = 14 and status = 'archived'));
+select test.ok('create_tenant inicia teste de 3 dias',
+  (select status = 'trialing' and trial_ends_at between now() + interval '3 days' - interval '1 minute'
+                                                   and now() + interval '3 days' + interval '1 minute'
+     from public.subscriptions where tenant_id = test.get('A')::uuid and is_current));
 
 select count(*) as testes_aprovados from test.results where ok;
