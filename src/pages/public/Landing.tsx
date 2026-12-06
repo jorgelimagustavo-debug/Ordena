@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { money } from '@/lib/format'
 import { useAuth } from '@/lib/auth'
 import { cn, Spinner } from '@/components/ui'
+import { Logo } from '@/components/Logo'
 
 interface Feature { key: string; kind: string; name: string; sort_order: number }
 
@@ -24,7 +25,7 @@ export default function Landing() {
   return (
     <div className="bg-white">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-        <span className="text-sm font-bold tracking-[0.25em]">ORDENA</span>
+        <Logo />
         <nav className="flex items-center gap-2 text-sm">
           <a href="#planos" className="hidden px-3 py-2 text-stone-600 hover:text-stone-900 sm:inline">Planos</a>
           {session ? (

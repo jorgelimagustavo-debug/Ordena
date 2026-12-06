@@ -6,6 +6,7 @@ import { BarChart3, Bike, Boxes, ChefHat, ClipboardList, CreditCard, FlaskConica
 import { useAuth } from '@/lib/auth'
 import { useTenant } from '@/lib/tenant'
 import { cn } from './ui'
+import { Logo } from '@/components/Logo'
 
 interface NavItem { to: string; label: string; icon: ComponentType<{ className?: string }>; perm: string; feature?: string }
 export const NAV: NavItem[] = [
@@ -41,7 +42,7 @@ export function AppShell() {
   const sidebar = (
     <nav aria-label="Menu do estabelecimento" className="flex h-full flex-col">
       <div className="border-b border-stone-200 px-4 py-4">
-        <Link to="/" className="text-xs font-bold tracking-[0.2em] text-brand-600">ORDENA</Link>
+        <Link to="/" className="inline-flex"><Logo className="gap-1.5 [&>span:nth-child(2)]:text-lg" markClassName="h-5" /></Link>
         <p className="mt-1 truncate font-semibold">{t.tenant.name}</p>
         <p className="text-xs text-stone-500">{t.tenant.role_name}{t.tenant.is_test && ' · ambiente de teste'}</p>
         {(ctx?.memberships.length ?? 0) > 1 && (

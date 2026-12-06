@@ -6,6 +6,7 @@ import { fetchPublicPlans, type PublicPlan } from '@/lib/plans'
 import { errorMessage } from '@/lib/errors'
 import { money, phoneMask, slugify } from '@/lib/format'
 import { Button, cn, Field, Input } from '@/components/ui'
+import { Logo } from '@/components/Logo'
 
 export default function Onboarding() {
   const nav = useNavigate()
@@ -45,7 +46,7 @@ export default function Onboarding() {
 
   return (
     <div className="mx-auto max-w-2xl p-5 py-10">
-      <Link to="/" className="text-sm font-bold tracking-[0.25em]">ORDENA</Link>
+      <Link to="/" className="inline-flex"><Logo /></Link>
       <h1 className="mt-6 text-2xl font-semibold">Cadastre seu estabelecimento</h1>
       <p className="mt-1 text-stone-600">Você começa no período de teste do plano escolhido. Nenhuma cobrança é feita agora.</p>
       <form onSubmit={submit} className="mt-6 space-y-5 rounded-2xl border border-stone-200 bg-white p-6">

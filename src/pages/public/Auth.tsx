@@ -2,12 +2,13 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { Button, Field, Input } from '@/components/ui'
+import { Logo } from '@/components/Logo'
 
 function AuthLayout({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-stone-50 p-4">
       <div className="w-full max-w-sm">
-        <Link to="/" className="block text-center text-sm font-bold tracking-[0.25em]">ORDENA</Link>
+        <Link to="/" className="flex justify-center"><Logo /></Link>
         <div className="mt-6 rounded-2xl border border-stone-200 bg-white p-6">
           <h1 className="text-lg font-semibold">{title}</h1>
           <div className="mt-4">{children}</div>

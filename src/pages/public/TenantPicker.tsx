@@ -2,6 +2,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { Building2, FlaskConical, Plus } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { Badge, Spinner } from '@/components/ui'
+import { Logo } from '@/components/Logo'
 
 export default function TenantPicker() {
   const { ctx, signOut } = useAuth()
@@ -12,7 +13,7 @@ export default function TenantPicker() {
   return (
     <div className="mx-auto max-w-2xl p-5 py-10">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-bold tracking-[0.25em]">ORDENA</span>
+        <Logo />
         <button onClick={signOut} className="text-sm text-stone-600 hover:underline">Sair</button>
       </div>
       <h1 className="mt-8 text-2xl font-semibold">Escolha onde trabalhar</h1>
