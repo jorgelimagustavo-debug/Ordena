@@ -3,7 +3,7 @@
 Última atualização: 2026-12-05.
 
 Homologação: Supabase **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1, free) — separado do protótipo "Projeto 02".
-Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), ainda sem repositório conectado.
+Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), conectado a `jorgelimagustavo-debug/Ordena` (deploy automático a cada push em `main`). Produção: https://ordena-eosin.vercel.app (pública; prévias protegidas por login Vercel).
 GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso a partir deste ambiente (ver Pendências).
 
 ## Verificado (com evidência)
@@ -23,7 +23,8 @@ GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso 
 - Webhook retornava 500 sem segredos → 503 explícito. Índices de FKs (0013). Chave React no Simulador.
 
 ## Não validado (depende de terceiros/proprietário)
-- Deploy na Vercel e teste do site publicado — aguarda acesso ao GitHub.
+- Deploy na Vercel: feito em 06/12/2026 (commit 6503ca5). Teste de navegador em produção 9/9: vitrine, pedido gravado antes do wa.me, pedido no painel, telas MASTER, sem erros JS.
+- Pendente: secrets `APP_URL`/`APP_ORIGINS` = https://ordena-eosin.vercel.app nas Edge Functions e Auth → URL Configuration (Site URL e Redirect URLs).
 - Mercado Pago sandbox ponta a ponta — aguarda credenciais de teste.
 - E-mails de Auth (confirmação, redefinição, convite `staff-invite`) — aguardam SMTP próprio.
 
