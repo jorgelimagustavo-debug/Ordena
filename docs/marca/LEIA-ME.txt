@@ -1,0 +1,35 @@
+ORDENA — arquivos oficiais da marca
+====================================
+
+PASTAS
+  logo/     Logo completa (símbolo + "ordena.")
+  simbolo/  Só o símbolo da comanda
+  icone/    Ícone de app e favicon
+
+VERSÕES
+  *-cor                 Uso principal, sobre fundo claro (branco ou papel)
+  *-cor-fundo-escuro    Sobre fundo escuro (grafite ou preto)
+  *-preto               Uma cor só, preto. Impressão P&B, carimbo, nota fiscal, documentos
+  *-branco              Uma cor só, branco. Sobre fotos, fundos escuros ou laranja
+  As versões preto e branco têm as linhas da comanda vazadas (transparentes),
+  então funcionam sobre qualquer cor de fundo.
+
+FORMATOS
+  .svg  Vetor: use para site, gráfica, adesivo, fachada (amplia sem perder qualidade)
+  .png  Imagem com fundo transparente: use em redes sociais, documentos, apresentações
+
+CORES
+  Grafite  #1C1917   RGB 28 25 23
+  Laranja  #EA580C   RGB 234 88 12
+  Papel    #FAFAF9   RGB 250 250 249
+
+FONTE DA ESCRITA
+  Plus Jakarta Sans ExtraBold (800), minúsculas, espaçamento -4%.
+  Nos arquivos, o texto já está convertido em desenho: não precisa instalar a fonte.
+  A fonte é gratuita (licença SIL Open Font License).
+
+CUIDADOS
+  - Deixe um espaço livre em volta da logo de pelo menos a altura das linhas da comanda.
+  - Não estique, não gire, não troque as cores nem aplique sombra.
+  - Tamanho mínimo da logo completa: 100 px de largura na tela, 25 mm impressa.
+    Abaixo disso, use só o símbolo.
