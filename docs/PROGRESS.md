@@ -23,10 +23,16 @@ GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso 
 - Teste grátis reduzido de 14 para 3 dias (migration 0016): nova versão v2 publicada para BASIC, PRO e MASTER com preços e direitos idênticos; v1 (14 dias) arquivada. Assinaturas existentes mantêm o contrato. Verificado no banco remoto: loja nova criada por `create_tenant` recebe 3 dias.
 - Webhook retornava 500 sem segredos → 503 explícito. Índices de FKs (0013). Chave React no Simulador.
 
+## Domínio próprio — validado em 07/12/2026
+- `ordenaapp.com.br` (DNS no HostGator): `A @ 216.198.79.1`, `CNAME www 056a66d64316d646.vercel-dns-017.com.`, sem AAAA. Vercel: ambos `misconfigured: false`.
+- SSL: certificado Let's Encrypt para `ordenaapp.com.br` e `www` (emitido via Vercel, renovação automática, vence 07/03/2027).
+- HTTPS 200 em `/`, `/app`, manifest e ícones, com HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`. `www` → 308 para o domínio sem www, preservando caminho e query.
+- Supabase (painel, feito pelo proprietário): `APP_URL=https://ordenaapp.com.br`, `APP_ORIGINS=https://ordenaapp.com.br,https://www.ordenaapp.com.br,https://ordena-eosin.vercel.app`; Site URL `https://ordenaapp.com.br`; Redirect URLs `https://ordenaapp.com.br/**` e `https://ordena-eosin.vercel.app/**`.
+- E2E com contas de QA temporárias (criadas e removidas no mesmo dia com `remove_qa_data.sql`; planos com o mesmo hash antes/depois): backend `test:e2e` 52/52, `test:e2e:ops` 54/54; navegador em https://ordenaapp.com.br 9/9 (vitrine, pedido gravado antes do wa.me, pedido no painel do proprietário, login, telas MASTER, sem erros JS).
+- Não coberto por esses testes: links de e-mail do Auth (confirmação/redefinição) — dependem do SMTP próprio. Resta no Storage 1 imagem de QA órfã de 05/12 (68 bytes, `tenant-public/d96c151e-…/qa-….png`), removível pelo painel.
+
 ## Não validado (depende de terceiros/proprietário)
 - Deploy na Vercel: feito em 06/12/2026 (commit 6503ca5). Teste de navegador em produção 9/9: vitrine, pedido gravado antes do wa.me, pedido no painel, telas MASTER, sem erros JS.
-- Domínio `ordenaapp.com.br` (DNS no HostGator) adicionado ao projeto Vercel em 07/12/2026. DNS esperado: `A @ 216.198.79.1` e `CNAME www 056a66d64316d646.vercel-dns-017.com.`
-- Supabase (painel): secrets `APP_URL=https://ordenaapp.com.br` e `APP_ORIGINS=https://ordenaapp.com.br,https://www.ordenaapp.com.br,https://ordena-eosin.vercel.app`; Auth → URL Configuration: Site URL `https://ordenaapp.com.br`, Redirect URLs `https://ordenaapp.com.br/**` e `https://ordena-eosin.vercel.app/**`.
 - Mercado Pago sandbox ponta a ponta — aguarda credenciais de teste.
 - E-mails de Auth (confirmação, redefinição, convite `staff-invite`) — aguardam SMTP próprio.
 
