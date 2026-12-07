@@ -43,3 +43,10 @@ exibidas; ao banco foi enviado apenas o hash bcrypt. E-mails em domínios reserv
 caixa postal real. Nenhuma conta de QA tem acesso a estabelecimento real.
 **Remoção antes da produção:** `supabase/scripts/remove_qa_data.sql` (transação única, mostra prévia, aborta se
 alguma conta de QA estiver ligada a estabelecimento real; testado localmente, inclusive o caso de aborto).
+
+**Removidas em produção em 07/12/2026.** As 12 contas de QA foram apagadas com `remove_qa_data.sql` (ensaio com
+rollback antes, depois execução real). Verificado após a remoção: 0 contas de QA, 1 administrador de plataforma (o
+`platform_owner` real), planos, versões, direitos, permissões, modelos de papéis e configurações idênticos aos de antes
+(mesmo hash). As senhas de QA guardadas no ambiente de trabalho foram apagadas. Consequência: `npm run test:e2e` e
+`npm run test:e2e:ops` não rodam mais contra produção; para voltar a usá-los, criar um projeto Supabase separado de
+homologação com as migrations e novas contas de QA.
