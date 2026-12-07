@@ -3,7 +3,7 @@
 Última atualização: 2026-12-05.
 
 Homologação: Supabase **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1, free) — separado do protótipo "Projeto 02".
-Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), conectado a `jorgelimagustavo-debug/Ordena` (deploy automático a cada push em `main`). Produção: https://ordena-eosin.vercel.app (pública; prévias protegidas por login Vercel).
+Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), conectado a `jorgelimagustavo-debug/Ordena` (deploy automático a cada push em `main`). Produção: https://ordenaapp.com.br (domínio próprio; `www` redireciona com 308 para o domínio sem www; https://ordena-eosin.vercel.app continua respondendo). Prévias protegidas por login Vercel.
 GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso a partir deste ambiente (ver Pendências).
 
 ## Verificado (com evidência)
@@ -25,7 +25,8 @@ GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso 
 
 ## Não validado (depende de terceiros/proprietário)
 - Deploy na Vercel: feito em 06/12/2026 (commit 6503ca5). Teste de navegador em produção 9/9: vitrine, pedido gravado antes do wa.me, pedido no painel, telas MASTER, sem erros JS.
-- Pendente: secrets `APP_URL`/`APP_ORIGINS` = https://ordena-eosin.vercel.app nas Edge Functions e Auth → URL Configuration (Site URL e Redirect URLs).
+- Domínio `ordenaapp.com.br` (DNS no HostGator) adicionado ao projeto Vercel em 07/12/2026. DNS esperado: `A @ 216.198.79.1` e `CNAME www 056a66d64316d646.vercel-dns-017.com.`
+- Supabase (painel): secrets `APP_URL=https://ordenaapp.com.br` e `APP_ORIGINS=https://ordenaapp.com.br,https://www.ordenaapp.com.br,https://ordena-eosin.vercel.app`; Auth → URL Configuration: Site URL `https://ordenaapp.com.br`, Redirect URLs `https://ordenaapp.com.br/**` e `https://ordena-eosin.vercel.app/**`.
 - Mercado Pago sandbox ponta a ponta — aguarda credenciais de teste.
 - E-mails de Auth (confirmação, redefinição, convite `staff-invite`) — aguardam SMTP próprio.
 

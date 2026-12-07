@@ -21,7 +21,7 @@ Segredos (Edge Functions):
 | `MP_ACCESS_TOKEN` | Access token **de teste** da aplicação no Mercado Pago |
 | `MP_WEBHOOK_SECRET` | Assinatura secreta do webhook (painel do Mercado Pago → Webhooks) |
 | `MP_ALLOW_NON_TEST_TOKEN` | `1` somente se a conta de teste usar token `APP_USR-` |
-| `APP_URL` | URL pública do app (ex.: `https://ordena.vercel.app`) |
+| `APP_URL` | URL pública do app (produção: `https://ordenaapp.com.br`) |
 | `APP_ORIGINS` | Origens permitidas no CORS, separadas por vírgula |
 
 URL do webhook: `https://<projeto>.supabase.co/functions/v1/mercadopago-webhook` (evento: Pagamentos).

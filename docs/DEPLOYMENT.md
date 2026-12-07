@@ -20,12 +20,12 @@ supabase functions deploy billing-checkout staff-invite admin-test-users
 supabase functions deploy mercadopago-webhook --no-verify-jwt
 ```
 ```bash
-supabase secrets set MP_ENV=sandbox APP_URL=https://<app> APP_ORIGINS=https://<app>
+supabase secrets set MP_ENV=sandbox APP_URL=https://ordenaapp.com.br APP_ORIGINS=https://ordenaapp.com.br,https://www.ordenaapp.com.br,https://ordena-eosin.vercel.app
 ```
 `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET`: cadastre pelo painel (Edge Functions → Secrets), não pelo chat.
 
 Depois:
-- Auth → URL Configuration: Site URL = `https://<app>`; Redirect URLs: `https://<app>/**`.
+- Auth → URL Configuration: Site URL = `https://ordenaapp.com.br`; Redirect URLs: `https://ordenaapp.com.br/**` e `https://ordena-eosin.vercel.app/**`.
 - Auth: confirmação de e-mail e SMTP próprio (o SMTP padrão tem limite baixo).
 - Conferir o agendamento: `select jobname, schedule from cron.job;` deve listar `ordena_process_subscriptions` (a migration ativa o pg_cron quando disponível).
 - Definir o proprietário da plataforma (SQL Editor, com o e-mail dele):
