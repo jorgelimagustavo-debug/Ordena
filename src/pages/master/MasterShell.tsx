@@ -20,7 +20,7 @@ export default function MasterShell() {
     <div className="min-h-dvh bg-stone-50">
       <header className="border-b border-stone-800 bg-stone-900 text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link to="/master" className="inline-flex items-center gap-2"><Logo tone="dark" className="[&>span:nth-child(2)]:text-xl" markClassName="h-6" /><span className="rounded bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold tracking-[0.2em] text-white">MASTER</span></Link>
+          <Link to="/master" className="inline-flex items-center gap-2"><Logo tone="dark" size="sm" /><span className="rounded bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold tracking-[0.2em] text-white">MASTER</span></Link>
           <nav aria-label="Menu MASTER" className="flex flex-1 flex-wrap gap-1 text-sm">
             {ITEMS.map((i) => <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => cn('flex items-center gap-1.5 rounded-md px-2.5 py-1.5', isActive ? 'bg-white/15' : 'text-stone-300 hover:text-white')}><i.icon className="size-4" />{i.label}</NavLink>)}
           </nav>

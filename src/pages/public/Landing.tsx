@@ -147,7 +147,7 @@ export default function Landing() {
           )}
         </div>
       </section>
-      <footer className="mx-auto max-w-6xl px-5 py-8 text-xs text-stone-500">© {new Date().getFullYear()} ORDENA</footer>
+      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-stone-200 px-5 py-8 text-xs text-stone-500"><Logo size="sm" /><span>© {new Date().getFullYear()} ORDENA</span></footer>
     </div>
   )
 }

@@ -6,7 +6,7 @@ import { BarChart3, Bike, Boxes, ChefHat, ClipboardList, CreditCard, FlaskConica
 import { useAuth } from '@/lib/auth'
 import { useTenant } from '@/lib/tenant'
 import { cn } from './ui'
-import { Logo } from '@/components/Logo'
+import { Logo, LogoMark } from '@/components/Logo'
 
 interface NavItem { to: string; label: string; icon: ComponentType<{ className?: string }>; perm: string; feature?: string }
 export const NAV: NavItem[] = [
@@ -42,7 +42,7 @@ export function AppShell() {
   const sidebar = (
     <nav aria-label="Menu do estabelecimento" className="flex h-full flex-col">
       <div className="border-b border-stone-200 px-4 py-4">
-        <Link to="/" className="inline-flex"><Logo className="gap-1.5 [&>span:nth-child(2)]:text-lg" markClassName="h-5" /></Link>
+        <Link to="/" className="inline-flex"><Logo size="sm" /></Link>
         <p className="mt-1 truncate font-semibold">{t.tenant.name}</p>
         <p className="text-xs text-stone-500">{t.tenant.role_name}{t.tenant.is_test && ' · ambiente de teste'}</p>
         {(ctx?.memberships.length ?? 0) > 1 && (
@@ -89,7 +89,7 @@ export function AppShell() {
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-stone-200 bg-white px-4 py-3 lg:hidden">
         <button onClick={() => setOpen(true)} aria-label="Abrir menu"><Menu className="size-5" /></button>
         <span className="truncate font-semibold">{t.tenant.name}</span>
-        <span className="w-5" />
+        <Link to="/" aria-label="ORDENA"><LogoMark className="h-5" /></Link>
       </div>
       {open && (
         <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => setOpen(false)}>

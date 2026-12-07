@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { dateTime, money, ORDER_STATUS } from '@/lib/format'
 import { Badge, Spinner } from '@/components/ui'
+import { PoweredBy } from '@/components/Logo'
 
 interface PublicOrder { number: number; status: string; total: number; fulfillment: string; created_at: string
   tenant_name: string; tenant_slug: string; history: { status: string; at: string }[] }
@@ -17,7 +18,12 @@ export default function OrderTracking() {
     return () => clearInterval(t)
   }, [token])
   if (o === undefined) return <Spinner />
-  if (o === null) return <p className="p-10 text-center">Pedido não encontrado.</p>
+  if (o === null) return (
+    <div className="p-10 text-center">
+      <p>Pedido não encontrado.</p>
+      <PoweredBy className="mt-8" />
+    </div>
+  )
   const st = ORDER_STATUS[o.status]
   return (
     <div className="mx-auto max-w-md p-5 py-10">
@@ -33,6 +39,7 @@ export default function OrderTracking() {
       </ol>
       <p className="mt-6 text-xs text-stone-500">Esta página atualiza automaticamente.</p>
       <Link to={`/${o.tenant_slug}`} className="mt-6 inline-block text-sm underline">Voltar à loja</Link>
+      <footer className="mt-12 flex justify-center"><PoweredBy /></footer>
     </div>
   )
 }

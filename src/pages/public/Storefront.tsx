@@ -6,6 +6,7 @@ import { errorMessage } from '@/lib/errors'
 import { FULFILLMENT, money, PAYMENT_METHODS, phoneMask } from '@/lib/format'
 import { whatsappUrl } from '@/lib/whatsapp'
 import { Button, cn, Field, Input, Modal, Select, Spinner, Textarea } from '@/components/ui'
+import { Logo, PoweredBy } from '@/components/Logo'
 
 interface Addon { id: string; name: string; price: number }
 interface AddonGroup { id: string; name: string; min_select: number; max_select: number; addons: Addon[] }
@@ -54,9 +55,10 @@ export default function Storefront() {
   if (store === undefined) return <Spinner />
   if (store === null) return (
     <div className="mx-auto max-w-md p-10 text-center">
+      <Logo className="mb-8" />
       <p className="text-lg font-semibold">Loja não encontrada ou indisponível</p>
       <p className="mt-2 text-sm text-stone-600">Verifique o endereço ou fale com o estabelecimento.</p>
-      <Link to="/" className="mt-6 inline-block text-sm underline">Ir para a ORDENA</Link>
+      <Link to="/" className="mt-6 inline-block text-sm underline">Ir para a página inicial da ORDENA</Link>
     </div>
   )
 
@@ -157,6 +159,7 @@ export default function Storefront() {
           </section>
         ))}
         {byCat.length === 0 && <p className="py-10 text-center text-sm text-stone-500">Nenhum item encontrado.</p>}
+        <footer className="flex justify-center pt-4 pb-6"><PoweredBy /></footer>
       </main>
 
       {count > 0 && (
