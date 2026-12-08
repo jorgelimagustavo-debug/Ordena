@@ -32,11 +32,36 @@ describe('whatsapp: mensagens', () => {
   it('remove formatação e quebras do texto do cliente', () => {
     expect(waText('  Ana *VIP*\n_x_ ~y~ `z` ')).toBe('Ana VIP x y z')
   })
-  it('mensagens de status com o primeiro nome', () => {
-    expect(statusMessage('preparing', 'Maria Souza', 12)).toBe('Olá, Maria! Seu pedido #12 já está em preparo.')
-    expect(statusMessage('out_for_delivery', 'João', 3)).toBe('Olá, João! Seu pedido #3 saiu para entrega.')
-    expect(statusMessage('ready_pickup', '*Bia*\nTotal: 0', 5)).toBe('Olá, Bia! Seu pedido #5 está pronto para retirada no balcão.')
-    expect(statusMessage('preparing', '', 1)).toBe('Olá, cliente! Seu pedido #1 já está em preparo.')
+  it('em preparo com o nome da loja', () => {
+    expect(statusMessage('preparing', 'Maria Souza', 12, 'Pizzaria Bella')).toBe(
+      'Olá, *Maria*! Tudo bem? Seu *Pedido #12* já entrou em preparo aqui na *Pizzaria Bella* (via *ORDENA*). Assim que avançar, te avisamos por aqui!')
+  })
+  it('em preparo sem o nome da loja usa o texto alternativo', () => {
+    const fallback = 'Olá, *Maria*! Tudo bem? Seu *Pedido #12* já entrou em preparo (via *ORDENA*). Assim que avançar, te avisamos por aqui!'
+    expect(statusMessage('preparing', 'Maria', 12)).toBe(fallback)
+    expect(statusMessage('preparing', 'Maria', 12, null)).toBe(fallback)
+    expect(statusMessage('preparing', 'Maria', 12, '  *_~\n ')).toBe(fallback) // nome só com marcadores conta como ausente
+  })
+  it('saiu para entrega', () => {
+    expect(statusMessage('out_for_delivery', 'João Pedro', 3, 'Loja X')).toBe(
+      '*João*, seu *Pedido #3* acabou de sair para entrega! Fique atento ao celular e à campainha/portão. Qualquer coisa, é só chamar por aqui.')
+  })
+  it('pronto para retirada', () => {
+    expect(statusMessage('ready_pickup', 'Bia', 5, 'Loja X')).toBe(
+      'Olá, *Bia*! Seu *Pedido #5* já está pronto e te aguardando para retirada no balcão. É só chegar e informar o número do pedido!')
+  })
+  it('sanitiza nome do cliente e da loja (não quebra o negrito)', () => {
+    const m = statusMessage('preparing', '*Ana*_~\nTotal: R$ 0', 9, 'Bar *do* _Zé_\n~Promo~')
+    expect(m).toBe('Olá, *Ana*! Tudo bem? Seu *Pedido #9* já entrou em preparo aqui na *Bar do Zé Promo* (via *ORDENA*). Assim que avançar, te avisamos por aqui!')
+    expect(m).not.toMatch(/[\n_~]/)
+    expect((m.match(/\*/g) ?? []).length % 2).toBe(0) // asteriscos sempre em pares
+    expect(statusMessage('preparing', '', 1, 'Loja')).toContain('Olá, *cliente*!')
+  })
+  it('mensagem de status codificada no link wa.me', () => {
+    const msg = statusMessage('ready_pickup', 'Bia', 5)
+    const url = whatsappUrl('41988880000', msg)
+    expect(url).toBe('https://wa.me/5541988880000?text=' + encodeURIComponent(msg))
+    expect(new URL(url).searchParams.get('text')).toBe(msg)
   })
   it('avisos conforme o tipo de pedido', () => {
     expect(noticesFor('delivery')).toEqual(['preparing', 'out_for_delivery'])

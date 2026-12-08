@@ -40,14 +40,24 @@ export const STATUS_NOTICES: Record<StatusNotice, string> = {
   ready_pickup: 'Pronto para retirada',
 }
 
-/** Mensagem pronta de status para o cliente (primeiro nome, sanitizado). */
-export function statusMessage(kind: StatusNotice, customerName: string, orderNumber: number): string {
+/**
+ * Mensagem pronta de status para o cliente, com a identidade da loja.
+ * Primeiro nome e nome da loja são sanitizados (sem quebras de linha nem * _ ~ `) para não quebrar o negrito.
+ * Sem nome da loja, a mensagem de preparo usa o texto alternativo (só "via *ORDENA*").
+ */
+export function statusMessage(kind: StatusNotice, customerName: string, orderNumber: number, storeName?: string | null): string {
   const name = waText(customerName).split(' ')[0] || 'cliente'
-  const n = `#${Math.trunc(orderNumber)}`
+  const store = waText(storeName ?? '', 80)
+  const order = `*Pedido #${Math.trunc(orderNumber)}*`
   switch (kind) {
-    case 'preparing': return `Olá, ${name}! Seu pedido ${n} já está em preparo.`
-    case 'out_for_delivery': return `Olá, ${name}! Seu pedido ${n} saiu para entrega.`
-    case 'ready_pickup': return `Olá, ${name}! Seu pedido ${n} está pronto para retirada no balcão.`
+    case 'preparing':
+      return store
+        ? `Olá, *${name}*! Tudo bem? Seu ${order} já entrou em preparo aqui na *${store}* (via *ORDENA*). Assim que avançar, te avisamos por aqui!`
+        : `Olá, *${name}*! Tudo bem? Seu ${order} já entrou em preparo (via *ORDENA*). Assim que avançar, te avisamos por aqui!`
+    case 'out_for_delivery':
+      return `*${name}*, seu ${order} acabou de sair para entrega! Fique atento ao celular e à campainha/portão. Qualquer coisa, é só chamar por aqui.`
+    case 'ready_pickup':
+      return `Olá, *${name}*! Seu ${order} já está pronto e te aguardando para retirada no balcão. É só chegar e informar o número do pedido!`
   }
 }
 

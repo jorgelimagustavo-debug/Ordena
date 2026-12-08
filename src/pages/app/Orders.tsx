@@ -113,7 +113,7 @@ function OrdersInner() {
               <p className="mb-1.5 flex items-center gap-1 text-xs font-medium text-emerald-800"><MessageCircle className="size-3.5" aria-hidden />Avisar o cliente no WhatsApp</p>
               <div className="flex flex-wrap gap-2">
                 {noticesFor(sel.fulfillment).map((k) => (
-                  <a key={k} href={whatsappUrl(sel.customer_phone, statusMessage(k, sel.customer_name, sel.number))} target="_blank" rel="noopener noreferrer"
+                  <a key={k} href={whatsappUrl(sel.customer_phone, statusMessage(k, sel.customer_name, sel.number, t.tenant.name))} target="_blank" rel="noopener noreferrer"
                     className="rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 text-sm font-medium text-emerald-800 hover:bg-emerald-100">{STATUS_NOTICES[k]}</a>
                 ))}
               </div>
