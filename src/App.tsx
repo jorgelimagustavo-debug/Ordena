@@ -1,8 +1,9 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AuthProvider, useAuth } from '@/lib/auth'
 import { TenantProvider } from '@/lib/tenant'
 import { supabaseConfigured } from '@/lib/supabase'
+import { hasPendingAuthRedirectError } from '@/lib/authFlow'
 import { Spinner, ToastProvider } from '@/components/ui'
 import { ActionProvider } from '@/components/gates'
 import { AppShell } from '@/components/AppShell'
@@ -11,6 +12,7 @@ const Landing = lazy(() => import('@/pages/public/Landing'))
 const Login = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.Login })))
 const Signup = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.Signup })))
 const ResetPassword = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.ResetPassword })))
+const ForgotPassword = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.ForgotPassword })))
 const Onboarding = lazy(() => import('@/pages/public/Onboarding'))
 const TenantPicker = lazy(() => import('@/pages/public/TenantPicker'))
 const Storefront = lazy(() => import('@/pages/public/Storefront'))
@@ -43,6 +45,17 @@ const MasterPlans = lazy(() => import('@/pages/master/Plans'))
 const MasterSimulator = lazy(() => import('@/pages/master/Simulator'))
 const MasterAudit = lazy(() => import('@/pages/master/Audit'))
 const MasterSettings = lazy(() => import('@/pages/master/PlatformSettings'))
+
+// Link de e-mail inválido/expirado que caiu fora das telas de autenticação (ex.: /onboarding ou a página inicial):
+// leva ao login, que explica o problema e oferece reenviar a confirmação.
+function AuthLinkErrorGate({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  if (hasPendingAuthRedirectError() && !['/entrar', '/redefinir-senha', '/recuperar-senha'].includes(pathname)) {
+    const plan = new URLSearchParams(location.search).get('plano')
+    return <Navigate to={`/entrar${plan ? `?plano=${encodeURIComponent(plan)}` : ''}`} replace />
+  }
+  return <>{children}</>
+}
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth()
@@ -88,10 +101,12 @@ export default function App() {
       <ToastProvider>
         <AuthProvider>
           <Suspense fallback={<Spinner />}>
+            <AuthLinkErrorGate>
             <Routes>
               <Route path="/" element={<Landing />} />
               <Route path="/entrar" element={<Login />} />
               <Route path="/cadastro" element={<Signup />} />
+              <Route path="/recuperar-senha" element={<ForgotPassword />} />
               <Route path="/redefinir-senha" element={<ResetPassword />} />
               <Route path="/pedido/:token" element={<OrderTracking />} />
               <Route path="/onboarding" element={<RequireAuth><Onboarding /></RequireAuth>} />
@@ -129,6 +144,7 @@ export default function App() {
               </Route>
               <Route path="/:slug" element={<Storefront />} />
             </Routes>
+            </AuthLinkErrorGate>
           </Suspense>
         </AuthProvider>
       </ToastProvider>

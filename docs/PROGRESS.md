@@ -31,6 +31,18 @@ GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso 
 - E2E com contas de QA temporárias (criadas e removidas no mesmo dia com `remove_qa_data.sql`; planos com o mesmo hash antes/depois): backend `test:e2e` 52/52, `test:e2e:ops` 54/54; navegador em https://ordenaapp.com.br 9/9 (vitrine, pedido gravado antes do wa.me, pedido no painel do proprietário, login, telas MASTER, sem erros JS).
 - Não coberto por esses testes: links de e-mail do Auth (confirmação/redefinição) — dependem do SMTP próprio. Resta no Storage 1 imagem de QA órfã de 05/12 (68 bytes, `tenant-public/d96c151e-…/qa-….png`), removível pelo painel.
 
+## Autenticação: confirmação, reenvio e recuperação de senha — 08/12/2026
+- Retorno do link de confirmação: o cliente usa o fluxo implícito (padrão do supabase-js), então o link funciona mesmo aberto em outro aparelho; com sessão válida cai direto em `/onboarding` (mantém `?plano=`).
+- Link expirado/já usado (`#error=...&error_code=otp_expired`): o erro é lido e removido da URL na carga (`src/lib/authFlow.ts`); fora das telas de autenticação leva a `/entrar`, que explica o problema e oferece reenviar a confirmação. Antes a pessoa caía no login sem explicação.
+- Tela "Confirme seu e-mail": reenvio (`auth.resend`) com intervalo de 60 s guardado por e-mail (sobrevive a recarregar), respeita o tempo pedido pelo Supabase ("after N seconds"), "Digitei o e-mail errado" e atalho para entrar. Login com e-mail não confirmado também oferece o reenvio.
+- Cadastro com e-mail já confirmado (Supabase devolve usuário sem identidades) agora avisa e oferece entrar/recuperar senha.
+- Recuperação: nova tela `/recuperar-senha` (resposta neutra, não revela se a conta existe; intervalo de 60 s); `/redefinir-senha` valida o link (expirado → pede outro; sem sessão → orienta), pede a senha duas vezes e confirma a troca.
+- Mensagens do Supabase Auth traduzidas (limites de envio, falha de SMTP, senha igual/fraca, sessão expirada, sem conexão).
+- `0017`: `redefinir-senha`, `recuperar-senha` e `pedido` reservados como endereço de loja (a rota fixa esconderia a vitrine).
+- Dica do endereço da loja no onboarding mostrava `ordena.app`; agora usa o domínio atual.
+- Testes: unitários 13/13, banco 120/120, navegador 27/27 contra o Supabase de produção (link expirado de confirmação e de recuperação, contagem e reenvio, conta existente, falha de SMTP, senha errada, e-mail não confirmado, pedido de recuperação, troca de senha real com sessão: senha antiga recusada e nova aceita). Conta de QA temporária criada e removida; planos com o mesmo hash.
+- Não coberto: abrir um link real recebido por e-mail (depende do SMTP funcionando).
+
 ## Não validado (depende de terceiros/proprietário)
 - Deploy na Vercel: feito em 06/12/2026 (commit 6503ca5). Teste de navegador em produção 9/9: vitrine, pedido gravado antes do wa.me, pedido no painel, telas MASTER, sem erros JS.
 - Mercado Pago sandbox ponta a ponta — aguarda credenciais de teste.

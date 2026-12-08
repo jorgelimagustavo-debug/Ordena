@@ -51,7 +51,7 @@ export default function Onboarding() {
       <p className="mt-1 text-stone-600">Você começa no período de teste do plano escolhido. Nenhuma cobrança é feita agora.</p>
       <form onSubmit={submit} className="mt-6 space-y-5 rounded-2xl border border-stone-200 bg-white p-6">
         <Field label="Nome do estabelecimento"><Input required minLength={2} value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label="Endereço da sua loja" hint={`ordena.app/${slug || 'sua-loja'}`}
+        <Field label="Endereço da sua loja" hint={`${location.host}/${slug || 'sua-loja'}`}
           error={available === false ? 'Endereço indisponível. Escolha outro.' : undefined}>
           <Input required value={slug} pattern="[a-z0-9][a-z0-9-]{1,46}[a-z0-9]"
             onChange={(e) => { setSlugTouched(true); setSlug(slugify(e.target.value)) }} />

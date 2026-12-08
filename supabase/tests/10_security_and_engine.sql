@@ -78,6 +78,7 @@ select test.ok('tenant A criado em trial', (select status from public.subscripti
 select test.ok('5 papéis padrão', (select count(*) from public.roles where tenant_id = test.get('A')::uuid) = 5);
 select test.fails('slug duplicado', $$select public.check_slug_available('pizzaria-alfa') or (1/0) = 1$$);
 select test.ok('slug reservado', not public.check_slug_available('master'));
+select test.ok('rotas de senha reservadas', not public.check_slug_available('recuperar-senha') and not public.check_slug_available('redefinir-senha'));
 
 -- equipe do tenant A (proprietário adiciona contas existentes)
 call test.login('owner.a@t.local');
