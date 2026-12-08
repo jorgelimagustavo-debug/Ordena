@@ -301,7 +301,7 @@ insert into test.ctx values ('ck1', public.request_plan_change(test.get('S')::uu
 select test.ok('checkout pendente NÃO libera recursos', not private.has_feature(test.get('S')::uuid, 'digital_menu'));
 select public.sim_approve_checkout(test.get('ck1')::uuid);
 select test.ok('pagamento aprovado libera BASIC', private.has_feature(test.get('S')::uuid, 'digital_menu') and not private.has_feature(test.get('S')::uuid, 'crm'));
-select test.ok('aprovação idempotente', (private.apply_checkout_approved(test.get('ck1')::uuid, null, null, null)->>'status') = 'already_applied');
+select test.ok('aprovação idempotente', (public.sim_approve_checkout(test.get('ck1')::uuid)->>'status') = 'already_applied');
 
 -- limite real via simulador
 select test.ok('sim_fill_products bloqueia em 80', (public.sim_fill_products(test.get('S')::uuid, 100)->>'created')::int = 80);
@@ -415,6 +415,57 @@ select test.ok('LGPD: cadastro do cliente apagado', not exists (select 1 from pu
 select test.ok('LGPD: valores do pedido preservados', (select total::text from public.orders where id = test.get('order1')::uuid) = test.get('order1_total'));
 select test.ok('LGPD: auditoria registra a exclusão sem dados pessoais', exists (select 1 from public.audit_logs where action = 'lgpd_erasure'
   and entity_id = test.get('cust1') and reason !~ '5541999991234|Maria' and before is null and after is null));
+
+-- Pagamento aprovado depois de recusa / expiração / substituição (migration 0019)
+call test.su();
+insert into auth.users(email) values ('late.owner@t.local');
+insert into test.ctx select 'L', private.provision_tenant('Loja Late', 'loja-late', test.uid('late.owner@t.local'), 'basic', '41999990077', false)::text;
+create function test.late_plan() returns text language sql stable as $$
+  select p.code from public.subscriptions s join public.plans p on p.id = s.plan_id
+   where s.tenant_id = test.get('L')::uuid and s.is_current and s.status = 'active' $$;
+create function test.late_ck(k text) returns text language sql stable as $$
+  select status from public.billing_checkouts where id = test.get(k)::uuid $$;
+update public.subscriptions set trial_ends_at = now() - interval '1 minute' where tenant_id = test.get('L')::uuid and is_current;
+select private.process_subscriptions(test.get('L')::uuid);
+call test.login('late.owner@t.local');
+insert into test.ctx select 'L1', (public.request_plan_change(test.get('L')::uuid, (select id from public.plans where code = 'pro'), 'monthly')->>'checkout_id');
+call test.su();
+select private.apply_checkout_failed(test.get('L1')::uuid, 'rejected', '{}'::jsonb);
+select test.fails('recusada: valor menor continua recusado', format($$select private.apply_checkout_approved(%L, 'MP-L0', 1, '{}'::jsonb)$$, test.get('L1')), '22023');
+select test.fails('recusada: aprovação manual (sem id/valor do provedor) continua exigindo pendente', format($$select private.apply_checkout_approved(%L, null, null, '{}'::jsonb)$$, test.get('L1')), '22023');
+select test.ok('recusada: nada ativado', test.late_plan() is null);
+insert into test.ctx select 'r1', private.apply_checkout_approved(test.get('L1')::uuid, 'MP-L1', 199.90, '{}'::jsonb)::text;
+select test.ok('recusada e depois paga no mesmo link: ativa', test.get('r1')::jsonb->>'accepted_after' = 'rejected' and test.late_plan() = 'pro');
+insert into test.ctx select 'r2', private.apply_checkout_approved(test.get('L1')::uuid, 'MP-L1', 199.90, '{}'::jsonb)::text;
+select test.ok('mesmo pagamento de novo: idempotente', test.get('r2')::jsonb->>'status' = 'already_applied'
+  and (select count(*) from public.subscriptions where tenant_id = test.get('L')::uuid and status = 'active') = 1);
+insert into test.ctx select 'r3', private.apply_checkout_approved(test.get('L1')::uuid, 'MP-L1b', 199.90, '{}'::jsonb)::text;
+select test.ok('segundo pagamento na cobrança aprovada: marcado para revisão', (test.get('r3')::jsonb->>'needs_review')::boolean);
+-- pedido substituído
+call test.login('late.owner@t.local');
+insert into test.ctx select 'L2', (public.request_plan_change(test.get('L')::uuid, (select id from public.plans where code = 'master'), 'monthly')->>'checkout_id');
+insert into test.ctx select 'L3', (public.request_plan_change(test.get('L')::uuid, (select id from public.plans where code = 'master'), 'yearly')->>'checkout_id');
+call test.su();
+select test.ok('pedido substituído fica cancelado', test.late_ck('L2') = 'cancelled');
+insert into test.ctx select 'r4', private.apply_checkout_approved(test.get('L2')::uuid, 'MP-L2', (select amount from public.billing_checkouts where id = test.get('L2')::uuid), '{}'::jsonb)::text;
+select test.ok('pedido substituído pago: ativa e cancela o pendente', test.get('r4')::jsonb->>'status' = 'activated' and test.late_ck('L3') = 'cancelled' and test.late_plan() = 'master');
+insert into test.ctx select 'r5', private.apply_checkout_approved(test.get('L3')::uuid, 'MP-L3', 99999, '{}'::jsonb)::text;
+select test.ok('outro link pago depois: revisão, assinatura intacta', test.get('r5')::jsonb->>'status' = 'needs_review'
+  and (select billing_cycle from public.subscriptions where tenant_id = test.get('L')::uuid and is_current) = 'monthly' and test.late_ck('L3') = 'cancelled');
+-- expirada (> 3 dias)
+update public.subscriptions set status = 'expired' where tenant_id = test.get('L')::uuid and is_current;
+call test.login('late.owner@t.local');
+insert into test.ctx select 'L4', (public.request_plan_change(test.get('L')::uuid, (select id from public.plans where code = 'pro'), 'monthly')->>'checkout_id');
+call test.su();
+update public.billing_checkouts set created_at = now() - interval '4 days' where id = test.get('L4')::uuid;
+update public.billing_checkouts set approved_at = now() - interval '5 days' where tenant_id = test.get('L')::uuid and status = 'approved'; -- histórico anterior ao pedido L4
+select private.process_subscriptions(test.get('L')::uuid);
+select test.ok('cobrança com mais de 3 dias expira', test.late_ck('L4') = 'expired');
+insert into test.ctx select 'r6', private.apply_checkout_approved(test.get('L4')::uuid, 'MP-L4', 199.90, '{}'::jsonb)::text;
+select test.ok('cobrança expirada paga: ativa', test.get('r6')::jsonb->>'accepted_after' = 'expired' and test.late_plan() = 'pro');
+select test.ok('eventos de atraso e revisão registrados', (select count(*) from public.subscription_events where tenant_id = test.get('L')::uuid and type in ('payment_accepted_late','payment_needs_review')) >= 5);
+call test.login('late.owner@t.local');
+select test.fails('lojista não chama a aprovação interna', format($$select private.apply_checkout_approved(%L, 'x', 999, '{}'::jsonb)$$, test.get('L3')), '42501');
 
 call test.su();
 select test.ok('teste grátis: versões atuais dos planos com 3 dias',

@@ -125,9 +125,9 @@ payment(9105, CK2, { status: 'rejected', status_detail: 'cc_rejected_other_reaso
 check('pagamento RECUSADO → cobrança "rejected", plano não ativa', sql(`select status from public.billing_checkouts where id = ${lit(CK2)}`) === 'rejected' && sub().status === 'expired' && ent().crm === false)
 payment(9107, CK2, { status: 'approved' }); w = await webhook('9107')
 const r9107 = sql(`select result from public.payment_webhook_events where event_key = 'payment:9107:approved'`)
-// PENDÊNCIA CONHECIDA (não conta como falha até ser corrigida): no Checkout Pro o comprador pode tentar de novo
-// no mesmo link depois de um cartão recusado; hoje o pagamento aprovado depois disso não ativa o plano.
-console.log(sub().status === 'active' ? '  ✔ recusado e depois aprovado no mesmo link → ativa' : `  ⚠ PENDENTE: recusado e depois aprovado no mesmo link não ativa (${JSON.stringify(r9107)})`)
+check('recusado e depois APROVADO no mesmo link → ativa o plano', sub().status === 'active' && sub().plano === 'pro' && /"accepted_after":"rejected"/.test(JSON.stringify(r9107)), JSON.stringify(r9107))
+// volta a loja para "expirada" para os cenários seguintes desta seção
+sql(`update public.subscriptions set status = 'expired' where tenant_id = ${lit(T)} and is_current`)
 mp.down = true; w = await webhook('9106', sign('9106')); mp.down = false; check('MP fora do ar → 502 (MP reenvia)', w.status === 502)
 // nova tentativa de pagamento, agora aprovada
 const CK3 = newCk(); await invokeCheckout(owner, { checkout_id: CK3 })
@@ -158,6 +158,70 @@ check('lojista não insere evento de webhook', [0, '42501'].includes(upd(`insert
 check('plano continua PRO (upgrade para MASTER aguardando pagamento)', sub().plano === 'pro' && sql(`select status from public.billing_checkouts where id = ${lit(CK4)}`) === 'pending')
 const up = userRpc(`public.quote_plan_change(${lit(T)}, ${lit(plan('master'))}, 'monthly')`)
 check('upgrade com crédito proporcional calculado no servidor', up.kind === 'upgrade' && Number(up.credit) > 0 && Number(up.amount) < Number(prices.master.m), `crédito R$ ${up.credit}, a pagar R$ ${up.amount}`)
+
+console.log('\n== 8. Pagamento aprovado depois de recusa, expiração ou substituição (webhook ponta a ponta)')
+setMP({ MP_ENV: 'sandbox', MP_ACCESS_TOKEN: 'TEST-123-fake', MP_WEBHOOK_SECRET: SECRET })
+let pid = 9500
+const fresh = () => {
+  const o = sql(`with u as (insert into auth.users(email) values ('qa.late.' || gen_random_uuid() || '@ordena.test') returning id) select id from u`)
+  const t = sql(`select private.provision_tenant('QA Late', 'qa-late-' || substr(md5(random()::text), 1, 6), ${lit(o)}, 'basic', '41999990000', false)`)
+  sql(`update public.subscriptions set trial_ends_at = now() - interval '1 minute' where tenant_id = ${lit(t)} and is_current`); sql(`select private.process_subscriptions(${lit(t)})`)
+  const st = () => sql(`select jsonb_build_object('status', s.status, 'plano', p.code, 'ciclo', s.billing_cycle) from public.subscriptions s join public.plans p on p.id = s.plan_id where s.tenant_id = ${lit(t)} and s.is_current`)
+  const ask = (code, cycle = 'monthly') => sql(`select to_jsonb(public.request_plan_change(${lit(t)}, (select id from public.plans where code = ${lit(code)}), ${lit(cycle)}))`, { role: 'authenticated', uid: o })
+  const ck = (id) => sql(`select status from public.billing_checkouts where id = ${lit(id)}`)
+  const amount = (id) => Number(sql(`select amount from public.billing_checkouts where id = ${lit(id)}`))
+  const ent = () => sql(`select jsonb_build_object('crm', (e->'crm'->>'enabled')::boolean, 'max_products', e->'max_products'->>'limit_value') from (select jsonb_object_agg(x.feature_key, to_jsonb(x)) e from public.get_my_entitlements(${lit(t)}) x) z`, { role: 'authenticated', uid: o })
+  return { o, t, st, ask, ck, amount, ent }
+}
+const pay = async (checkout, o = {}) => { const id = String(++pid); payment(id, checkout, { transaction_amount: o.amount, ...o }); const w = await webhook(id); return { id, w, result: sql(`select result from public.payment_webhook_events where event_key = ${lit(`payment:${id}:${o.status ?? 'approved'}`)}`) } }
+
+// 8a recusado → aprovado no mesmo link (fluxo completo pela função billing-checkout)
+let L = fresh(); let c = L.ask('pro'); await invokeCheckout(L.o, { checkout_id: c.checkout_id })
+let p1 = await pay(c.checkout_id, { status: 'rejected', amount: L.amount(c.checkout_id) })
+check('8a recusado: cobrança "rejected", nada liberado', L.ck(c.checkout_id) === 'rejected' && L.ent().crm === false)
+let p2 = await pay(c.checkout_id, { amount: L.amount(c.checkout_id) })
+check('8a aprovado depois no mesmo link: PRO ativo e recursos liberados', L.st().status === 'active' && L.st().plano === 'pro' && L.ent().crm === true, JSON.stringify(p2.result))
+let w2 = await webhook(p2.id); check('8a aviso repetido: duplicate, uma única assinatura ativa', w2.text === 'duplicate' && sql(`select count(*) from public.subscriptions where tenant_id = ${lit(L.t)} and status = 'active'`) === 1)
+let p3 = await pay(c.checkout_id, { amount: L.amount(c.checkout_id) })
+check('8a segundo pagamento na mesma cobrança: já aplicado, marcado para revisão (estorno)', p3.result.status === 'already_applied' && p3.result.needs_review === true)
+
+// 8b travas mantidas em cobrança recusada
+L = fresh(); c = L.ask('pro'); await pay(c.checkout_id, { status: 'rejected', amount: L.amount(c.checkout_id) })
+await pay(c.checkout_id, { amount: 1 }); check('8b recusada + valor menor: não ativa', L.st().status === 'expired' && L.ck(c.checkout_id) === 'rejected')
+await pay(c.checkout_id, { amount: L.amount(c.checkout_id), currency_id: 'USD' }); check('8b recusada + moeda USD: não ativa', L.st().status === 'expired')
+await pay(c.checkout_id, { amount: L.amount(c.checkout_id), live_mode: true }); check('8b recusada + pagamento real em sandbox: não ativa', L.st().status === 'expired')
+await pay(c.checkout_id, { amount: L.amount(c.checkout_id), status: 'in_process' }); check('8b recusada + pagamento em análise: não ativa', L.st().status === 'expired' && L.ck(c.checkout_id) === 'rejected')
+let wBad = await webhook('9999', sign('9998')); check('8b assinatura inválida continua 401', wBad.status === 401)
+
+// 8c link com mais de 3 dias
+L = fresh(); c = L.ask('pro'); await invokeCheckout(L.o, { checkout_id: c.checkout_id })
+sql(`update public.billing_checkouts set created_at = now() - interval '4 days' where id = ${lit(c.checkout_id)}`); sql(`select private.process_subscriptions(${lit(L.t)})`)
+check('8c cobrança com mais de 3 dias fica "expired"', L.ck(c.checkout_id) === 'expired')
+let p4 = await pay(c.checkout_id, { amount: L.amount(c.checkout_id) })
+check('8c pagamento aprovado no link antigo: ativa', L.st().status === 'active' && L.st().plano === 'pro' && p4.result.accepted_after === 'expired', JSON.stringify(p4.result))
+
+// 8d pedido substituído pago (o novo ainda pendente)
+L = fresh(); const cA = L.ask('pro'); const cB = L.ask('master')
+check('8d pedido antigo fica cancelado ao pedir outro', L.ck(cA.checkout_id) === 'cancelled' && L.ck(cB.checkout_id) === 'pending')
+await pay(cA.checkout_id, { amount: L.amount(cA.checkout_id) })
+check('8d antigo pago: ativa o plano pago (PRO) e cancela o pendente (sem cobrança em dobro)', L.st().plano === 'pro' && L.st().status === 'active' && L.ck(cB.checkout_id) === 'cancelled')
+let p5 = await pay(cB.checkout_id, { amount: L.amount(cB.checkout_id) })
+check('8d o outro link pago depois: revisão, assinatura intacta', p5.result.status === 'needs_review' && L.st().plano === 'pro', JSON.stringify(p5.result))
+
+// 8e o novo é pago primeiro e o antigo depois
+L = fresh(); const cC = L.ask('pro'); const cD = L.ask('master')
+await pay(cD.checkout_id, { amount: L.amount(cD.checkout_id) }); check('8e novo pedido pago: MASTER ativo', L.st().plano === 'master')
+let p6 = await pay(cC.checkout_id, { amount: L.amount(cC.checkout_id) })
+check('8e antigo pago depois: revisão, MASTER não é trocado por PRO', p6.result.status === 'needs_review' && L.st().plano === 'master' && L.ck(cC.checkout_id) === 'cancelled')
+
+// 8f travas de autoaprovação continuam
+for (const [k, q] of Object.entries({ 'service_apply_checkout': `public.service_apply_checkout(${lit(cC.checkout_id)}, 'approved', 'x', 99999, '{}'::jsonb)`, 'private.apply_checkout_approved': `private.apply_checkout_approved(${lit(cC.checkout_id)}, 'x', 99999, '{}'::jsonb)`, 'sim_approve_checkout': `public.sim_approve_checkout(${lit(cC.checkout_id)})` })) {
+  let code = 'EXECUTOU'; try { sql(`select to_jsonb(${q})`, { role: 'authenticated', uid: L.o }) } catch (e) { code = e.code } check(`8f lojista não reabre cobrança via ${k}`, code === '42501', code) }
+
+// 8g LGPD
+const ev8 = JSON.stringify(sql(`select jsonb_agg(payload) from public.payment_webhook_events`)) + JSON.stringify(sql(`select jsonb_agg(raw) from public.billing_checkouts`)) + JSON.stringify(sql(`select jsonb_agg(payload) from public.subscription_events`))
+check('8g eventos, cobranças e histórico sem PII após os novos cenários', !hasPII(ev8))
+check('8g logs das funções sem PII', !hasPII(logs.join('\n')))
 
 console.log(`\n${results.filter((x) => x[0]).length}/${results.length} verificações aprovadas`)
 // limpeza do banco local
