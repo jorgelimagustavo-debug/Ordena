@@ -59,6 +59,12 @@ GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso 
 - Teste de navegador com loja de QA temporária em produção 11/11 (aviso no checkout, acompanhamento sem dados pessoais, exclusão pelo CRM, pedido anonimizado, sem erros JS); QA removida, planos com o mesmo hash, conta e loja reais intactas.
 - Pendente do proprietário: razão social/CNPJ/DPO nos textos, revisão jurídica, retenção de `audit_logs`, proteção contra senhas vazadas, SMTP (Resend), consentimento de marketing no checkout.
 
+## Validação Mercado Pago — sandbox (08/12/2026)
+- `npm run test:billing`: código real de `billing-checkout` e `mercadopago-webhook` em Node (shim de Deno) contra o Postgres local com todas as migrations e a API do Mercado Pago simulada — 55/55: leitura de `MP_ENV`/`MP_ACCESS_TOKEN`/`MP_ALLOW_NON_TEST_TOKEN`/`MP_WEBHOOK_SECRET`, preço só do banco, assinatura HMAC (segredo errado, id trocado, replay > 24 h), aprovado, recusado, em análise, valor menor, moeda, live_mode divergente, duplicado, MP fora do ar, ausência de PII em eventos/logs, ativação só pelo webhook.
+- Produção (loja de QA `qa-billing`): `billing-checkout` gera link do **sandbox** (R$ 149,90, preferência criada); webhook recusa assinatura forjada (401). Logs sem erro e sem PII.
+- **Pendente (bug):** pagamento aprovado depois de um recusado no mesmo link (ou de cobrança expirada/cancelada) não ativa o plano — o dinheiro entra e o plano não. Corrigir antes de produção.
+- Pendente: pagamento sandbox real com comprador de teste (o proxy deste ambiente bloqueia o domínio do Mercado Pago) para validar a entrega real do webhook.
+
 ## Não validado (depende de terceiros/proprietário)
 - Deploy na Vercel: feito em 06/12/2026 (commit 6503ca5). Teste de navegador em produção 9/9: vitrine, pedido gravado antes do wa.me, pedido no painel, telas MASTER, sem erros JS.
 - Mercado Pago sandbox ponta a ponta — aguarda credenciais de teste.
