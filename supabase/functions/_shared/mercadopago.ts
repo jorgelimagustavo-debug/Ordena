@@ -57,7 +57,8 @@ export async function assertSandboxAccount(): Promise<void> {
  * Devolve null se válido, ou o motivo da recusa (sem segredo nem dados pessoais) para diagnóstico.
  */
 export async function signatureProblem(req: Request, dataId: string): Promise<string | null> {
-  const secret = env('MP_WEBHOOK_SECRET')
+  const raw = env('MP_WEBHOOK_SECRET')
+  const secret = raw.trim() // espaços/quebras de linha colados junto com o segredo no painel
   const header = req.headers.get('x-signature') ?? ''
   const requestId = req.headers.get('x-request-id') ?? ''
   if (!header) return 'sem cabeçalho x-signature'
@@ -76,7 +77,10 @@ export async function signatureProblem(req: Request, dataId: string): Promise<st
   if (hex.length !== v1.length) return `v1 com tamanho inesperado (${v1.length})`
   let diff = 0
   for (let i = 0; i < hex.length; i++) diff |= hex.charCodeAt(i) ^ v1.charCodeAt(i)
-  return diff === 0 ? null : `HMAC divergente (request-id ${requestId ? 'presente' : 'ausente'}; confira se MP_WEBHOOK_SECRET é a assinatura secreta da aplicação do vendedor)`
+  if (diff === 0) return null
+  // Diagnóstico só do FORMATO do segredo (nunca o valor): tamanho, se é hexadecimal e se havia espaços nas pontas.
+  const shape = `${secret.length} caracteres, ${/^[a-f0-9]+$/i.test(secret) ? 'hexadecimal' : 'não hexadecimal'}${raw !== secret ? ', tinha espaços/quebras nas pontas' : ''}`
+  return `HMAC divergente (request-id ${requestId ? 'presente' : 'ausente'}; segredo: ${shape}; confira se MP_WEBHOOK_SECRET é a assinatura secreta da aplicação do vendedor)`
 }
 
 export async function verifySignature(req: Request, dataId: string): Promise<boolean> {

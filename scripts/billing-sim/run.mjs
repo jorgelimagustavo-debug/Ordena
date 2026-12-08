@@ -123,6 +123,12 @@ w = await webhook('9001', sign('9001'), 'merchant_order'); check('evento que nã
   console.log = ol
   check('simulador (tipo ignorado) com assinatura certa → 200 e log "assinatura válida"', ok.status === 200 && out.some((l) => /tipo subscription_preapproval\): assinatura válida/.test(l)))
   check('simulador com segredo errado → 200 ignorado, log "assinatura inválida", sem consultar o MP', bad.status === 200 && out.some((l) => /assinatura inválida — HMAC divergente/.test(l)) && mp.calls.length === n0) }
+{ const out = []; const ol = console.log; console.log = (...a) => out.push(a.join(' '))
+  const prev = process.env.MP_WEBHOOK_SECRET; process.env.MP_WEBHOOK_SECRET = ` ${SECRET}\n`
+  await webhook('123457', sign('123457'), 'subscription_preapproval')
+  process.env.MP_WEBHOOK_SECRET = prev; console.log = ol
+  check('segredo colado com espaço/quebra de linha ainda valida', out.some((l) => /assinatura válida/.test(l)))
+  check('log de diagnóstico nunca contém o segredo', !out.join(' ').includes(SECRET)) }
 check('ainda nada liberado', sub().status === 'expired' && ent().crm === false)
 
 console.log('\n== 5. Webhook: cenários de pagamento')
