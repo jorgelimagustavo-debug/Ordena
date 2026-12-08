@@ -109,7 +109,7 @@ function OrdersInner() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="text-sm">
               <p className="font-medium">{sel.customer_name}</p>
-              <a className="text-stone-600 underline" href={`https://wa.me/${sel.customer_phone}`} target="_blank" rel="noreferrer">+{sel.customer_phone}</a>
+              {sel.customer_phone && <a className="text-stone-600 underline" href={`https://wa.me/${sel.customer_phone}`} target="_blank" rel="noreferrer">+{sel.customer_phone}</a>}
               {sel.address && <p className="mt-2 text-stone-700">{[sel.address.street, sel.address.number, sel.address.complement, sel.address.neighborhood].filter(Boolean).join(', ')}
                 {sel.address.reference && <span className="block text-xs text-stone-500">Ref.: {sel.address.reference}</span>}</p>}
               <p className="mt-2">Pagamento: {PAYMENT_METHODS[sel.payment_method] ?? sel.payment_method}{sel.change_for ? ` (troco p/ ${money(sel.change_for)})` : ''}</p>

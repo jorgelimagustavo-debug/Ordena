@@ -44,7 +44,7 @@ function CourierInner() {
                 <p className="mt-1 font-medium">{d.order.customer_name}</p>
                 <a className="mt-1 flex items-center gap-1.5 text-sm underline" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`} target="_blank" rel="noreferrer"><MapPin className="size-4" />{addr}</a>
                 {a.reference && <p className="text-xs text-stone-500">Ref.: {a.reference}</p>}
-                <a className="mt-1 flex items-center gap-1.5 text-sm underline" href={`tel:+${d.order.customer_phone}`}><Phone className="size-4" />+{d.order.customer_phone}</a>
+                {d.order.customer_phone && <a className="mt-1 flex items-center gap-1.5 text-sm underline" href={`tel:+${d.order.customer_phone}`}><Phone className="size-4" />+{d.order.customer_phone}</a>}
                 <p className="mt-2 text-sm">Cobrar: <strong className="tabular">{d.order.payment_status === 'paid' ? 'já pago' : money(d.order.total)}</strong>
                   {d.order.payment_status !== 'paid' && ` · ${PAYMENT_METHODS[d.order.payment_method] ?? d.order.payment_method}`}
                   {d.order.change_for ? ` · troco p/ ${money(d.order.change_for)}` : ''}</p>

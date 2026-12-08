@@ -7,6 +7,7 @@ import { money } from '@/lib/format'
 import { useAuth } from '@/lib/auth'
 import { cn, Spinner } from '@/components/ui'
 import { Logo } from '@/components/Logo'
+import { LegalLinks } from '@/components/LegalLinks'
 
 interface Feature { key: string; kind: string; name: string; sort_order: number }
 
@@ -147,7 +148,7 @@ export default function Landing() {
           )}
         </div>
       </section>
-      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-stone-200 px-5 py-8 text-xs text-stone-500"><Logo size="sm" /><span>© {new Date().getFullYear()} ORDENA</span></footer>
+      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-stone-200 px-5 py-8 text-xs text-stone-500"><Logo size="sm" /><LegalLinks className="text-xs" /><span>© {new Date().getFullYear()} ORDENA · <a href="mailto:suporte@ordenaapp.com.br" className="underline-offset-2 hover:underline">suporte@ordenaapp.com.br</a></span></footer>
     </div>
   )
 }

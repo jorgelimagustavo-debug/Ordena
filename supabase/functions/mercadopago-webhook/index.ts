@@ -7,6 +7,14 @@ import { mp, mpEnv, verifySignature } from '../_shared/mercadopago.ts'
 interface Payment { id: number; status: string; external_reference: string | null; transaction_amount: number
   currency_id: string; live_mode: boolean; date_approved: string | null }
 
+// LGPD (minimização): o pagamento completo do Mercado Pago traz nome, e-mail, CPF e IP do pagador.
+// Guardamos só o necessário para conciliar a cobrança.
+function minimal(p: Payment & Record<string, unknown>) {
+  return { id: p.id, status: p.status, status_detail: p.status_detail ?? null, external_reference: p.external_reference,
+    transaction_amount: p.transaction_amount, currency_id: p.currency_id, live_mode: p.live_mode, date_approved: p.date_approved,
+    payment_method_id: p.payment_method_id ?? null, payment_type_id: p.payment_type_id ?? null }
+}
+
 const map: Record<string, string> = { approved: 'approved', rejected: 'rejected', cancelled: 'cancelled', refunded: 'refunded', charged_back: 'refunded' }
 
 Deno.serve(async (req) => {
@@ -23,15 +31,15 @@ Deno.serve(async (req) => {
   if (!(await verifySignature(req, dataId))) return new Response('invalid signature', { status: 401 })
 
   const svc = serviceClient()
-  let payment: Payment
-  try { payment = await mp<Payment>(`/v1/payments/${encodeURIComponent(dataId)}`) }
-  catch (e) { console.error(e); return new Response('fetch failed', { status: 502 }) } // MP tenta de novo
+  let payment: Payment & Record<string, unknown>
+  try { payment = await mp<Payment & Record<string, unknown>>(`/v1/payments/${encodeURIComponent(dataId)}`) }
+  catch (e) { console.error('Falha ao consultar pagamento', dataId, e instanceof Error ? e.message : ''); return new Response('fetch failed', { status: 502 }) } // MP tenta de novo
 
   const key = `payment:${payment.id}:${payment.status}`
-  const ins = await svc.from('payment_webhook_events').insert({ provider: 'mercadopago', event_key: key, payload: { body, payment } }).select('id').maybeSingle()
+  const ins = await svc.from('payment_webhook_events').insert({ provider: 'mercadopago', event_key: key, payload: { type, action: body.action ?? null, data_id: dataId, payment: minimal(payment) } }).select('id').maybeSingle()
   if (ins.error) {
     if (ins.error.code === '23505') return new Response('duplicate', { status: 200 })
-    console.error(ins.error); return new Response('db error', { status: 500 })
+    console.error('Falha ao registrar webhook', ins.error.code); return new Response('db error', { status: 500 })
   }
   const finish = (result: string) => svc.from('payment_webhook_events').update({ processed_at: new Date().toISOString(), result }).eq('id', ins.data!.id)
 
@@ -41,7 +49,7 @@ Deno.serve(async (req) => {
   if (payment.currency_id !== 'BRL') { await finish('moeda inesperada'); return new Response('ok', { status: 200 }) }
 
   const r = await svc.rpc('service_apply_checkout', { p_checkout: payment.external_reference, p_status: status,
-    p_provider_payment_id: String(payment.id), p_amount: payment.transaction_amount, p_raw: payment })
+    p_provider_payment_id: String(payment.id), p_amount: payment.transaction_amount, p_raw: minimal(payment) })
   // Erros de regra (cobrança expirada, valor menor) ficam registrados para o MASTER revisar; não reenvia.
   await finish(r.error ? `erro: ${r.error.message}` : JSON.stringify(r.data))
   return new Response('ok', { status: 200 })

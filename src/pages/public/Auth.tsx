@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { redirectErrorMessage, retryAfterSeconds, translateAuthError, useAuthRedirectError, useCooldown } from '@/lib/authFlow'
 import { Button, Field, Input, Spinner } from '@/components/ui'
@@ -61,11 +61,18 @@ export function ResendConfirmation({ email, plan, startCooling }: { email: strin
   )
 }
 
+// O e-mail passa entre as telas pelo estado do roteador, nunca pela URL (não fica em histórico, logs ou Referer).
+function emailFromState(state: unknown): string {
+  const e = (state as { email?: unknown } | null)?.email
+  return typeof e === 'string' ? e : ''
+}
+
 export function Login() {
   const nav = useNavigate()
   const [params] = useSearchParams()
   const linkError = useAuthRedirectError()
-  const [email, setEmail] = useState(params.get('email') ?? '')
+  const location = useLocation()
+  const [email, setEmail] = useState(() => emailFromState(location.state))
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [unconfirmed, setUnconfirmed] = useState(false)
@@ -92,7 +99,7 @@ export function Login() {
         {error && <Alert>{error}</Alert>}
         <Button type="submit" loading={loading} className="w-full">Entrar</Button>
         {(unconfirmed || linkError) && <ResendConfirmation email={email} plan={params.get('plano')} />}
-        <Link to={`/recuperar-senha${email ? `?email=${encodeURIComponent(email.trim())}` : ''}`}
+        <Link to="/recuperar-senha" state={{ email: email.trim() }}
           className="block w-full text-center text-sm text-stone-600 hover:underline">Esqueci minha senha</Link>
       </form>
     </AuthLayout>
@@ -138,7 +145,7 @@ export function Signup() {
   }
 
   if (sent) return (
-    <AuthLayout title="Confirme seu e-mail" footer={<>Já confirmou? <Link to={`/entrar?email=${encodeURIComponent(email.trim())}`} className="font-medium text-stone-900 underline">Entrar</Link></>}>
+    <AuthLayout title="Confirme seu e-mail" footer={<>Já confirmou? <Link to="/entrar" state={{ email: email.trim() }} className="font-medium text-stone-900 underline">Entrar</Link></>}>
       <div className="space-y-4 text-sm text-stone-600">
         <p>Enviamos um link de confirmação para <strong className="break-all text-stone-900">{email.trim()}</strong>.</p>
         <ol className="list-decimal space-y-1 pl-5">
@@ -162,14 +169,14 @@ export function Signup() {
         <Field label="Senha" hint="Mínimo de 8 caracteres"><Input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
         <label className="flex items-start gap-2 text-xs text-stone-600">
           <input type="checkbox" className="mt-0.5 accent-stone-900" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
-          Li e aceito os termos de uso e a política de privacidade (LGPD).
+          <span>Li e aceito os <a href="/termos" target="_blank" rel="noopener" className="font-medium text-stone-900 underline">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener" className="font-medium text-stone-900 underline">Política de Privacidade</a> (LGPD).</span>
         </label>
         {error && <Alert>{error}</Alert>}
         {exists && (
           <p className="text-center text-sm">
-            <Link to={`/entrar?email=${encodeURIComponent(email.trim())}`} className="font-medium underline">Entrar</Link>
+            <Link to="/entrar" state={{ email: email.trim() }} className="font-medium underline">Entrar</Link>
             {' · '}
-            <Link to={`/recuperar-senha?email=${encodeURIComponent(email.trim())}`} className="font-medium underline">Recuperar senha</Link>
+            <Link to="/recuperar-senha" state={{ email: email.trim() }} className="font-medium underline">Recuperar senha</Link>
           </p>
         )}
         <Button type="submit" loading={loading} className="w-full">Criar conta</Button>
@@ -180,8 +187,8 @@ export function Signup() {
 
 /** Pede o link de redefinição. A resposta é sempre a mesma, exista ou não a conta (não revela e-mails cadastrados). */
 export function ForgotPassword({ notice }: { notice?: string }) {
-  const [params] = useSearchParams()
-  const [email, setEmail] = useState(params.get('email') ?? '')
+  const location = useLocation()
+  const [email, setEmail] = useState(() => emailFromState(location.state))
   const { left, start } = useCooldown('recovery', email)
   const [sentTo, setSentTo] = useState('')
   const [error, setError] = useState('')
@@ -202,7 +209,7 @@ export function ForgotPassword({ notice }: { notice?: string }) {
   }
 
   return (
-    <AuthLayout title="Recuperar senha" footer={<>Lembrou a senha? <Link to={`/entrar${email ? `?email=${encodeURIComponent(email.trim())}` : ''}`} className="font-medium text-stone-900 underline">Entrar</Link></>}>
+    <AuthLayout title="Recuperar senha" footer={<>Lembrou a senha? <Link to="/entrar" state={{ email: email.trim() }} className="font-medium text-stone-900 underline">Entrar</Link></>}>
       <form onSubmit={submit} className="space-y-4">
         {notice && <Warn>{notice}</Warn>}
         {!notice && !sentTo && <p className="text-sm text-stone-600">Informe o e-mail da sua conta. Enviaremos um link para você criar uma nova senha.</p>}

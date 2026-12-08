@@ -7,6 +7,7 @@ import { FULFILLMENT, money, PAYMENT_METHODS, phoneMask } from '@/lib/format'
 import { whatsappUrl } from '@/lib/whatsapp'
 import { Button, cn, Field, Input, Modal, Select, Spinner, Textarea } from '@/components/ui'
 import { Logo, PoweredBy } from '@/components/Logo'
+import { LegalLinks } from '@/components/LegalLinks'
 
 interface Addon { id: string; name: string; price: number }
 interface AddonGroup { id: string; name: string; min_select: number; max_select: number; addons: Addon[] }
@@ -159,7 +160,7 @@ export default function Storefront() {
           </section>
         ))}
         {byCat.length === 0 && <p className="py-10 text-center text-sm text-stone-500">Nenhum item encontrado.</p>}
-        <footer className="flex justify-center pt-4 pb-6"><PoweredBy /></footer>
+        <footer className="flex flex-col items-center gap-2 pt-4 pb-6"><PoweredBy /><LegalLinks /></footer>
       </main>
 
       {count > 0 && (
@@ -376,7 +377,7 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
           <Button type="submit" loading={sending} disabled={!store.is_open || !quote} className="w-full py-3">
             {store.tenant.whatsapp_enabled ? 'Registrar pedido e enviar pelo WhatsApp' : 'Registrar pedido'}
           </Button>
-          <p className="text-center text-xs text-stone-500">Seus dados são usados apenas para processar este pedido pelo estabelecimento.</p>
+          <p className="text-center text-xs text-stone-500">Seu nome, WhatsApp e endereço são usados pelo estabelecimento apenas para preparar e entregar este pedido. Ao registrar, você concorda com os <a href="/termos" target="_blank" rel="noopener" className="underline">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener" className="underline">Política de Privacidade</a>.</p>
         </form>
       )}
     </Modal>

@@ -51,6 +51,14 @@ GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso 
 - Nenhum componente declarado dentro de outro e nenhuma `key` instável (`Math.random`/`Date.now`) no app.
 - Teste de navegador (iPhone 13 emulado e desktop, Supabase real, envio de imagem atrasado em 4 s): produção antes da correção falhou 7 de 11 (Nome perdeu o foco 5/5 teclas, Descrição 10/10, texto apagado após o envio); versão corrigida 11/11 nos dois. Conta e loja de QA temporárias removidas; planos com o mesmo hash.
 
+## Auditoria LGPD (08/12/2026) — detalhes em `docs/LGPD.md`
+- Migration 0018 `erase_customer` aplicada em produção: exclusão a pedido do titular apaga cadastro e anonimiza pedidos; auditoria sem dados pessoais. `npm run test:db` 128/128.
+- Webhook Mercado Pago grava/loga só o mínimo do pagamento (sem nome, e-mail, CPF, IP do pagador); implantado (v12) e testado (200/401/405).
+- E-mail não vai mais na URL das telas de autenticação; fonte do logo servida pelo próprio site (sem Google Fonts).
+- `/privacidade` e `/termos` com links no rodapé, vitrine, acompanhamento, cadastro e checkout.
+- Teste de navegador com loja de QA temporária em produção 11/11 (aviso no checkout, acompanhamento sem dados pessoais, exclusão pelo CRM, pedido anonimizado, sem erros JS); QA removida, planos com o mesmo hash, conta e loja reais intactas.
+- Pendente do proprietário: razão social/CNPJ/DPO nos textos, revisão jurídica, retenção de `audit_logs`, proteção contra senhas vazadas, SMTP (Resend), consentimento de marketing no checkout.
+
 ## Não validado (depende de terceiros/proprietário)
 - Deploy na Vercel: feito em 06/12/2026 (commit 6503ca5). Teste de navegador em produção 9/9: vitrine, pedido gravado antes do wa.me, pedido no painel, telas MASTER, sem erros JS.
 - Mercado Pago sandbox ponta a ponta — aguarda credenciais de teste.

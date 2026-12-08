@@ -13,6 +13,8 @@ const Login = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m
 const Signup = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.Signup })))
 const ResetPassword = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.ResetPassword })))
 const ForgotPassword = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.ForgotPassword })))
+const Privacy = lazy(() => import('@/pages/public/Legal').then((m) => ({ default: m.Privacy })))
+const Terms = lazy(() => import('@/pages/public/Legal').then((m) => ({ default: m.Terms })))
 const Onboarding = lazy(() => import('@/pages/public/Onboarding'))
 const TenantPicker = lazy(() => import('@/pages/public/TenantPicker'))
 const Storefront = lazy(() => import('@/pages/public/Storefront'))
@@ -109,6 +111,8 @@ export default function App() {
               <Route path="/recuperar-senha" element={<ForgotPassword />} />
               <Route path="/redefinir-senha" element={<ResetPassword />} />
               <Route path="/pedido/:token" element={<OrderTracking />} />
+              <Route path="/privacidade" element={<Privacy />} />
+              <Route path="/termos" element={<Terms />} />
               <Route path="/onboarding" element={<RequireAuth><Onboarding /></RequireAuth>} />
               <Route path="/app" element={<RequireAuth><TenantPicker /></RequireAuth>} />
               <Route path="/app/:slug" element={<RequireAuth><TenantRoute /></RequireAuth>}>

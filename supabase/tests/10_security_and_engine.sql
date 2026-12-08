@@ -396,6 +396,26 @@ select test.ok('telefone com DDI preservado', private.normalize_phone('+55 41 33
 update public.tenants set whatsapp = '41 98888-0000' where id = test.get('A')::uuid;
 select test.ok('WhatsApp da loja normalizado ao salvar', (select whatsapp from public.tenants where id = test.get('A')::uuid) = '5541988880000');
 
+-- LGPD: exclusão dos dados de um cliente final (art. 18)
+call test.su();
+insert into test.ctx select 'cust1', id::text from public.customers where tenant_id = test.get('A')::uuid and phone = '5541999991234';
+insert into test.ctx select 'order1_total', total::text from public.orders where id = test.get('order1')::uuid;
+call test.login('attendant.a@t.local');
+select test.fails('atendente não exclui dados de cliente', format($$select public.erase_customer(%L)$$, test.get('cust1')), '42501');
+call test.login('owner.b@t.local');
+select test.fails('dono de outra loja não exclui cliente de A', format($$select public.erase_customer(%L)$$, test.get('cust1')), '42501');
+call test.anon();
+select test.fails('anônimo não exclui cliente', format($$select public.erase_customer(%L)$$, test.get('cust1')), '42501');
+call test.login('owner.a@t.local');
+select test.ok('proprietário exclui dados do cliente (LGPD)', (public.erase_customer(test.get('cust1')::uuid)->>'orders_anonymized')::int >= 1);
+call test.su();
+select test.ok('LGPD: pedidos anonimizados', not exists (select 1 from public.orders where tenant_id = test.get('A')::uuid
+  and (customer_phone = '5541999991234' or customer_name = 'Maria Cliente' or address is not null and customer_name like 'Cliente removido%')));
+select test.ok('LGPD: cadastro do cliente apagado', not exists (select 1 from public.customers where id = test.get('cust1')::uuid));
+select test.ok('LGPD: valores do pedido preservados', (select total::text from public.orders where id = test.get('order1')::uuid) = test.get('order1_total'));
+select test.ok('LGPD: auditoria registra a exclusão sem dados pessoais', exists (select 1 from public.audit_logs where action = 'lgpd_erasure'
+  and entity_id = test.get('cust1') and reason !~ '5541999991234|Maria' and before is null and after is null));
+
 call test.su();
 select test.ok('teste grátis: versões atuais dos planos com 3 dias',
   not exists (select 1 from public.plans p join public.plan_versions v on v.id = p.current_version_id where v.trial_days <> 3));

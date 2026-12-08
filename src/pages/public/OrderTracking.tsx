@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { dateTime, money, ORDER_STATUS } from '@/lib/format'
 import { Badge, Spinner } from '@/components/ui'
 import { PoweredBy } from '@/components/Logo'
+import { LegalLinks } from '@/components/LegalLinks'
 
 interface PublicOrder { number: number; status: string; total: number; fulfillment: string; created_at: string
   tenant_name: string; tenant_slug: string; history: { status: string; at: string }[] }
@@ -39,7 +40,7 @@ export default function OrderTracking() {
       </ol>
       <p className="mt-6 text-xs text-stone-500">Esta página atualiza automaticamente.</p>
       <Link to={`/${o.tenant_slug}`} className="mt-6 inline-block text-sm underline">Voltar à loja</Link>
-      <footer className="mt-12 flex justify-center"><PoweredBy /></footer>
+      <footer className="mt-12 flex flex-col items-center gap-2"><PoweredBy /><LegalLinks /></footer>
     </div>
   )
 }
