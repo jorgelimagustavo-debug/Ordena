@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/lib/auth'
 import { fetchPublicPlans, type PublicPlan } from '@/lib/plans'
 import { errorMessage } from '@/lib/errors'
+import { isValidBrWhatsapp } from '@/lib/whatsapp'
 import { money, phoneMask, slugify } from '@/lib/format'
 import { Button, cn, Field, Input } from '@/components/ui'
 import { Logo } from '@/components/Logo'
@@ -34,7 +35,9 @@ export default function Onboarding() {
   }, [slug])
 
   async function submit(e: FormEvent) {
-    e.preventDefault(); setLoading(true); setError('')
+    e.preventDefault(); setError('')
+    if (!isValidBrWhatsapp(whatsapp)) return setError('WhatsApp inválido: informe DDD + número, ex.: (11) 91234-5678')
+    setLoading(true)
     const fullName = session?.user.user_metadata?.full_name
     if (fullName && session) await supabase.from('profiles').upsert({ id: session.user.id, full_name: fullName })
     const { error } = await supabase.rpc('create_tenant', { p_name: name, p_slug: slug, p_whatsapp: whatsapp, p_plan_code: plan || null })

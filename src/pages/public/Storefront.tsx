@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Clock, MapPin, Minus, Plus, Search, ShoppingBag, Trash2 } from 'lucide-react'
+import { Clock, MapPin, MessageCircle, Minus, Plus, Search, ShoppingBag, Trash2 } from 'lucide-react'
 import { publicAssetUrl, supabase } from '@/lib/supabase'
 import { errorMessage } from '@/lib/errors'
 import { FULFILLMENT, money, PAYMENT_METHODS, phoneMask } from '@/lib/format'
-import { whatsappUrl } from '@/lib/whatsapp'
+import { isValidBrWhatsapp, whatsappUrl } from '@/lib/whatsapp'
 import { Button, cn, Field, Input, Modal, Select, Spinner, Textarea } from '@/components/ui'
 import { Logo, PoweredBy } from '@/components/Logo'
 import { LegalLinks } from '@/components/LegalLinks'
@@ -279,21 +279,25 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
     })
     setSending(false)
     if (error) return setError(errorMessage(error))
-    const r = data as { number: number; public_token: string; whatsapp_number: string | null; whatsapp_message: string }
-    const url = r.whatsapp_number ? whatsappUrl(r.whatsapp_number, `${r.whatsapp_message}\n\nAcompanhe: ${location.origin}/pedido/${r.public_token}`) : null
+    const r = data as { number: number; public_token: string; whatsapp_number: string | null; whatsapp_message: string | null }
+    // O pedido JÁ está gravado no banco (fonte da verdade). O WhatsApp só encaminha a mensagem à loja.
+    const url = r.whatsapp_number && r.whatsapp_message && isValidBrWhatsapp(r.whatsapp_number)
+      ? whatsappUrl(r.whatsapp_number, r.whatsapp_message) : null
     setCart([])
     setDone({ number: r.number, token: r.public_token, url })
-    if (url) {
-      // pedido JÁ gravado; abrir o WhatsApp apenas encaminha a mensagem ao estabelecimento
-      supabase.rpc('mark_whatsapp_opened', { p_token: r.public_token })
-      window.open(url, '_blank', 'noopener')
-    }
   }
 
   if (done) return (
     <Modal open onClose={onClose} title={`Pedido #${done.number} registrado`}>
       <p className="text-sm text-stone-700">Seu pedido foi registrado e está <strong>aguardando confirmação</strong> do estabelecimento.</p>
-      {done.url && <a href={done.url} target="_blank" rel="noopener noreferrer" className="block rounded-lg bg-emerald-600 px-4 py-3 text-center font-medium text-white">Enviar pelo WhatsApp</a>}
+      {done.url && <>
+        <a href={done.url} target="_blank" rel="noopener noreferrer"
+          onClick={() => { void supabase.rpc('mark_whatsapp_opened', { p_token: done.token }) }}
+          className="flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 text-center font-medium text-white hover:bg-emerald-700">
+          <MessageCircle className="size-5" aria-hidden />Enviar pedido no WhatsApp da loja
+        </a>
+        <p className="text-center text-xs text-stone-500">Abre o WhatsApp com o resumo do pedido pronto para enviar.</p>
+      </>}
       <Link to={`/pedido/${done.token}`} className="block text-center text-sm underline">Acompanhar pedido</Link>
     </Modal>
   )
@@ -375,7 +379,7 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
           {!store.is_open && <p className="text-sm text-red-600">A loja está fechada no momento.</p>}
           <Button type="submit" loading={sending} disabled={!store.is_open || !quote} className="w-full py-3">
-            {store.tenant.whatsapp_enabled ? 'Registrar pedido e enviar pelo WhatsApp' : 'Registrar pedido'}
+            Registrar pedido
           </Button>
           <p className="text-center text-xs text-stone-500">Seu nome, WhatsApp e endereço são usados pelo estabelecimento apenas para preparar e entregar este pedido. Ao registrar, você concorda com os <a href="/termos" target="_blank" rel="noopener" className="underline">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener" className="underline">Política de Privacidade</a>.</p>
         </form>

@@ -5,6 +5,8 @@ import { useData } from '@/lib/useData'
 import { dateTime, FULFILLMENT, money, ORDER_STATUS, PAYMENT_METHODS } from '@/lib/format'
 import { Badge, Button, cn, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
+import { isValidWhatsapp, noticesFor, statusMessage, STATUS_NOTICES, whatsappDigits, whatsappUrl } from '@/lib/whatsapp'
+import { MessageCircle } from 'lucide-react'
 
 interface Order { id: string; number: number; customer_name: string; customer_phone: string; fulfillment: string; address: Record<string, string> | null
   subtotal: number; discount: number; delivery_fee: number; total: number; payment_method: string; payment_status: string; change_for: number | null
@@ -106,10 +108,23 @@ function OrdersInner() {
           <div className="flex flex-wrap gap-2"><Badge tone={ORDER_STATUS[sel.status].tone}>{ORDER_STATUS[sel.status].label}</Badge>
             <Badge>{FULFILLMENT[sel.fulfillment]}</Badge>{sel.source === 'manual' && <Badge>lançado no balcão</Badge>}
             {sel.whatsapp_opened_at && <Badge tone="green">cliente abriu o WhatsApp</Badge>}</div>
+          {sel.status !== 'cancelled' && isValidWhatsapp(sel.customer_phone) && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2">
+              <p className="mb-1.5 flex items-center gap-1 text-xs font-medium text-emerald-800"><MessageCircle className="size-3.5" aria-hidden />Avisar o cliente no WhatsApp</p>
+              <div className="flex flex-wrap gap-2">
+                {noticesFor(sel.fulfillment).map((k) => (
+                  <a key={k} href={whatsappUrl(sel.customer_phone, statusMessage(k, sel.customer_name, sel.number))} target="_blank" rel="noopener noreferrer"
+                    className="rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 text-sm font-medium text-emerald-800 hover:bg-emerald-100">{STATUS_NOTICES[k]}</a>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="text-sm">
               <p className="font-medium">{sel.customer_name}</p>
-              {sel.customer_phone && <a className="text-stone-600 underline" href={`https://wa.me/${sel.customer_phone}`} target="_blank" rel="noreferrer">+{sel.customer_phone}</a>}
+              {sel.customer_phone && (isValidWhatsapp(sel.customer_phone)
+                ? <a className="text-stone-600 underline" href={whatsappUrl(sel.customer_phone, '')} target="_blank" rel="noopener noreferrer">+{whatsappDigits(sel.customer_phone)}</a>
+                : <span className="text-stone-600">+{sel.customer_phone}</span>)}
               {sel.address && <p className="mt-2 text-stone-700">{[sel.address.street, sel.address.number, sel.address.complement, sel.address.neighborhood].filter(Boolean).join(', ')}
                 {sel.address.reference && <span className="block text-xs text-stone-500">Ref.: {sel.address.reference}</span>}</p>}
               <p className="mt-2">Pagamento: {PAYMENT_METHODS[sel.payment_method] ?? sel.payment_method}{sel.change_for ? ` (troco p/ ${money(sel.change_for)})` : ''}</p>

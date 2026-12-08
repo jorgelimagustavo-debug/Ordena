@@ -7,11 +7,12 @@ import { money, PAYMENT_METHODS, phoneMask } from '@/lib/format'
 import { Button, Card, Checkbox, Field, Input, PageHeader, Select, Spinner, Textarea, useToast } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 import { uploadImage } from './Menu'
+import { isValidBrWhatsapp, whatsappDigits, whatsappUrl, type WhatsappMode } from '@/lib/whatsapp'
 
 interface S { tenant_id: string; description: string | null; logo_path: string | null; cover_path: string | null; primary_color: string
   address_line: string | null; neighborhood: string | null; city: string | null; state: string | null; zip: string | null
   accepts_delivery: boolean; accepts_pickup: boolean; min_order_value: number; default_delivery_fee: number; estimated_minutes: number
-  is_open_override: boolean | null; opening_hours: Record<string, [string, string][]>; payment_methods: string[]; whatsapp_template: string | null }
+  is_open_override: boolean | null; opening_hours: Record<string, [string, string][]>; payment_methods: string[]; whatsapp_template: string | null; whatsapp_mode: WhatsappMode }
 interface Zone { id?: string; name: string; fee: number; min_order_value: number; estimated_minutes: number | null; is_active: boolean }
 const DAYS: [string, string][] = [['mon', 'Segunda'], ['tue', 'Terça'], ['wed', 'Quarta'], ['thu', 'Quinta'], ['fri', 'Sexta'], ['sat', 'Sábado'], ['sun', 'Domingo']]
 
@@ -40,10 +41,12 @@ function Inner() {
   if (!s) return <Spinner />
   async function save() {
     if (!s) return
+    const wa = whatsappDigits(info.whatsapp)
+    if (wa && !isValidBrWhatsapp(wa)) return toast('WhatsApp inválido: informe DDD + número, ex.: (11) 91234-5678', 'error')
     const { tenant_id: _ignored, ...rest } = s
     void _ignored
     const a = await run(() => supabase.from('tenant_settings').update(rest).eq('tenant_id', tid).select())
-    const b = await run(() => supabase.from('tenants').update({ name: info.name, whatsapp: info.whatsapp.replace(/\D/g, '') ? (info.whatsapp.replace(/\D/g, '').length <= 11 ? '55' : '') + info.whatsapp.replace(/\D/g, '') : null,
+    const b = await run(() => supabase.from('tenants').update({ name: info.name, whatsapp: wa || null,
       email: info.email || null, phone: info.phone.replace(/\D/g, '') || null }).eq('id', tid).select())
     if (a && b) toast('Configurações salvas')
   }
@@ -75,11 +78,30 @@ function Inner() {
         <Card title="Estabelecimento">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Nome"><Input value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} /></Field>
-            <Field label="WhatsApp de pedidos"><Input value={phoneMask(info.whatsapp.replace(/^55(?=\d{10,11}$)/, ''))} onChange={(e) => setInfo({ ...info, whatsapp: e.target.value })} /></Field>
             <Field label="E-mail"><Input type="email" value={info.email} onChange={(e) => setInfo({ ...info, email: e.target.value })} /></Field>
             <Field label="Telefone"><Input value={info.phone} onChange={(e) => setInfo({ ...info, phone: e.target.value })} /></Field>
           </div>
           <div className="mt-3"><Field label="Descrição na loja"><Textarea value={s.description ?? ''} onChange={(e) => setS((cur) => cur && ({ ...cur, description: e.target.value }))} /></Field></div>
+        </Card>
+        <Card title="WhatsApp">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="WhatsApp comercial" hint="DDD + número. Salvo só com dígitos e o código do Brasil (55)."
+              error={info.whatsapp && !isValidBrWhatsapp(info.whatsapp) ? 'Número inválido' : undefined}>
+              <Input inputMode="tel" autoComplete="off" placeholder="(11) 91234-5678" value={phoneMask(info.whatsapp.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''))}
+                onChange={(e) => setInfo({ ...info, whatsapp: e.target.value })} />
+            </Field>
+            <Field label="Envio do pedido pelo cliente" hint="Após registrar o pedido, o cliente vê o botão para enviá-lo no WhatsApp da loja.">
+              <Select value={s.whatsapp_mode === 'cloud_api' ? 'link' : s.whatsapp_mode} onChange={(e) => setS((cur) => cur && ({ ...cur, whatsapp_mode: e.target.value as WhatsappMode }))}>
+                <option value="link">Ativo — link do WhatsApp (wa.me)</option>
+                <option value="off">Desativado</option>
+                <option value="cloud_api" disabled>API oficial do WhatsApp (em breve)</option>
+              </Select>
+            </Field>
+          </div>
+          {s.whatsapp_mode !== 'off' && !info.whatsapp.replace(/\D/g, '') && <p className="mt-2 text-xs text-amber-700">Sem número cadastrado o botão de WhatsApp não aparece para o cliente.</p>}
+          {!t.hasFeature('whatsapp_orders') && <p className="mt-2 text-xs text-amber-700">Seu plano atual não inclui pedidos pelo WhatsApp: o botão não aparece na loja.</p>}
+          {isValidBrWhatsapp(info.whatsapp) && <a className="mt-2 inline-block text-sm underline" target="_blank" rel="noopener noreferrer"
+            href={whatsappUrl(info.whatsapp, 'Teste do ORDENA: este é o WhatsApp que recebe os pedidos.')}>Testar o link no WhatsApp</a>}
         </Card>
         <Card title="Identidade visual">
           <div className="grid gap-4 sm:grid-cols-3">
