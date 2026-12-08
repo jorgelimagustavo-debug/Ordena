@@ -1,7 +1,7 @@
 // Cria a preferência de pagamento no Mercado Pago para um checkout pendente do ORDENA.
 // O valor vem do banco (billing_checkouts.amount), nunca do navegador.
 import { handler, HttpError, json, requireUser, serviceClient, env } from '../_shared/http.ts'
-import { mp, mpEnv } from '../_shared/mercadopago.ts'
+import { assertSandboxAccount, checkoutLink, mp } from '../_shared/mercadopago.ts'
 
 Deno.serve(handler(async (req) => {
   const { sb } = await requireUser(req)
@@ -17,6 +17,7 @@ Deno.serve(handler(async (req) => {
   if (c.provider !== 'mercadopago' || c.is_test) throw new HttpError(409, 'Cobrança não é do Mercado Pago')
   if (c.checkout_url) return json(req, { url: c.checkout_url })
 
+  await assertSandboxAccount() // sandbox nunca cria cobrança numa conta real
   const svc = serviceClient()
   const { data: info } = await svc.from('plan_versions').select('version, plans(name)').eq('id', c.plan_version_id).maybeSingle()
   const plan = (info?.plans as { name?: string } | null)?.name ?? 'Plano'
@@ -35,7 +36,7 @@ Deno.serve(handler(async (req) => {
       metadata: { ordena_checkout_id: c.id, tenant_id: c.tenant_id },
     }),
   })
-  const url = mpEnv() === 'sandbox' ? pref.sandbox_init_point : pref.init_point
+  const url = await checkoutLink(pref)
   await svc.from('billing_checkouts').update({ provider_ref: pref.id, checkout_url: url }).eq('id', c.id)
   return json(req, { url })
 }))

@@ -19,6 +19,39 @@ export async function mp<T>(path: string, init: RequestInit = {}): Promise<T> {
   return JSON.parse(text) as T
 }
 
+/** Conta dona do token (cache por token e por instância). Usada só para saber se é usuário de teste — nada é gravado. */
+const accounts = new Map<string, Promise<{ id: number | null; test: boolean }>>()
+export function mpAccount() {
+  const token = env('MP_ACCESS_TOKEN')
+  let a = accounts.get(token)
+  if (!a) {
+    a = mp<{ id?: number; tags?: string[] }>('/users/me')
+      .then((u) => ({ id: u.id ?? null, test: Array.isArray(u.tags) && u.tags.includes('test_user') }))
+      .catch((e) => { accounts.delete(token); throw e })
+    accounts.set(token, a)
+  }
+  return a
+}
+
+/**
+ * Link de pagamento para o ambiente configurado.
+ * - Token TEST- (credenciais de teste antigas): sandbox_init_point.
+ * - MP_ENV=sandbox com token APP_USR-: só é aceito se o Mercado Pago confirmar que a conta é USUÁRIO DE TESTE;
+ *   nesse caso o link certo é o init_point (o sandbox_init_point falha com "Ops, ocorreu um erro").
+ * - MP_ENV=production: init_point.
+ */
+export async function checkoutLink(pref: { init_point: string; sandbox_init_point: string }): Promise<string> {
+  if (mpEnv() === 'production') return pref.init_point
+  if (env('MP_ACCESS_TOKEN').startsWith('TEST-')) return pref.sandbox_init_point
+  return pref.init_point
+}
+
+/** Em sandbox com token APP_USR-, exige conta de teste antes de criar qualquer cobrança. */
+export async function assertSandboxAccount(): Promise<void> {
+  if (mpEnv() !== 'sandbox' || env('MP_ACCESS_TOKEN').startsWith('TEST-')) return
+  if (!(await mpAccount()).test) throw new Error('MP_ENV=sandbox com token de conta real: use as credenciais de um usuário de teste vendedor')
+}
+
 /** Valida o cabeçalho x-signature (HMAC-SHA256) conforme a documentação de webhooks do Mercado Pago. */
 export async function verifySignature(req: Request, dataId: string): Promise<boolean> {
   const secret = env('MP_WEBHOOK_SECRET')

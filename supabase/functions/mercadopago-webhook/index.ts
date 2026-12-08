@@ -2,7 +2,7 @@
 // e só então aplica o resultado pelo motor (service_apply_checkout), de forma idempotente.
 // Deploy com verify_jwt = false (o Mercado Pago não envia JWT do Supabase).
 import { serviceClient } from '../_shared/http.ts'
-import { mp, mpEnv, verifySignature } from '../_shared/mercadopago.ts'
+import { mp, mpAccount, mpEnv, verifySignature } from '../_shared/mercadopago.ts'
 
 interface Payment { id: number; status: string; external_reference: string | null; transaction_amount: number
   currency_id: string; live_mode: boolean; date_approved: string | null }
@@ -43,7 +43,11 @@ Deno.serve(async (req) => {
   }
   const finish = (result: string) => svc.from('payment_webhook_events').update({ processed_at: new Date().toISOString(), result }).eq('id', ins.data!.id)
 
-  if ((mpEnv() === 'sandbox') === payment.live_mode) { await finish('ambiente divergente (sandbox x produção)'); return new Response('env mismatch', { status: 200 }) }
+  // Em sandbox só valem pagamentos de teste: live_mode=false (credenciais TEST-) ou pagamento visto por uma conta
+  // de USUÁRIO DE TESTE (credenciais APP_USR- de teste, cujos pagamentos podem vir com live_mode=true).
+  // Em produção, pagamento de teste nunca ativa plano.
+  const testPayment = !payment.live_mode || (mpEnv() === 'sandbox' && (await mpAccount().then((a) => a.test, () => false)))
+  if ((mpEnv() === 'sandbox') !== testPayment) { await finish('ambiente divergente (sandbox x produção)'); return new Response('env mismatch', { status: 200 }) }
   const status = map[payment.status]
   if (!status || !payment.external_reference) { await finish(`sem ação (status ${payment.status})`); return new Response('ok', { status: 200 }) }
   if (payment.currency_id !== 'BRL') { await finish('moeda inesperada'); return new Response('ok', { status: 200 }) }
