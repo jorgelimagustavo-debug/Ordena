@@ -43,6 +43,14 @@ GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso 
 - Testes: unitários 13/13, banco 120/120, navegador 27/27 contra o Supabase de produção (link expirado de confirmação e de recuperação, contagem e reenvio, conta existente, falha de SMTP, senha errada, e-mail não confirmado, pedido de recuperação, troca de senha real com sessão: senha antiga recusada e nova aceita). Conta de QA temporária criada e removida; planos com o mesmo hash.
 - Não coberto: abrir um link real recebido por e-mail (depende do SMTP funcionando).
 
+## Formulários: campo perdia o foco a cada tecla (celular) — 08/12/2026
+- Causa: `Modal` (`src/components/ui.tsx`) focava a própria caixa num `useEffect` que dependia de `onClose`; como cada tela passa `onClose={() => setX(null)}` (função nova a cada render), toda tecla digitada devolvia o foco ao diálogo e o teclado do celular fechava. Afetava todos os formulários em modal (29 usos).
+- Correção: `onClose` guardado em ref; foco inicial só ao abrir e só se nada dentro do diálogo já estiver focado; fundo fecha só com clique no próprio fundo.
+- Envio de imagem (produto e logo/capa): o fim do envio sobrescrevia o formulário com a versão de antes (`setProd({ ...prod, image_path })`), apagando o que foi digitado durante "Enviando…". Agora as atualizações são funcionais e um envio que termina depois de fechar/trocar de produto é ignorado. Limite de 60 s com mensagem clara (nos logs não houve requisição de upload durante o vídeo: ficava "Enviando…" sem fim), campo de arquivo liberado para escolher a mesma foto de novo.
+- Adicionais do produto com chaves estáveis (antes o índice): remover uma linha não troca o conteúdo das seguintes.
+- Nenhum componente declarado dentro de outro e nenhuma `key` instável (`Math.random`/`Date.now`) no app.
+- Teste de navegador (iPhone 13 emulado e desktop, Supabase real, envio de imagem atrasado em 4 s): produção antes da correção falhou 7 de 11 (Nome perdeu o foco 5/5 teclas, Descrição 10/10, texto apagado após o envio); versão corrigida 11/11 nos dois. Conta e loja de QA temporárias removidas; planos com o mesmo hash.
+
 ## Não validado (depende de terceiros/proprietário)
 - Deploy na Vercel: feito em 06/12/2026 (commit 6503ca5). Teste de navegador em produção 9/9: vitrine, pedido gravado antes do wa.me, pedido no painel, telas MASTER, sem erros JS.
 - Mercado Pago sandbox ponta a ponta — aguarda credenciais de teste.

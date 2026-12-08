@@ -88,21 +88,29 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 export function Modal({ open, onClose, title, children, footer, wide }:
   { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
+  // onClose costuma ser uma função nova a cada render (ex.: () => setX(null)); guardá-la em ref evita
+  // que os efeitos abaixo rodem a cada tecla digitada.
+  const closeRef = useRef(onClose)
+  useEffect(() => { closeRef.current = onClose })
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current() }
     window.addEventListener('keydown', onKey)
-    ref.current?.focus()
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open])
+  // Foco inicial só ao abrir, e só se nada dentro do diálogo já estiver focado: nunca rouba o foco
+  // de um campo em edição (no celular isso fechava o teclado a cada letra).
+  useEffect(() => {
+    if (open && ref.current && !ref.current.contains(document.activeElement)) ref.current.focus({ preventScroll: true })
+  }, [open])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) closeRef.current() }}>
       <div ref={ref} tabIndex={-1} role="dialog" aria-modal aria-label={title} onMouseDown={(e) => e.stopPropagation()}
         className={cn('max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white shadow-xl sm:rounded-2xl', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
         <header className="sticky top-0 flex items-center justify-between border-b border-stone-100 bg-white px-5 py-3">
           <h2 className="font-semibold">{title}</h2>
-          <button onClick={onClose} aria-label="Fechar" className="rounded p-1 hover:bg-stone-100"><X className="size-5" /></button>
+          <button type="button" onClick={() => closeRef.current()} aria-label="Fechar" className="rounded p-1 hover:bg-stone-100"><X className="size-5" /></button>
         </header>
         <div className="space-y-4 p-5">{children}</div>
         {footer && <footer className="sticky bottom-0 flex justify-end gap-2 border-t border-stone-100 bg-white px-5 py-3">{footer}</footer>}

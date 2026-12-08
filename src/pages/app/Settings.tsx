@@ -30,6 +30,7 @@ function Inner() {
     supabase.from('tenants').select('name, whatsapp, email, phone').eq('id', tid).single(), [tid])
   const zones = useData<Zone[]>(() => supabase.from('delivery_zones').select('*').eq('tenant_id', tid).order('sort_order').order('name'), [tid])
   const [s, setS] = useState<S | null>(null)
+  const [sending, setSending] = useState<'logo' | 'cover' | null>(null)
   const [info, setInfo] = useState({ name: '', whatsapp: '', email: '', phone: '' })
   const [zs, setZs] = useState<Zone[]>([])
   useEffect(() => { if (settings.data) setS(settings.data) }, [settings.data])
@@ -54,9 +55,16 @@ function Inner() {
     }
     toast('Regiões salvas'); zones.reload()
   }
-  async function img(kind: 'logo' | 'cover', f?: File) {
+  async function img(kind: 'logo' | 'cover', input: HTMLInputElement) {
+    const f = input.files?.[0]
     if (!f) return
-    try { const p = await uploadImage(tid, f, kind); setS({ ...s!, [kind === 'logo' ? 'logo_path' : 'cover_path']: p }) } catch (e) { toast((e as Error).message, 'error') }
+    setSending(kind)
+    try {
+      const p = await uploadImage(tid, f, kind)
+      // atualização funcional: não apaga o que foi digitado enquanto a imagem era enviada
+      setS((cur) => (cur ? { ...cur, [kind === 'logo' ? 'logo_path' : 'cover_path']: p } : cur))
+    } catch (e) { toast((e as Error).message, 'error') }
+    finally { setSending(null); input.value = '' }
   }
   const hours = s.opening_hours ?? {}
 
@@ -71,49 +79,49 @@ function Inner() {
             <Field label="E-mail"><Input type="email" value={info.email} onChange={(e) => setInfo({ ...info, email: e.target.value })} /></Field>
             <Field label="Telefone"><Input value={info.phone} onChange={(e) => setInfo({ ...info, phone: e.target.value })} /></Field>
           </div>
-          <div className="mt-3"><Field label="Descrição na loja"><Textarea value={s.description ?? ''} onChange={(e) => setS({ ...s, description: e.target.value })} /></Field></div>
+          <div className="mt-3"><Field label="Descrição na loja"><Textarea value={s.description ?? ''} onChange={(e) => setS((cur) => cur && ({ ...cur, description: e.target.value }))} /></Field></div>
         </Card>
         <Card title="Identidade visual">
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Cor principal"><Input type="color" value={s.primary_color} onChange={(e) => setS({ ...s, primary_color: e.target.value.toUpperCase() })} className="h-10 p-1" /></Field>
+            <Field label="Cor principal"><Input type="color" value={s.primary_color} onChange={(e) => setS((cur) => cur && ({ ...cur, primary_color: e.target.value.toUpperCase() }))} className="h-10 p-1" /></Field>
             <Field label="Logo">{s.logo_path && <img src={publicAssetUrl(s.logo_path)!} alt="Logo atual" className="mb-2 size-16 rounded-lg object-cover" />}
-              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => img('logo', e.target.files?.[0])} className="text-sm" /></Field>
+              <input type="file" accept="image/png,image/jpeg,image/webp" disabled={sending !== null} onChange={(e) => img('logo', e.currentTarget)} className="text-sm" />{sending === 'logo' && <span className="text-xs text-stone-500">Enviando…</span>}</Field>
             <Field label="Capa">{s.cover_path && <img src={publicAssetUrl(s.cover_path)!} alt="Capa atual" className="mb-2 h-16 w-full rounded-lg object-cover" />}
-              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => img('cover', e.target.files?.[0])} className="text-sm" /></Field>
+              <input type="file" accept="image/png,image/jpeg,image/webp" disabled={sending !== null} onChange={(e) => img('cover', e.currentTarget)} className="text-sm" />{sending === 'cover' && <span className="text-xs text-stone-500">Enviando…</span>}</Field>
           </div>
         </Card>
         <Card title="Endereço">
           <div className="grid gap-3 sm:grid-cols-4">
-            <div className="sm:col-span-2"><Field label="Endereço"><Input value={s.address_line ?? ''} onChange={(e) => setS({ ...s, address_line: e.target.value })} /></Field></div>
-            <Field label="Bairro"><Input value={s.neighborhood ?? ''} onChange={(e) => setS({ ...s, neighborhood: e.target.value })} /></Field>
-            <Field label="Cidade"><Input value={s.city ?? ''} onChange={(e) => setS({ ...s, city: e.target.value })} /></Field>
+            <div className="sm:col-span-2"><Field label="Endereço"><Input value={s.address_line ?? ''} onChange={(e) => setS((cur) => cur && ({ ...cur, address_line: e.target.value }))} /></Field></div>
+            <Field label="Bairro"><Input value={s.neighborhood ?? ''} onChange={(e) => setS((cur) => cur && ({ ...cur, neighborhood: e.target.value }))} /></Field>
+            <Field label="Cidade"><Input value={s.city ?? ''} onChange={(e) => setS((cur) => cur && ({ ...cur, city: e.target.value }))} /></Field>
           </div>
         </Card>
         <Card title="Pedidos e entrega">
           <div className="flex flex-wrap gap-5">
-            <Checkbox label="Faz entregas" checked={s.accepts_delivery} onChange={(v) => setS({ ...s, accepts_delivery: v })} />
-            <Checkbox label="Aceita retirada" checked={s.accepts_pickup} onChange={(v) => setS({ ...s, accepts_pickup: v })} />
+            <Checkbox label="Faz entregas" checked={s.accepts_delivery} onChange={(v) => setS((cur) => cur && ({ ...cur, accepts_delivery: v }))} />
+            <Checkbox label="Aceita retirada" checked={s.accepts_pickup} onChange={(v) => setS((cur) => cur && ({ ...cur, accepts_pickup: v }))} />
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <Field label="Pedido mínimo (R$)"><Input type="number" step="0.01" value={s.min_order_value} onChange={(e) => setS({ ...s, min_order_value: Number(e.target.value) })} /></Field>
-            <Field label="Taxa de entrega padrão (R$)" hint="Usada quando não há regiões cadastradas"><Input type="number" step="0.01" value={s.default_delivery_fee} onChange={(e) => setS({ ...s, default_delivery_fee: Number(e.target.value) })} /></Field>
-            <Field label="Tempo estimado (min)"><Input type="number" value={s.estimated_minutes} onChange={(e) => setS({ ...s, estimated_minutes: Number(e.target.value) })} /></Field>
+            <Field label="Pedido mínimo (R$)"><Input type="number" step="0.01" value={s.min_order_value} onChange={(e) => setS((cur) => cur && ({ ...cur, min_order_value: Number(e.target.value) }))} /></Field>
+            <Field label="Taxa de entrega padrão (R$)" hint="Usada quando não há regiões cadastradas"><Input type="number" step="0.01" value={s.default_delivery_fee} onChange={(e) => setS((cur) => cur && ({ ...cur, default_delivery_fee: Number(e.target.value) }))} /></Field>
+            <Field label="Tempo estimado (min)"><Input type="number" value={s.estimated_minutes} onChange={(e) => setS((cur) => cur && ({ ...cur, estimated_minutes: Number(e.target.value) }))} /></Field>
           </div>
           <fieldset className="mt-3"><legend className="text-sm font-medium text-stone-700">Formas de pagamento aceitas</legend>
             <div className="mt-1 flex flex-wrap gap-4">{Object.entries(PAYMENT_METHODS).map(([k, v]) => (
-              <Checkbox key={k} label={v} checked={s.payment_methods.includes(k)} onChange={(c) => setS({ ...s, payment_methods: c ? [...s.payment_methods, k] : s.payment_methods.filter((x) => x !== k) })} />))}</div></fieldset>
+              <Checkbox key={k} label={v} checked={s.payment_methods.includes(k)} onChange={(c) => setS((cur) => cur && ({ ...cur, payment_methods: c ? [...s.payment_methods, k] : s.payment_methods.filter((x) => x !== k) }))} />))}</div></fieldset>
         </Card>
         <Card title="Horário de funcionamento">
           <Field label="Status da loja"><Select value={s.is_open_override === null ? 'auto' : s.is_open_override ? 'open' : 'closed'}
-            onChange={(e) => setS({ ...s, is_open_override: e.target.value === 'auto' ? null : e.target.value === 'open' })}>
+            onChange={(e) => setS((cur) => cur && ({ ...cur, is_open_override: e.target.value === 'auto' ? null : e.target.value === 'open' }))}>
             <option value="auto">Seguir horários abaixo</option><option value="open">Forçar aberta</option><option value="closed">Forçar fechada</option></Select></Field>
           <div className="mt-3 space-y-2">{DAYS.map(([k, label]) => {
             const r = hours[k]?.[0]
             return <div key={k} className="grid grid-cols-[90px_auto_1fr_1fr] items-center gap-2 text-sm">
               <span>{label}</span>
-              <input type="checkbox" aria-label={`Abre ${label}`} className="accent-stone-900" checked={!!r} onChange={(e) => setS({ ...s, opening_hours: { ...hours, [k]: e.target.checked ? [['18:00', '23:00']] : [] } })} />
-              <Input type="time" aria-label={`Abertura ${label}`} disabled={!r} value={r?.[0] ?? ''} onChange={(e) => setS({ ...s, opening_hours: { ...hours, [k]: [[e.target.value, r?.[1] ?? '23:00']] } })} />
-              <Input type="time" aria-label={`Fechamento ${label}`} disabled={!r} value={r?.[1] ?? ''} onChange={(e) => setS({ ...s, opening_hours: { ...hours, [k]: [[r?.[0] ?? '18:00', e.target.value]] } })} />
+              <input type="checkbox" aria-label={`Abre ${label}`} className="accent-stone-900" checked={!!r} onChange={(e) => setS((cur) => cur && ({ ...cur, opening_hours: { ...hours, [k]: e.target.checked ? [['18:00', '23:00']] : [] } }))} />
+              <Input type="time" aria-label={`Abertura ${label}`} disabled={!r} value={r?.[0] ?? ''} onChange={(e) => setS((cur) => cur && ({ ...cur, opening_hours: { ...hours, [k]: [[e.target.value, r?.[1] ?? '23:00']] } }))} />
+              <Input type="time" aria-label={`Fechamento ${label}`} disabled={!r} value={r?.[1] ?? ''} onChange={(e) => setS((cur) => cur && ({ ...cur, opening_hours: { ...hours, [k]: [[r?.[0] ?? '18:00', e.target.value]] } }))} />
             </div>
           })}</div>
           <p className="mt-2 text-xs text-stone-500">Sem nenhum dia marcado, a loja é considerada sempre aberta. Horários que passam da meia-noite são aceitos.</p>
