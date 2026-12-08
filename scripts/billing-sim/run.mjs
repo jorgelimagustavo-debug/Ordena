@@ -116,6 +116,13 @@ w = await webhook('9001', sign('9001', { secret: 'outro-segredo' })); check('ass
 w = await webhook('9001', sign('9002')); check('assinatura de outro pagamento (id trocado) → 401', w.status === 401)
 w = await webhook('9001', sign('9001', { ts: Math.floor(Date.now() / 1000) - 2 * 86400 })); check('assinatura antiga (> 24 h, replay) → 401', w.status === 401)
 w = await webhook('9001', sign('9001'), 'merchant_order'); check('evento que não é pagamento → ignorado (200)', w.status === 200 && w.text === 'ignored')
+{ const out = []; const ol = console.log; console.log = (...a) => out.push(a.join(' '))
+  const n0 = mp.calls.length
+  const ok = await webhook('123456', sign('123456'), 'subscription_preapproval')
+  const bad = await webhook('123456', sign('123456', { secret: 'outro-segredo' }), 'subscription_preapproval')
+  console.log = ol
+  check('simulador (tipo ignorado) com assinatura certa → 200 e log "assinatura válida"', ok.status === 200 && out.some((l) => /tipo subscription_preapproval\): assinatura válida/.test(l)))
+  check('simulador com segredo errado → 200 ignorado, log "assinatura inválida", sem consultar o MP', bad.status === 200 && out.some((l) => /assinatura inválida — HMAC divergente/.test(l)) && mp.calls.length === n0) }
 check('ainda nada liberado', sub().status === 'expired' && ent().crm === false)
 
 console.log('\n== 5. Webhook: cenários de pagamento')

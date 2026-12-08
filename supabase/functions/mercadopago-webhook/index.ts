@@ -23,7 +23,15 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({})) as { type?: string; action?: string; data?: { id?: string | number } }
   const type = body.type ?? url.searchParams.get('type') ?? url.searchParams.get('topic')
   const dataId = String(url.searchParams.get('data.id') ?? body.data?.id ?? '')
-  if (type !== 'payment' || !dataId) return new Response('ignored', { status: 200 })
+  if (type !== 'payment' || !dataId) {
+    // Não processa, mas, se vier assinado, registra se a assinatura confere (útil com o simulador do Mercado Pago).
+    if (dataId && req.headers.get('x-signature') && Deno.env.get('MP_WEBHOOK_SECRET')) {
+      const problem = await signatureProblem(req, dataId)
+      const kind = String(type ?? '?').replace(/[^a-z_.]/gi, '').slice(0, 40)
+      console.log(`Notificação ignorada (tipo ${kind}): ${problem ? 'assinatura inválida — ' + problem : 'assinatura válida'}`)
+    }
+    return new Response('ignored', { status: 200 })
+  }
   if (!Deno.env.get('MP_WEBHOOK_SECRET') || !Deno.env.get('MP_ACCESS_TOKEN')) {
     console.error('Mercado Pago não configurado: defina MP_WEBHOOK_SECRET e MP_ACCESS_TOKEN')
     return new Response('not configured', { status: 503 }) // o Mercado Pago reenvia depois
