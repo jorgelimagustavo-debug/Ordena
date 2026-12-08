@@ -52,16 +52,20 @@ export async function assertSandboxAccount(): Promise<void> {
   if (!(await mpAccount()).test) throw new Error('MP_ENV=sandbox com token de conta real: use as credenciais de um usuário de teste vendedor')
 }
 
-/** Valida o cabeçalho x-signature (HMAC-SHA256) conforme a documentação de webhooks do Mercado Pago. */
-export async function verifySignature(req: Request, dataId: string): Promise<boolean> {
+/**
+ * Valida o cabeçalho x-signature (HMAC-SHA256) conforme a documentação de webhooks do Mercado Pago.
+ * Devolve null se válido, ou o motivo da recusa (sem segredo nem dados pessoais) para diagnóstico.
+ */
+export async function signatureProblem(req: Request, dataId: string): Promise<string | null> {
   const secret = env('MP_WEBHOOK_SECRET')
   const header = req.headers.get('x-signature') ?? ''
   const requestId = req.headers.get('x-request-id') ?? ''
+  if (!header) return 'sem cabeçalho x-signature'
   const parts = Object.fromEntries(header.split(',').map((p) => p.trim().split('=', 2) as [string, string]))
   const ts = parts['ts']; const v1 = parts['v1']
-  if (!ts || !v1) return false
+  if (!ts || !v1) return 'x-signature sem ts ou v1'
   const age = Math.abs(Date.now() / 1000 - Number(ts.length > 10 ? Number(ts) / 1000 : ts))
-  if (!Number.isFinite(age) || age > 60 * 60 * 24) return false
+  if (!Number.isFinite(age) || age > 60 * 60 * 24) return `ts fora da janela (${ts.length} dígitos)`
   const id = /^[a-z0-9]+$/i.test(dataId) ? dataId.toLowerCase() : dataId
   let manifest = `id:${id};`
   if (requestId) manifest += `request-id:${requestId};`
@@ -69,8 +73,12 @@ export async function verifySignature(req: Request, dataId: string): Promise<boo
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(manifest)))
   const hex = Array.from(sig).map((b) => b.toString(16).padStart(2, '0')).join('')
-  if (hex.length !== v1.length) return false
+  if (hex.length !== v1.length) return `v1 com tamanho inesperado (${v1.length})`
   let diff = 0
   for (let i = 0; i < hex.length; i++) diff |= hex.charCodeAt(i) ^ v1.charCodeAt(i)
-  return diff === 0
+  return diff === 0 ? null : `HMAC divergente (request-id ${requestId ? 'presente' : 'ausente'}; confira se MP_WEBHOOK_SECRET é a assinatura secreta da aplicação do vendedor)`
+}
+
+export async function verifySignature(req: Request, dataId: string): Promise<boolean> {
+  return (await signatureProblem(req, dataId)) === null
 }

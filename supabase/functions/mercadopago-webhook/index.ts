@@ -2,7 +2,7 @@
 // e só então aplica o resultado pelo motor (service_apply_checkout), de forma idempotente.
 // Deploy com verify_jwt = false (o Mercado Pago não envia JWT do Supabase).
 import { serviceClient } from '../_shared/http.ts'
-import { mp, mpAccount, mpEnv, verifySignature } from '../_shared/mercadopago.ts'
+import { mp, mpAccount, mpEnv, signatureProblem } from '../_shared/mercadopago.ts'
 
 interface Payment { id: number; status: string; external_reference: string | null; transaction_amount: number
   currency_id: string; live_mode: boolean; date_approved: string | null }
@@ -28,7 +28,8 @@ Deno.serve(async (req) => {
     console.error('Mercado Pago não configurado: defina MP_WEBHOOK_SECRET e MP_ACCESS_TOKEN')
     return new Response('not configured', { status: 503 }) // o Mercado Pago reenvia depois
   }
-  if (!(await verifySignature(req, dataId))) return new Response('invalid signature', { status: 401 })
+  const problem = await signatureProblem(req, dataId)
+  if (problem) { console.warn('Webhook recusado:', problem, '| data.id', dataId); return new Response('invalid signature', { status: 401 }) }
 
   const svc = serviceClient()
   let payment: Payment & Record<string, unknown>
