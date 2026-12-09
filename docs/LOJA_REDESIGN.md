@@ -259,6 +259,23 @@ auditoria da loja (não têm chave estrangeira) foram removidos em seguida, tamb
 0 resíduos (loja, usuário, identidades, pedidos, auditoria, arquivos), só a loja `morge` no banco, hashes iguais.
 Senha e hash da conta de QA apagados do contêiner.
 
+**Ajuste na `morge` a pedido do proprietário (09/12/2026):** taxa de entrega padrão de R$ 0,00 para **R$ 5,00**
+(única coluna alterada, com trava de slug; demais configurações, loja, produtos, assinatura e pedidos com o mesmo
+hash). Conferido na vitrine no ar, só leitura: topo "Taxa de entrega R$ 5,00"; entrega R$ 67,00 + R$ 5,00 =
+R$ 72,00 e retirada R$ 67,00 pela cotação do servidor (`quote_order`, que não grava); nenhum pedido enviado.
+
+**Etapa 4 — prévia do link por loja (commit `1f9f5a2`).** `api/loja.ts` (função da Vercel) recebe `/:slug` por
+reescrita só para formatos de slug de loja, com as rotas do app de fora (`/entrar`, `/app`, `/cadastro`… continuam
+servidas como arquivo estático). Lê `get_storefront` com a chave publicável (sem gravar nada) e serve o mesmo
+`index.html` com `<title>`, descrição, `og:*`, `twitter:*`, `canonical` e JSON-LD (`Restaurant`,
+`FastFoodRestaurant`, `IceCreamShop`, `CafeOrCoffeeShop` ou `FoodEstablishment` conforme o segmento). Só dados
+reais: descrição da loja ou frase com os serviços oferecidos; imagem capa > logo > produto em destaque > produto >
+ícone do ORDENA. Loja de teste e loja em preparação recebem `noindex` e não publicam JSON-LD. Qualquer falha
+(loja inexistente, erro, 2,5 s sem resposta) devolve a página original, então o app nunca quebra por causa disso.
+Cache na CDN de 5 minutos por loja (renovado a cada deploy). `src/lib/storeMeta.ts` com 13 testes (escape de HTML,
+`</script>` no JSON-LD, textos com `R$&`/`$1`, corte em 160 caracteres, rotas do app). Validado antes num deploy de
+prévia (ramo `claude/link-preview`) e depois no domínio, sem JavaScript, como o WhatsApp lê.
+
 ### Decisões que dependiam do proprietário (registro)
 1. **IA para PDF/fotos (bloqueia só a etapa 8):** qual provedor usar, criar a chave e definir um teto de gasto
    mensal. A chave será salva como secret da Edge Function, nunca no código. As etapas 1–7 não dependem disso.

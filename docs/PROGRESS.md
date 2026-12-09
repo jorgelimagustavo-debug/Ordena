@@ -145,3 +145,9 @@ fora do repositório (permissão 600, dados + 5 imagens); imagens apagadas do st
 `qa.vitrine@ordena.test`, identidades e auditoria da loja removidos com travas. Verificado: 0 resíduos, só a `morge`
 (intacta: mesmos hashes de loja, assinatura, configurações, produtos e vitrine), planos e versões inalterados.
 Testes: vitest 66, `test:db` 375, `test:billing` 90/90, simulação da tela de divulgação 21/21.
+
+**09/12/2026 — `morge` com taxa de entrega R$ 5,00 e etapa 4 (prévia do link por loja) no ar.** A taxa foi pedida pelo
+proprietário (só essa coluna mudou; conferido na vitrine e na cotação do servidor, sem enviar pedido). Prévia do link:
+`api/loja.ts` + `src/lib/storeMeta.ts`; `scripts/check-link-preview.mjs` 21/21 em ordenaapp.com.br. Testes: vitest 79,
+`test:db` 375, `test:billing` 90/90.
+
