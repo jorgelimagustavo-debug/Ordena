@@ -72,3 +72,10 @@ export function etaLabel(minutes: number | null | undefined): string | null {
   const hi = Math.round((minutes + 5) / 5) * 5
   return `${lo}–${hi} min`
 }
+
+/** Texto do preço de uma opção: num grupo obrigatório de produto com preço base zero (ex.: tamanhos), o valor da
+ *  opção é o próprio preço ("R$ 35,00"); nos demais casos é um acréscimo ("+ R$ 5,00"). Opção grátis: sem texto. */
+export function optionPrice(product: Pick<SfProduct, 'final_price'>, group: Pick<SfGroup, 'min_select'>, price: number, fmt: (v: number) => string): string {
+  if (price <= 0) return ''
+  return group.min_select > 0 && product.final_price === 0 ? fmt(price) : `+ ${fmt(price)}`
+}

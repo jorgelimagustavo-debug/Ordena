@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestSellers, displayPrice, etaLabel, hasPromo, matches, normalize, onColor, todayHours, type SfProduct } from './storefront'
+import { bestSellers, displayPrice, etaLabel, hasPromo, matches, normalize, onColor, optionPrice, todayHours, type SfProduct } from './storefront'
 
 const p = (o: Partial<SfProduct> = {}): SfProduct => ({ id: 'p', category_id: null, name: 'Pizza Calabresa', description: 'Molho, mussarela e cebola',
   price: 40, final_price: 40, image_path: null, is_featured: false, out_of_stock: false, addon_groups: [], ...o })
@@ -67,5 +67,19 @@ describe('loja: cores e tempo', () => {
     expect(etaLabel(40)).toBe('30–45 min')
     expect(etaLabel(15)).toBe('15 min')
     expect(etaLabel(0)).toBeNull()
+  })
+})
+
+describe('optionPrice', () => {
+  const fmt = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`
+  it('tamanho obrigatório em produto de preço base zero mostra o preço, não acréscimo', () => {
+    expect(optionPrice({ final_price: 0 }, { min_select: 1 }, 35, fmt)).toBe('R$ 35,00')
+  })
+  it('acréscimo quando o produto tem preço base ou o grupo é opcional', () => {
+    expect(optionPrice({ final_price: 28 }, { min_select: 1 }, 5, fmt)).toBe('+ R$ 5,00')
+    expect(optionPrice({ final_price: 0 }, { min_select: 0 }, 8, fmt)).toBe('+ R$ 8,00')
+  })
+  it('opção grátis fica sem texto', () => {
+    expect(optionPrice({ final_price: 0 }, { min_select: 1 }, 0, fmt)).toBe('')
   })
 })

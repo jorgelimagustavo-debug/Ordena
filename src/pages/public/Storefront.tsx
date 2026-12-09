@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ChevronDown, Clock, ImageOff, MapPin, MessageCircle, Minus, Plus, Search, Share2, ShoppingBag, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, Clock, ImageOff, MapPin, MessageCircle, Minus, Plus, Search, Share2, ShoppingBag, Store as StoreIcon, Trash2, X } from 'lucide-react'
 import { publicAssetUrl, supabase } from '@/lib/supabase'
 import { errorMessage } from '@/lib/errors'
 import { FULFILLMENT, money, PAYMENT_METHODS, phoneMask } from '@/lib/format'
 import { isValidBrWhatsapp, whatsappUrl } from '@/lib/whatsapp'
 import { describeHours, type OpeningHours } from '@/lib/welcome'
-import { bestSellers, displayPrice, etaLabel, hasPromo, matches, onColor, todayHours, type SfGroup, type SfProduct } from '@/lib/storefront'
-import { Button, cn, Field, Input, Modal, Select, Spinner, Textarea } from '@/components/ui'
+import { bestSellers, displayPrice, etaLabel, hasPromo, matches, onColor, optionPrice, todayHours, type SfGroup, type SfProduct } from '@/lib/storefront'
+import { Button, cn, Field, Input, Modal, Select, Textarea } from '@/components/ui'
 import { Logo, PoweredBy } from '@/components/Logo'
 import { LegalLinks } from '@/components/LegalLinks'
 
@@ -48,29 +48,35 @@ function PriceTag({ p, className }: { p: Product; className?: string }) {
   return (
     <p className={cn('tabular text-sm', className)}>
       {d.from && <span className="text-stone-500">A partir de </span>}
-      {hasPromo(p) && !d.from && <span className="mr-1.5 text-stone-400 line-through">{money(p.price)}</span>}
-      <span className={cn('font-semibold', hasPromo(p) ? 'text-emerald-700' : 'text-stone-900')}>{money(d.value)}</span>
-      {p.out_of_stock && <span className="ml-2 text-xs font-medium text-red-600">Esgotado</span>}
+      {hasPromo(p) && !d.from && <span className="mr-1.5 text-stone-500 line-through">{money(p.price)}</span>}
+      <span className={cn('font-semibold', p.out_of_stock ? 'text-stone-500' : hasPromo(p) ? 'text-emerald-700' : 'text-stone-900')}>{money(d.value)}</span>
+      {p.out_of_stock && <span className="ml-2 inline-block rounded-full bg-stone-100 px-2 py-0.5 align-middle text-xs font-semibold text-stone-700">Esgotado</span>}
     </p>
   )
 }
 
-function Thumb({ path, name, className, eager }: { path: string | null; name: string; className?: string; eager?: boolean }) {
+function Thumb({ path, name, className, eager, muted }: { path: string | null; name: string; className?: string; eager?: boolean; muted?: boolean }) {
   const url = publicAssetUrl(path)
   if (!url) return <div aria-hidden className={cn('flex items-center justify-center bg-stone-100 text-stone-300', className)}><ImageOff className="size-6" /></div>
-  return <img src={url} alt={name} loading={eager ? 'eager' : 'lazy'} decoding="async" className={cn('bg-stone-100 object-cover', className)} />
+  return <img src={url} alt={name} loading={eager ? 'eager' : 'lazy'} decoding="async" className={cn('bg-stone-100 object-cover', muted && 'opacity-50 grayscale', className)} />
+}
+
+/** Atalho visual de "adicionar" nos cartões (o toque abre o produto para escolher opções). */
+function AddHint({ className }: { className?: string }) {
+  return <span aria-hidden className={cn('flex size-8 items-center justify-center rounded-full bg-white text-stone-900 shadow-md ring-1 ring-stone-200', className)}><Plus className="size-4" strokeWidth={2.5} /></span>
 }
 
 /** Card em grade (mais vendidos, destaques, ofertas). */
 function GridCard({ p, onOpen, badge }: { p: Product; onOpen: (p: Product) => void; badge?: string }) {
   return (
-    <button onClick={() => onOpen(p)} disabled={p.out_of_stock} className="group text-left disabled:opacity-60">
-      <div className="relative">
-        <Thumb path={p.image_path} name={p.name} className="aspect-[4/3] w-full rounded-2xl transition-transform group-active:scale-[0.98]" />
+    <button onClick={() => onOpen(p)} disabled={p.out_of_stock} className="group text-left disabled:cursor-not-allowed">
+      <div className="relative transition-transform group-active:scale-[0.98] group-disabled:scale-100">
+        <Thumb path={p.image_path} name={p.name} muted={p.out_of_stock} className="aspect-[4/3] w-full rounded-2xl" />
         {badge && <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-xs font-semibold text-stone-800 shadow-sm">{badge}</span>}
-        {hasPromo(p) && <span className="absolute right-2 top-2 rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white">Oferta</span>}
+        {hasPromo(p) && <span className="absolute right-2 top-2 rounded-full bg-emerald-700 px-2 py-0.5 text-xs font-semibold text-white">Oferta</span>}
+        {!p.out_of_stock && <AddHint className="absolute bottom-2 right-2" />}
       </div>
-      <p className="mt-2 line-clamp-2 font-semibold leading-snug text-stone-900">{p.name}</p>
+      <p className={cn('mt-2 line-clamp-2 text-[15px] font-semibold leading-snug', p.out_of_stock ? 'text-stone-500' : 'text-stone-900')}>{p.name}</p>
       <PriceTag p={p} className="mt-0.5" />
     </button>
   )
@@ -80,17 +86,51 @@ function GridCard({ p, onOpen, badge }: { p: Product; onOpen: (p: Product) => vo
 function RowCard({ p, onOpen }: { p: Product; onOpen: (p: Product) => void }) {
   return (
     <li>
-      <button onClick={() => onOpen(p)} disabled={p.out_of_stock} className="flex w-full items-start gap-3 py-4 text-left disabled:opacity-60">
+      <button onClick={() => onOpen(p)} disabled={p.out_of_stock}
+        className="-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-xl px-2 py-4 text-left transition-colors active:bg-stone-50 disabled:cursor-not-allowed disabled:active:bg-transparent">
         <div className="min-w-0 flex-1">
-          <p className="font-semibold leading-snug text-stone-900">{p.name}</p>
+          <p className={cn('text-[15px] font-semibold leading-snug', p.out_of_stock ? 'text-stone-500' : 'text-stone-900')}>{p.name}</p>
           {p.description && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-stone-600">{p.description}</p>}
           <PriceTag p={p} className="mt-2" />
         </div>
-        {p.image_path && <Thumb path={p.image_path} name={p.name} className="size-24 shrink-0 rounded-xl" />}
+        {p.image_path ? (
+          <div className="relative shrink-0">
+            <Thumb path={p.image_path} name={p.name} muted={p.out_of_stock} className="size-24 rounded-xl" />
+            {!p.out_of_stock && <AddHint className="absolute bottom-1.5 right-1.5" />}
+          </div>
+        ) : !p.out_of_stock && <AddHint className="mt-1 shrink-0" />}
       </button>
     </li>
   )
 }
+
+/** Esqueleto com a forma da vitrine enquanto o cardápio carrega (só CSS, sem imagem). */
+function StorefrontSkeleton() {
+  const bar = 'rounded-full bg-stone-200/80'
+  return (
+    <div role="status" aria-label="Carregando o cardápio" className="min-h-dvh animate-pulse bg-white motion-reduce:animate-none">
+      <div className="mx-auto h-40 max-w-3xl bg-stone-200 sm:mt-4 sm:h-52 sm:rounded-3xl" />
+      <div className="mx-auto max-w-3xl px-4">
+        <div className="flex gap-4 pt-4">
+          <div className="-mt-12 size-20 shrink-0 rounded-2xl border-4 border-white bg-stone-200" />
+          <div className="flex-1 space-y-2 pt-1"><div className={cn(bar, 'h-5 w-2/3')} /><div className={cn(bar, 'h-4 w-1/3')} /></div>
+        </div>
+        <div className={cn(bar, 'mt-5 h-3 w-full')} /><div className={cn(bar, 'mt-2 h-3 w-4/5')} />
+        <div className="mt-6 h-12 rounded-2xl bg-stone-100" />
+        <div className="mt-3 flex gap-2">{[16, 20, 16, 14].map((w, i) => <div key={i} className={cn(bar, 'h-9')} style={{ width: `${w * 4}px` }} />)}</div>
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex gap-3 border-b border-stone-100 py-5">
+            <div className="flex-1 space-y-2"><div className={cn(bar, 'h-4 w-1/2')} /><div className={cn(bar, 'h-3 w-full')} /><div className={cn(bar, 'h-3 w-1/4')} /></div>
+            <div className="size-24 rounded-xl bg-stone-200" />
+          </div>
+        ))}
+      </div>
+      <span className="sr-only">Carregando…</span>
+    </div>
+  )
+}
+
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export default function Storefront() {
   const { slug = '' } = useParams()
@@ -105,7 +145,15 @@ export default function Storefront() {
   const [showHours, setShowHours] = useState(false)
   const [shared, setShared] = useState(false)
   const [active, setActive] = useState('')
+  const [added, setAdded] = useState<{ text: string; n: number } | null>(null)
   const chipsRef = useRef<HTMLElement>(null)
+  // enquanto a página rola até a categoria tocada, o destaque não "pula" pelas seções do caminho
+  const lockUntil = useRef(0)
+  useEffect(() => {
+    if (!added) return
+    const t = setTimeout(() => setAdded(null), 2200)
+    return () => clearTimeout(t)
+  }, [added])
 
   useEffect(() => {
     supabase.rpc('get_storefront', { p_slug: slug }).then(({ data }) => {
@@ -156,6 +204,7 @@ export default function Storefront() {
   useEffect(() => {
     if (!chips.length) return
     const obs = new IntersectionObserver((entries) => {
+      if (Date.now() < lockUntil.current) return
       const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
       if (vis) setActive(vis.target.id.replace(/^cat-/, ''))
     }, { rootMargin: '-120px 0px -60% 0px' })
@@ -163,10 +212,10 @@ export default function Storefront() {
     return () => obs.disconnect()
   }, [chips])
   useEffect(() => {
-    chipsRef.current?.querySelector<HTMLElement>(`[data-chip="${active}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
+    chipsRef.current?.querySelector<HTMLElement>(`[data-chip="${active}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
   }, [active])
 
-  if (store === undefined) return <Spinner />
+  if (store === undefined) return <StorefrontSkeleton />
   if (preparing !== null) return (
     <div className="mx-auto max-w-md p-10 text-center">
       <Logo className="mb-8" />
@@ -206,6 +255,7 @@ export default function Storefront() {
       const found = c.find((x) => x.key === key)
       return found ? c.map((x) => (x.key === key ? { ...x, quantity: Math.min(99, x.quantity + l.quantity) } : x)) : [...c, { ...l, key }]
     })
+    setAdded((a) => ({ text: `${l.quantity > 1 ? `${l.quantity}x ` : ''}${l.name} no carrinho`, n: (a?.n ?? 0) + 1 }))
   }
   async function share() {
     const url = `${location.origin}/${store!.tenant.slug}`
@@ -216,7 +266,8 @@ export default function Storefront() {
   }
   function go(id: string) {
     setActive(id)
-    document.getElementById(`cat-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    lockUntil.current = Date.now() + 900
+    document.getElementById(`cat-${id}`)?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })
   }
 
   return (
@@ -291,6 +342,13 @@ export default function Storefront() {
               )}
             </div>
           )}
+          {!store.is_open && (
+            <div className="mt-3 flex items-start gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-900">
+              <StoreIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <p><span className="font-semibold">A loja não está recebendo pedidos agora.</span>{' '}
+                {today && today !== 'Hoje: fechado' ? `${today}. ` : ''}Você pode ver o cardápio e pedir quando ela abrir.</p>
+            </div>
+          )}
           {shared && <p role="status" className="mt-2 text-xs text-emerald-700">Link da loja copiado</p>}
         </div>
       </header>
@@ -304,10 +362,10 @@ export default function Storefront() {
               className="w-full rounded-2xl bg-stone-100 py-3 pl-12 pr-10 text-base text-stone-900 outline-none placeholder:text-stone-500 focus:ring-2 focus:ring-stone-300" />
             {q && <button onClick={() => setQ('')} aria-label="Limpar busca" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-stone-500"><X className="size-4" /></button>}
           </label>
-          <nav ref={chipsRef} aria-label="Categorias" className="-mx-4 mt-2 flex gap-1 overflow-x-auto px-4 pb-2 text-sm [scrollbar-width:none]">
+          <nav ref={chipsRef} aria-label="Categorias" className="-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 pb-2.5 text-sm [scrollbar-width:none] [mask-image:linear-gradient(to_right,transparent,#000_12px,#000_calc(100%-24px),transparent)]">
             {chips.map((c) => (
               <button key={c.id} data-chip={c.id} onClick={() => go(c.id)} aria-current={active === c.id ? 'true' : undefined}
-                className={cn('shrink-0 rounded-full px-3.5 py-1.5 font-medium transition-colors', active === c.id ? '' : 'text-stone-600 hover:bg-stone-100')}
+                className={cn('min-h-10 shrink-0 rounded-full px-4 font-medium transition-colors', active === c.id ? 'shadow-sm' : 'bg-stone-50 text-stone-700 ring-1 ring-inset ring-stone-200 hover:bg-stone-100')}
                 style={active === c.id ? { backgroundColor: color, color: fg } : undefined}>
                 {c.name}
               </button>
@@ -330,13 +388,13 @@ export default function Storefront() {
         {!searching && (top.length > 0 || featured.length > 0) && (
           <section id="cat-destaques" className="scroll-mt-36 space-y-6">
             {top.length > 0 && <div>
-              <h2 className="mb-3 text-lg font-bold text-stone-900">Mais vendidos</h2>
+              <h2 className="mb-3 text-xl font-bold tracking-tight text-stone-900">Mais vendidos</h2>
               <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
                 {top.map((p, i) => <GridCard key={p.id} p={p} onOpen={open} badge={`${i + 1}º`} />)}
               </div>
             </div>}
             {featured.filter((p) => !top.includes(p)).length > 0 && <div>
-              <h2 className="mb-3 text-lg font-bold text-stone-900">Destaques</h2>
+              <h2 className="mb-3 text-xl font-bold tracking-tight text-stone-900">Destaques</h2>
               <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
                 {featured.filter((p) => !top.includes(p)).map((p) => <GridCard key={p.id} p={p} onOpen={open} />)}
               </div>
@@ -346,26 +404,26 @@ export default function Storefront() {
 
         {!searching && offers.length > 0 && (
           <section id="cat-ofertas" className="scroll-mt-36">
-            <h2 className="mb-3 text-lg font-bold text-stone-900">Ofertas</h2>
+            <h2 className="mb-3 text-xl font-bold tracking-tight text-stone-900">Ofertas</h2>
             <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">{offers.map((p) => <GridCard key={p.id} p={p} onOpen={open} />)}</div>
           </section>
         )}
 
         {!searching && store.combos.length > 0 && (
           <section id="cat-combos" className="scroll-mt-36">
-            <h2 className="mb-3 text-lg font-bold text-stone-900">Combos</h2>
+            <h2 className="mb-3 text-xl font-bold tracking-tight text-stone-900">Combos</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {store.combos.map((c) => (
                 <button key={c.id} onClick={() => addLine({ combo_id: c.id, name: c.name, unit: c.price, quantity: 1, addon_ids: [], addon_names: [], notes: '' })}
                   disabled={!store.is_open} aria-label={`Adicionar combo ${c.name} ao carrinho`}
-                  className="flex items-center gap-3 rounded-2xl border border-stone-200 p-3 text-left disabled:opacity-60">
+                  className="flex items-center gap-3 rounded-2xl border border-stone-200 p-3 text-left transition-colors active:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60">
                   {c.image_path && <Thumb path={c.image_path} name={c.name} className="size-20 shrink-0 rounded-xl" />}
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{c.name}</p>
-                    <p className="line-clamp-2 text-xs text-stone-500">{c.items?.map((i) => `${i.quantity}x ${i.name}`).join(' + ')}</p>
+                    <p className="line-clamp-2 text-sm text-stone-600">{c.items?.map((i) => `${i.quantity}x ${i.name}`).join(' + ')}</p>
                     <p className="tabular mt-1 font-semibold">{money(c.price)}</p>
                   </div>
-                  <Plus className="size-5 shrink-0 text-stone-500" aria-hidden />
+                  {store.is_open && <AddHint className="shrink-0" />}
                 </button>
               ))}
             </div>
@@ -374,7 +432,7 @@ export default function Storefront() {
 
         {byCat.map((g) => (
           <section key={g.id} id={`cat-${g.id}`} className="scroll-mt-36">
-            <h2 className="text-lg font-bold text-stone-900">{g.name}</h2>
+            <h2 className="text-xl font-bold tracking-tight text-stone-900">{g.name}</h2>
             <ul className="divide-y divide-stone-100">{g.items.map((p) => <RowCard key={p.id} p={p} onOpen={open} />)}</ul>
           </section>
         ))}
@@ -383,11 +441,18 @@ export default function Storefront() {
       </main>
 
       <div className="fixed inset-x-0 bottom-0 z-30 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div role="status" aria-live="polite" className="pointer-events-none mx-auto mb-2 flex max-w-3xl justify-center">
+          {added && (
+            <p key={added.n} className="sf-rise flex items-center gap-2 rounded-full bg-emerald-700 px-4 py-2 text-sm font-medium text-white shadow-lg">
+              <Check className="size-4" strokeWidth={3} aria-hidden />{added.text}
+            </p>
+          )}
+        </div>
         <button onClick={() => setCartOpen(true)}
           className="mx-auto flex w-full max-w-3xl items-center justify-between rounded-2xl bg-stone-900 px-5 py-3.5 text-left text-white shadow-xl">
           <span className="flex items-center gap-3">
             <span className="relative"><ShoppingBag className="size-6" aria-hidden />
-              {count > 0 && <span className="absolute -right-2 -top-2 flex size-5 items-center justify-center rounded-full text-[11px] font-bold" style={{ backgroundColor: color, color: fg }}>{count}</span>}
+              {count > 0 && <span key={added?.n ?? 0} className="sf-bump absolute -right-2 -top-2 flex size-5 items-center justify-center rounded-full text-[11px] font-bold" style={{ backgroundColor: color, color: fg }}>{count}</span>}
             </span>
             <span>
               <span className="block font-semibold">Ver meu carrinho</span>
@@ -398,14 +463,15 @@ export default function Storefront() {
         </button>
       </div>
 
-      {selected && <ProductModal product={selected} open={store.is_open} onClose={() => setSelected(null)}
+      {selected && <ProductModal product={selected} open={store.is_open} closedNote={today && today !== 'Hoje: fechado' ? today : null} onClose={() => setSelected(null)}
         onAdd={(l) => { addLine(l); setSelected(null) }} />}
       {cartOpen && <Checkout store={store} cart={cart} setCart={setCart} onClose={() => setCartOpen(false)} />}
     </div>
   )
 }
 
-function ProductModal({ product, open, onClose, onAdd }: { product: Product; open: boolean; onClose: () => void; onAdd: (l: Omit<CartLine, 'key'>) => void }) {
+function ProductModal({ product, open, closedNote, onClose, onAdd }:
+  { product: Product; open: boolean; closedNote: string | null; onClose: () => void; onAdd: (l: Omit<CartLine, 'key'>) => void }) {
   const [qty, setQty] = useState(1)
   const [chosen, setChosen] = useState<Record<string, string[]>>({})
   const [notes, setNotes] = useState('')
@@ -428,17 +494,24 @@ function ProductModal({ product, open, onClose, onAdd }: { product: Product; ope
     <Modal open onClose={onClose} title={product.name}
       footer={<>
         <div className="mr-auto flex items-center gap-2">
-          <button aria-label="Diminuir" onClick={() => setQty(Math.max(1, qty - 1))} className="rounded-lg border p-2"><Minus className="size-4" /></button>
-          <span className="tabular w-6 text-center">{qty}</span>
-          <button aria-label="Aumentar" onClick={() => setQty(Math.min(99, qty + 1))} className="rounded-lg border p-2"><Plus className="size-4" /></button>
+          <button aria-label="Diminuir" disabled={qty <= 1} onClick={() => setQty(Math.max(1, qty - 1))}
+            className="flex size-10 items-center justify-center rounded-full border border-stone-300 text-stone-800 active:bg-stone-100 disabled:text-stone-300"><Minus className="size-4" /></button>
+          <span className="tabular w-6 text-center font-semibold" aria-live="polite">{qty}</span>
+          <button aria-label="Aumentar" disabled={qty >= 99} onClick={() => setQty(Math.min(99, qty + 1))}
+            className="flex size-10 items-center justify-center rounded-full border border-stone-300 text-stone-800 active:bg-stone-100 disabled:text-stone-300"><Plus className="size-4" /></button>
         </div>
-        <Button disabled={!open || !!invalid} onClick={() => onAdd({ product_id: product.id, name: product.name, unit: product.final_price + addonsTotal,
+        <Button className="min-h-11 flex-1 rounded-xl text-[15px] sm:flex-none" disabled={!open || !!invalid} onClick={() => onAdd({ product_id: product.id, name: product.name, unit: product.final_price + addonsTotal,
           quantity: qty, addon_ids: ids, addon_names: all.filter((a) => ids.includes(a.id)).map((a) => a.name), notes: notes.trim() })}>
           {open ? `Adicionar ${money((product.final_price + addonsTotal) * qty)}` : 'Loja fechada'}
         </Button>
       </>}>
-      {product.image_path && <img src={publicAssetUrl(product.image_path)!} alt={product.name} className="aspect-[4/3] max-h-64 w-full rounded-xl object-cover" />}
-      <PriceTag p={product} />
+      {product.image_path && <img src={publicAssetUrl(product.image_path)!} alt={product.name} className="aspect-[4/3] max-h-64 w-full rounded-xl bg-stone-100 object-cover" />}
+      {!open && (
+        <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900">
+          A loja não está recebendo pedidos agora.{closedNote ? ` ${closedNote}.` : ''}
+        </p>
+      )}
+      <PriceTag p={product} className="text-base" />
       {product.description && <p className="text-sm text-stone-600">{product.description}</p>}
       {product.addon_groups.map((g) => (
         <fieldset key={g.id}>
@@ -448,19 +521,24 @@ function ProductModal({ product, open, onClose, onAdd }: { product: Product; ope
               {g.min_select > 0 ? `Obrigatório · ${g.min_select === g.max_select ? `escolha ${g.max_select}` : `${g.min_select} a ${g.max_select}`}` : `Opcional · até ${g.max_select}`}
             </span>
           </legend>
-          <div className="mt-2 divide-y divide-stone-100 rounded-lg border border-stone-200">
-            {g.addons.map((a) => (
-              <label key={a.id} className="flex cursor-pointer items-center justify-between px-3 py-2.5 text-sm">
-                <span>{a.name}{a.price > 0 && <span className="ml-2 text-stone-500">+ {money(a.price)}</span>}</span>
-                <input type={g.max_select === 1 ? 'radio' : 'checkbox'} name={g.id} className="accent-stone-900"
-                  checked={chosen[g.id]?.includes(a.id) ?? false} onChange={() => toggle(g, a.id)} />
-              </label>
-            ))}
+          <div className="mt-2 divide-y divide-stone-100 overflow-hidden rounded-xl border border-stone-200">
+            {g.addons.map((a) => {
+              const label = optionPrice(product, g, a.price, money)
+              const full = !(chosen[g.id]?.includes(a.id)) && g.max_select > 1 && (chosen[g.id]?.length ?? 0) >= g.max_select
+              return (
+                <label key={a.id} className={cn('flex min-h-12 cursor-pointer items-center justify-between gap-3 px-3 py-2.5 text-sm transition-colors has-[:checked]:bg-stone-50 has-[:checked]:font-medium',
+                  full && 'cursor-not-allowed text-stone-400')}>
+                  <span>{a.name}{label && <span className={cn('tabular ml-2', label.startsWith('+') ? 'text-stone-500' : 'text-stone-700')}>{label}</span>}</span>
+                  <input type={g.max_select === 1 ? 'radio' : 'checkbox'} name={g.id} className="size-5 shrink-0 accent-stone-900" disabled={full}
+                    checked={chosen[g.id]?.includes(a.id) ?? false} onChange={() => toggle(g, a.id)} />
+                </label>
+              )
+            })}
           </div>
         </fieldset>
       ))}
       <Field label="Alguma observação?" hint="Ex.: sem cebola, ponto da carne, cortar em 8 pedaços"><Textarea maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Escreva aqui" /></Field>
-      {invalid && <p className="text-xs text-stone-500">Escolha: {invalid.name}</p>}
+      {invalid && open && <p className="text-sm font-medium text-stone-700">Escolha {invalid.name.toLowerCase()} para adicionar.</p>}
     </Modal>
   )
 }
@@ -544,9 +622,9 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
               {l.notes && <p className="text-xs text-stone-500">Obs: {l.notes}</p>}
             </div>
             <div className="flex items-center gap-1">
-              <button aria-label="Diminuir" className="rounded border p-1" onClick={() => setCart(cart.map((x) => x.key === l.key ? { ...x, quantity: Math.max(1, x.quantity - 1) } : x))}><Minus className="size-3" /></button>
-              <button aria-label="Aumentar" className="rounded border p-1" onClick={() => setCart(cart.map((x) => x.key === l.key ? { ...x, quantity: Math.min(99, x.quantity + 1) } : x))}><Plus className="size-3" /></button>
-              <button aria-label="Remover" className="rounded p-1 text-red-600" onClick={() => setCart(cart.filter((x) => x.key !== l.key))}><Trash2 className="size-4" /></button>
+              <button aria-label="Diminuir" className="flex size-8 items-center justify-center rounded-full border border-stone-300 active:bg-stone-100" onClick={() => setCart(cart.map((x) => x.key === l.key ? { ...x, quantity: Math.max(1, x.quantity - 1) } : x))}><Minus className="size-3" /></button>
+              <button aria-label="Aumentar" className="flex size-8 items-center justify-center rounded-full border border-stone-300 active:bg-stone-100" onClick={() => setCart(cart.map((x) => x.key === l.key ? { ...x, quantity: Math.min(99, x.quantity + 1) } : x))}><Plus className="size-3" /></button>
+              <button aria-label="Remover" className="flex size-8 items-center justify-center rounded-full text-red-700 active:bg-red-50" onClick={() => setCart(cart.filter((x) => x.key !== l.key))}><Trash2 className="size-4" /></button>
             </div>
             <span className="tabular w-20 text-right">{money(l.unit * l.quantity)}</span>
           </li>
