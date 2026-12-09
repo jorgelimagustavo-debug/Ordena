@@ -151,3 +151,9 @@ proprietário (só essa coluna mudou; conferido na vitrine e na cotação do ser
 `api/loja.ts` + `src/lib/storeMeta.ts`; `scripts/check-link-preview.mjs` 21/21 em ordenaapp.com.br. Testes: vitest 79,
 `test:db` 375, `test:billing` 90/90.
 
+**09/12/2026 — etapa 5 (assistente de criação de loja) no ar.** Lojas novas nascem em preparação e são publicadas
+pelo dono na revisão final; lojas existentes (incluindo a `morge`) seguem publicadas e intactas (mesmos hashes).
+Migration `0023` aplicada após comparar as funções de produção com o banco local. Testes: vitest 87, `test:db` 409,
+`test:billing` 90/90, `scripts/e2e-wizard.mjs` 30/30 em ordenaapp.com.br, prévia do link 21/21. Lojas de QA
+`qa-assistente-l1/l2/l3/p1` e a conta `qa.assistente@ordena.test` removidas após backup (fora do repositório); 0 resíduos.
+Detalhes em `docs/LOJA_REDESIGN.md`.

@@ -276,8 +276,25 @@ Cache na CDN de 5 minutos por loja (renovado a cada deploy). `src/lib/storeMeta.
 `</script>` no JSON-LD, textos com `R$&`/`$1`, corte em 160 caracteres, rotas do app). Validado antes num deploy de
 prévia (ramo `claude/link-preview`) e depois no domínio, sem JavaScript, como o WhatsApp lê.
 
+**Etapa 5 — assistente de criação de loja (commit `24c4851`, migration `0023`).** Lojas criadas pelo cadastro
+(`create_tenant`, agora com `p_segment`) nascem **em preparação** (`storefront_published=false`) com
+`onboarding={"v":1,"step":2,"done":["basics"]}`. Lojas já existentes, as criadas pelo administrador e as de simulação
+continuam publicadas (sem backfill; a `morge` ficou com os mesmos hashes antes e depois). Novas funções:
+`get_storefront_preview` (só a equipe com `settings.view`, mesma carga da vitrine com `preview:true`),
+`storefront_readiness` (pendências `menu`, `fulfillment`, `payment`) e `publish_storefront` (`settings.edit`; recusa
+com P0422 se faltar cardápio, forma de atendimento ou pagamento; idempotente). `get_storefront` devolve a mesma saída
+para lojas publicadas (corpo movido para `private.storefront_payload`). Tela: etapa 1 em `/onboarding` (nome, tipo,
+link, WhatsApp) e etapas 2–6 em `/app/:slug/configurar` (identidade, endereço e horários, entrega e pagamento,
+cardápio, revisão e publicação), com o progresso salvo e "Continuar configuração" no início. A prévia da loja mostra o
+cardápio e calcula o total no servidor, mas o pedido fica desativado (e o servidor recusa pedidos de loja não
+publicada). Importação de cardápio por arquivo ainda não existe (etapa 8); a etapa 5 do assistente diz isso
+claramente. Também corrigida a grade de horários no celular, que vazava da tela em Configurações.
+Testes: `supabase/tests/50_store_wizard.sql` (33 asserções; `test:db` 409), `src/lib/wizard.test.ts` (vitest 87),
+`test:billing` 90/90 e `scripts/e2e-wizard.mjs` (30/30 em ordenaapp.com.br, conta e loja `qa-assistente-*`, depois
+removidas com backup fora do repositório; 0 resíduos). Prévia de link 21/21; `morge` conferida só em leitura.
+
 ### Decisões que dependiam do proprietário (registro)
 1. **IA para PDF/fotos (bloqueia só a etapa 8):** qual provedor usar, criar a chave e definir um teto de gasto
    mensal. A chave será salva como secret da Edge Function, nunca no código. As etapas 1–7 não dependem disso.
-2. **Publicação de lojas novas:** recomendado nascer "em preparação" até a revisão final (lojas existentes não
-   mudam). O período de teste começa a contar na criação, como hoje.
+2. **Publicação de lojas novas (decidido e feito na etapa 5):** nascem "em preparação" até a revisão final (lojas
+   existentes não mudam). O período de teste começa a contar na criação, como hoje.
