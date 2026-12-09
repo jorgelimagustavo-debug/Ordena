@@ -172,3 +172,15 @@ anti-duplicidade, limite do plano tudo-ou-nada, nada apagado. Testes: vitest 111
 `scripts/e2e-import.mjs` 58/58 em ordenaapp.com.br, prévia do link 21/21. Lojas `qa-importa-*` e contas
 `qa.importa*@ordena.test` removidas após backup (fora do repositório); 0 resíduos; `morge` intacta. Detalhes em
 `docs/LOJA_REDESIGN.md`.
+
+**09/12/2026 — etapa 8 (importação de cardápio por PDF e foto com IA) publicada, aguardando a chave.** Migration `0026`
+(aditiva: bucket privado `tenant-imports`, orçamento da IA em `private.*` e funções) aplicada depois de `test:db`
+local. Funções, constraints, bucket, políticas e grants foram conferidos com o banco local. Publicada a Edge Function
+`menu-import-extract` (Gemini `gemini-3.5-flash-lite`, chave só em `GEMINI_API_KEY`). O teto é de US$ 10/mês, com
+reserva prévia do custo máximo, aviso em 80% e bloqueio em 100% (orientando para planilha ou cadastro manual). Por
+loja, o limite é de 5 leituras por dia e US$ 2 por mês. O arquivo é apagado logo após a leitura e há varredura de
+sobras. A validação anti-invenção roda no servidor, e a revisão é obrigatória antes de gravar. Testes: vitest 132,
+`test:db` 588, `test:billing` 90/90, `test:ai` 50, `scripts/e2e-import-ai.mjs` 36/36 e `scripts/e2e-import.mjs`
+58/58 em ordenaapp.com.br (sem chamar a IA), prévia do link 21/21. Lojas e contas de QA removidas após backup; 0
+resíduos; `morge` intacta. **Pendente:** o proprietário salvar `GEMINI_API_KEY`; depois, poucas leituras reais numa
+loja `qa-*`. Detalhes em `docs/LOJA_REDESIGN.md`.

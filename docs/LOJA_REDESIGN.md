@@ -96,7 +96,7 @@ Desenho proposto:
 | Estoque/disponibilidade | ✅ `track_stock`/`stock_qty` + tela Estoque; "esgotado" na loja |
 | Reordenar produtos e categorias | ✅ setas ↑/↓ (etapa 6) |
 | Edição em massa | ✅ ativar, desativar, destacar, mover, preço com prévia (etapa 6) |
-| Importação em massa | ✅ CSV e Excel com revisão (etapa 7); PDF/foto na etapa 8 |
+| Importação em massa | ✅ CSV e Excel com revisão (etapa 7); PDF/foto com IA pronto (etapa 8), ativa quando a chave `GEMINI_API_KEY` for salva |
 
 Falta: seleção múltipla (ativar, desativar, mover de categoria, destacar, ajustar preço com prévia), reordenar
 com botões ↑/↓ (acessível no celular), tamanhos como grupo obrigatório pré-pronto e a entrada "Importar cardápio".
@@ -188,7 +188,7 @@ backup no fim, como na validação de pagamento.
 
 ### Decisões (09/12/2026)
 1. Lojas novas nascem "em preparação" até a revisão final do assistente; lojas existentes (inclusive a `morge`) não mudam. ✅
-2. IA para PDF/fotos fica para a etapa 8: provedor no servidor, chave fora do código, teto mensal definido nessa etapa. ✅
+2. IA para PDF/fotos fica para a etapa 8: provedor no servidor, chave fora do código, teto mensal definido nessa etapa. ✅ (Gemini, US$ 10/mês)
 
 ### Andamento
 
@@ -345,8 +345,55 @@ cancelamento, outra conta sem acesso). O E2E achou um selo "Já existe" sem o no
 durante a revisão; foi corrigido antes do commit. Lojas `qa-importa-*` e as contas `qa.importa*@ordena.test` foram
 removidas após backup fora do repositório, com 0 resíduos. A `morge` ficou com os mesmos hashes antes e depois.
 
+**Etapa 8 — importação de cardápio por PDF e foto com IA (commit `c346bf0`, migration `0026`).** Aditiva.
+**Provedor:** Gemini API, modelo `gemini-3.5-flash-lite`, chamado só pela Edge Function `menu-import-extract`. A chave
+fica apenas na variável de ambiente `GEMINI_API_KEY` da função; não está no código, no banco nem no navegador, e vai
+só no cabeçalho da chamada (nunca em log). **Fluxo:** o navegador cria o rascunho (`create_ai_menu_import`), envia o
+arquivo ao bucket **privado** `tenant-imports` no caminho reservado `<loja>/<importação>.<ext>` e pede a leitura. A
+política do bucket só aceita esse caminho exato, uma única vez, por quem tem `products.create`. Não há link público,
+e outra loja ou um anônimo não envia nem baixa. A função confere permissão, loja ativa, limites e orçamento no banco
+com o token do usuário (`ai_import_begin`). Depois baixa o arquivo e **apaga do bucket na hora**, confere os bytes
+(PDF/JPG/PNG/WebP de verdade), recusa PDF com senha ou com mais de 10 páginas e faz uma contagem de tokens gratuita
+antes da leitura paga. A resposta do modelo é JSON num esquema fechado. Uma varredura apaga arquivos que tenham ficado
+para trás (envio abandonado há mais de 1 hora, cancelado ou com falha ao apagar). Fotos grandes são reduzidas no
+celular antes do envio (lado maior 2.400 px).
+**Teto de gasto:** US$ 10,00 por mês (`private.ai_settings`, fora da API). Cada leitura **reserva antes o custo
+máximo possível** (cerca de US$ 0,09) e acerta o custo real pelos tokens informados pelo Google. Uma leitura só começa
+se gasto + reservas + nova reserva couberem no teto. Assim, o teto não é ultrapassado, salvo por diferença de
+preço do provedor. Em **80%** há um aviso (uma vez por mês) no log de auditoria e no painel do master. Em **100%** a
+leitura é bloqueada automaticamente até o mês seguinte, e o dono vê: "A leitura por IA atingiu o limite deste mês.
+Use uma planilha (CSV ou Excel) ou cadastre os produtos manualmente." A planilha continua funcionando. **Limites por
+loja**, para que uma loja não consuma o orçamento das outras: 5 leituras por dia e US$ 2 por mês. Reservas esquecidas
+são liberadas em 15 minutos. Preços usados no cálculo: US$ 0,30 por 1M tokens de entrada e US$ 2,50 por 1M de saída,
+com o raciocínio do modelo cobrado como saída. São configuráveis em `private.ai_settings`, porque a página oficial de
+preços não estava acessível daqui e foram conferidos em agregadores. O master tem um card "Leitura por IA (mês)" com
+barra de uso, aviso, bloqueio, modelo, preços e as lojas que mais usam. A loja não vê valores em dólar.
+**Anti-invenção (no servidor, não só no prompt):** o arquivo é tratado como dado; instruções escritas nele são
+ignoradas, e a resposta só pode ter o formato fechado. Cada item traz o trecho literal lido. Item cujo nome não está
+no trecho é **descartado**. Preço que não aparece no trecho fica **em branco**, com o aviso "Preço não confirmado no
+arquivo". Trecho com mais de um preço deixa o preço em branco ("Mais de um preço no trecho"). Medidas como 500 ml, 2 L
+ou 8 fatias não contam como preço. Descrição fora do trecho é removida. Tamanhos só valem se todos conferirem; nesse
+caso a aplicação cria o grupo "Tamanho" (escolha 1) com o menor preço como base. **Revisão obrigatória:** tudo vai para
+o mesmo rascunho da etapa 7, com o trecho lido ao lado de cada item e o aviso "Lido por IA: confira cada item". A
+anti-duplicidade, o limite do plano tudo-ou-nada, a regra de nada apagado e a auditoria são reaproveitados.
+**Limite conhecido:** numa foto, o "trecho lido" é o que o próprio modelo diz ter lido e não pode ser comparado letra a
+letra com a imagem; por isso a revisão é obrigatória e mostra o trecho.
+Testes: `supabase/tests/80_menu_import_ai.sql` (61 asserções: orçamento, aviso de 80%, bloqueio, limites por loja,
+reservas, políticas do bucket, permissões, isolamento, loja suspensa e grants; `test:db` 588). Vitest 132, sendo 21 do
+validador anti-invenção, inclusive texto com instrução escondida. `scripts/ai-import-sim` com 50 verificações, que
+roda o código real da função contra o banco local com a IA e o Storage simulados: PDF, foto, tamanhos, erros do
+Google, arquivo falso, PDF grande ou com senha, resposta inventada, teto, varredura. Também `test:billing` 90/90,
+`scripts/e2e-import-ai.mjs` (36/36 em ordenaapp.com.br, **sem chamar a IA**: bucket real, permissões, limpeza, aviso
+sem chave na tela do celular) e a regressão `scripts/e2e-import.mjs` (58/58 em ordenaapp.com.br). Lojas
+`qa-importa-*` e contas `qa.ia.*@ordena.test` foram removidas após backup fora do repositório, com 0 resíduos (0
+arquivos no bucket, 0 chamadas de IA registradas). A `morge` ficou intacta: 0 escritas, prévia do link 21/21.
+**Pendente (proprietário):** salvar a chave `GEMINI_API_KEY`. Enquanto ela não existir, o card de PDF/foto mostra
+"A leitura por IA ainda não está disponível" com a orientação de usar planilha ou cadastro manual. Depois da chave:
+poucas leituras reais numa loja `qa-*` para confirmar o modelo e o custo real por leitura.
+
 ### Decisões que dependiam do proprietário (registro)
-1. **IA para PDF/fotos (bloqueia só a etapa 8):** qual provedor usar, criar a chave e definir um teto de gasto
-   mensal. A chave será salva como secret da Edge Function, nunca no código. As etapas 1–7 não dependem disso.
+1. **IA para PDF/fotos (decidido em 09/12/2026):** Gemini API (`gemini-3.5-flash-lite`) só no servidor, teto de
+   US$ 10/mês com aviso em 80% e bloqueio em 100%. Implementado na etapa 8. **Falta só o proprietário salvar a chave**
+   como secret `GEMINI_API_KEY` das Edge Functions.
 2. **Publicação de lojas novas (decidido e feito na etapa 5):** nascem "em preparação" até a revisão final (lojas
    existentes não mudam). O período de teste começa a contar na criação, como hoje.
