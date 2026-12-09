@@ -184,3 +184,15 @@ sobras. A validação anti-invenção roda no servidor, e a revisão é obrigat�
 58/58 em ordenaapp.com.br (sem chamar a IA), prévia do link 21/21. Lojas e contas de QA removidas após backup; 0
 resíduos; `morge` intacta. **Pendente:** o proprietário salvar `GEMINI_API_KEY`; depois, poucas leituras reais numa
 loja `qa-*`. Detalhes em `docs/LOJA_REDESIGN.md`.
+
+**09/12/2026 — etapa 8 ativada e etapa 9 (validação final) concluída.** Com a chave `GEMINI_API_KEY` salva pelo
+proprietário, foram feitas 3 leituras reais (2 PDFs e 1 foto) em lojas `qa-*`, ao custo total de US$ 0,0047. A
+anti-invenção foi confirmada com a IA real (instrução escondida ignorada, preço ausente em branco, medidas não viram
+preço, duplicado pulado), e os arquivos foram apagados do bucket privado. Corrigido o CORS das Edge Functions (origem
+com barra final bloqueava no navegador todas as funções, inclusive assinatura e convite de equipe), commit `fa8e231`.
+Bateria final: vitest 132, typecheck, `test:db` 588, `test:billing` 90/90, `test:ai` 50, build, `npm audit` 0; E2E em
+ordenaapp.com.br 200/200 (vitrine 45, assistente 30, cardápio 35, importação 58, IA 32); prévia do link 21/21; sem
+segredos no repositório, histórico ou bundle; RLS e acessos anônimos conferidos. Limpeza: todas as lojas/contas de QA,
+imagens, credenciais e 1.652 registros de auditoria órfãos de QA (com autorização) removidos após backup; 0 resíduos de
+QA. A `morge` ficou com os mesmos hashes, 3 pedidos e 0 escritas. Relatório consolidado das etapas 0 a 9 em
+`docs/LOJA_REDESIGN.md`.
