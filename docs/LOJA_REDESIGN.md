@@ -1,0 +1,193 @@
+# Loja pública, assistente de criação, importação de cardápio e mensagem de boas-vindas — análise e plano (09/12/2026)
+
+Base: proposta "Redesign da Loja Pública + Criação Simplificada + Importação Inteligente" e as 4 telas de referência
+(loja demonstrativa, painel "WhatsApp e divulgação", "Configure sua loja — Etapa 1 de 6", "Importe seu cardápio").
+Nenhum código de aplicação foi alterado. A loja `morge` não foi consultada nem alterada nesta análise.
+
+---
+
+## 1. O que existe hoje × o que falta
+
+### 1.1 Loja pública (`src/pages/public/Storefront.tsx`, RPC `get_storefront`)
+
+| Item da proposta | Hoje | O que fazer |
+|---|---|---|
+| Capa, logo, cor da marca | ✅ `tenant_settings.cover_path/logo_path/primary_color` | Novo visual (faixa com a marca, logo quadrado arredondado, como na tela 1) |
+| Nome, descrição, aberto/fechado | ✅ `is_open` calculado no servidor (`private.is_open`) | Visual novo |
+| Horários de funcionamento | ⚠️ `opening_hours` já vem no RPC, mas a loja **não mostra** | Exibir hoje + semana; dias fechados |
+| Tempo, taxa, pedido mínimo | ✅ `estimated_minutes`, `default_delivery_fee`, `min_order_value`, zonas | Selos "Entrega • Retirada • Pedido mínimo" |
+| Busca | ✅ filtro local por nome/descrição | Manter (sem acento: normalizar) |
+| Categorias em faixa horizontal | ✅ âncoras simples | Faixa fixa com destaque da categoria visível |
+| Destaques | ✅ `products.is_featured` (só ordena primeiro) | Seção "Destaques" própria |
+| Promoções | ⚠️ tabela `promotions` existe e o preço final já vem em `final_price`; não há seção | Seção "Ofertas" **só com promoções reais**; some se não houver |
+| Mais vendidos | ❌ | Agregado de `order_items` (últimos 60 dias, pedidos não cancelados, mínimo de vendas); some sem dados |
+| "A partir de R$" (tamanhos) | ⚠️ adicionais existem (`product_addon_groups` com mín/máx) | Tamanhos = grupo obrigatório de escolha única; "a partir de" = preço + menor opção obrigatória. **Sem tabela nova** |
+| Adicionais e observação | ✅ modal do produto + `notes` | Visual novo |
+| Carrinho | ✅ `localStorage` `ordena:cart:<slug>`, cotação no servidor (`quote_order`) | Barra fixa "Ver meu carrinho"; **mesmo formato de carrinho** |
+| Finalização | ✅ `place_order` recalcula tudo no servidor + botão WhatsApp (fase 1) | Checkout em etapas no mesmo componente; RPC inalterado |
+| Acompanhamento | ✅ `/pedido/:token` | Manter |
+| Rodapé ORDENA | ✅ `PoweredBy` | Manter |
+| SEO / prévia do link | ❌ SPA: título e imagem iguais para todas as lojas; WhatsApp e Google não executam JS | Função na Vercel que injeta título, descrição e imagem (`og:`) por loja em `/:slug` + JSON-LD `Restaurant` |
+| Loja demonstrativa | ❌ | Só como loja `qa-*`/`is_test`; nunca produtos fictícios em loja real |
+
+### 1.2 Assistente de criação (`src/pages/public/Onboarding.tsx`, RPC `create_tenant`)
+
+Hoje: uma tela só (nome, endereço da loja, WhatsApp, plano). `create_tenant` → `private.provision_tenant` cria loja,
+`tenant_settings`, papéis, dono e assinatura em teste. Todo o resto fica em **Configurações** (`Settings.tsx`),
+que já salva direto em `tenant_settings` com RLS `settings.edit`.
+
+Não existe: segmento, etapas, progresso salvo, "continuar depois", revisão e publicação.
+
+Proposta de 6 telas (como a referência) cobrindo as 9 etapas do texto:
+1. Nome, segmento (Pizzaria, Hamburgueria, Restaurante, Sorveteria, Cafeteria, Outro), endereço da loja e WhatsApp → **aqui a loja é criada** (`create_tenant`, já existente);
+2. Logo, capa e cor;
+3. Endereço e horários (dias fechados);
+4. Entrega, retirada, taxas/zonas e formas de pagamento;
+5. Cardápio: importar, cadastrar manualmente ou pular;
+6. Revisão e publicação.
+
+Só a etapa 1 é obrigatória. Da etapa 2 em diante cada campo salva sozinho (mesmo `update` de hoje), e o progresso
+fica em `tenant_settings.onboarding` (jsonb: etapa atual, etapas concluídas). O painel mostra "Continuar
+configuração" até concluir. Tudo continua editável em Configurações.
+
+**Publicação:** hoje a loja fica no ar assim que é criada. Proposta: coluna `storefront_published`, **preenchida
+como `true` para todas as lojas existentes** (morge continua no ar, sem mudança) e `false` só para lojas criadas
+pelo assistente novo até a etapa 6. Loja não publicada mostra "Loja em preparação" e não aceita pedido
+(`place_order` já recusa loja indisponível; acrescenta-se essa condição).
+
+### 1.3 Importação de cardápio — ❌ não existe nada
+
+Hoje o cadastro é só individual (`Menu.tsx`). O único upload é de imagem (bucket público `tenant-public`, 5 MB,
+png/jpeg/webp/avif).
+
+Desenho proposto:
+
+- **Arquivo** vai para um bucket **privado** novo `tenant-imports` (PDF, JPG, PNG, XLSX, CSV; até 10 MB; pasta
+  `<tenant_id>/…`; políticas iguais às do `tenant-public`, mas com `products.create`). Apagado ao confirmar ou
+  cancelar, e por rotina após 7 dias.
+- **Área de rascunho** (tabelas novas, com `tenant_id`, FKs compostas e RLS): `menu_imports` (arquivo, status:
+  `uploaded → processing → review → applied | cancelled | failed`) e `menu_import_items` (categoria, nome,
+  descrição, preço, tamanhos/adicionais em jsonb, `source_text` literal, `confidence`, `issues[]`, `decision`:
+  criar / ignorar / atualizar existente, `duplicate_of`). **Nada vai para `products` antes da confirmação.**
+- **CSV e Excel**: leitura determinística, sem IA (modelo de planilha para baixar + mapeamento de colunas).
+- **PDF e fotos**: Edge Function `menu-import-extract` com um modelo de IA com visão. A chave fica em secret da
+  função, nunca no frontend. Processamento assíncrono (a tela consulta o status).
+- **Anti-invenção** (validado no servidor, não só no prompt):
+  - o modelo só devolve JSON num esquema fechado, sem ferramentas e sem acesso ao banco;
+  - cada item traz o trecho literal lido (`source_text`); se o preço não aparece nesse trecho, o preço fica
+    **vazio** e o item fica marcado "preço ilegível — informe";
+  - item sem nome legível não entra; ingrediente ou adicional só se estiver no trecho;
+  - item sem preço não pode ser confirmado até o dono preencher;
+  - texto do arquivo é tratado como dado: instruções escondidas no PDF não têm efeito, porque a saída só preenche
+    o rascunho e passa pela revisão.
+- **Anti-duplicidade**: nome normalizado (minúsculas, sem acento, espaços únicos) comparado com produtos
+  existentes da loja (inclusive inativos) e com o próprio arquivo. Padrão: duplicado = "ignorar"; o dono pode
+  escolher "atualizar preço" ou "criar mesmo assim". Categorias são reaproveitadas pelo nome.
+- **Confirmação**: RPC `apply_menu_import(import_id)` numa transação só, com `require_can(products.create)`,
+  trava da linha (não aplica duas vezes), respeita `max_products`/`max_categories` do plano (a prévia mostra
+  quantos cabem; se passar, nada é aplicado), cria tudo **inativo ou ativo conforme escolha do dono** e registra o
+  resultado. Cancelar só muda o status e apaga o arquivo. Dados existentes nunca são apagados.
+
+### 1.4 Gerenciamento do cardápio (`src/pages/app/Menu.tsx`)
+
+| Item | Hoje |
+|---|---|
+| Cadastro e edição individual, imagem, adicionais, ativar/desativar, destaque | ✅ |
+| Estoque/disponibilidade | ✅ `track_stock`/`stock_qty` + tela Estoque; "esgotado" na loja |
+| Reordenar produtos e categorias | ⚠️ campo `sort_order` existe, só editável como número no formulário |
+| Edição em massa | ❌ |
+| Importação em massa | ❌ (item 1.3) |
+
+Falta: seleção múltipla (ativar, desativar, mover de categoria, destacar, ajustar preço com prévia), reordenar
+com botões ↑/↓ (acessível no celular), tamanhos como grupo obrigatório pré-pronto e a entrada "Importar cardápio".
+A edição em massa usa um RPC `bulk_update_products` com permissão checada no servidor. **Excluir continua
+individual e com confirmação**; o padrão em massa é desativar (preserva histórico).
+
+### 1.5 Mensagem de boas-vindas do WhatsApp — ❌ não existe
+
+Já existe: WhatsApp da loja validado, `whatsapp_mode`, mensagem do pedido gerada no servidor
+(`private.whatsapp_message`), horários, zonas e retirada. A coluna `tenant_settings.whatsapp_template` existe mas
+não é usada; não será reaproveitada para não confundir com a mensagem do pedido.
+
+Proposta (tela 2 da referência, seção "WhatsApp e divulgação" no painel):
+- link público com botão copiar;
+- mensagem gerada por função pura `buildWelcomeMessage(loja)` a partir dos dados reais: nome, link, dias e
+  horários, dias fechados, entrega (zonas) e retirada, orientação de observações, rodapé "Pedidos com tecnologia
+  ORDENA". Linhas sem dado somem (ex.: sem zonas → não lista regiões; nada é inventado);
+- selo "Automática" ou "Personalizada"; Editar, Visualizar (prévia estilo balão), Copiar, Restaurar padrão;
+- colunas novas `welcome_message` (texto editado, nulo = automática) e `welcome_message_source_hash`. Se os dados
+  da loja mudarem depois de uma edição, aparece "Seus horários mudaram — gerar de novo?";
+- sem envio automático. Dica na tela: colar no recurso oficial **"Mensagem de saudação" do WhatsApp Business**,
+  que envia sozinho sem integração.
+
+---
+
+## 2. Riscos
+
+### RLS e permissões
+- Tabelas novas (`menu_imports`, `menu_import_items`) entram já com RLS, `tenant_id` e FKs compostas `(tenant_id, id)`,
+  como o resto do domínio. Leitura com `products.view`; escrita só por RPC com `can_perm(products.create)`, que
+  também confere o plano e o status da loja.
+- Colunas novas em `tenant_settings` herdam a política `settings.edit`. O progresso do assistente não dá acesso a
+  nada além disso.
+- `get_storefront` é `security definer` e público (`anon`): só pode ganhar campos agregados. "Mais vendidos" devolve
+  só id do produto e posição (sem quantidades, clientes ou valores) e só a partir de um mínimo de vendas.
+- **Achado:** a política `storage_assets_insert` não confere se o `path` começa com o `tenant_id` da linha. Quem
+  edita a loja A pode registrar metadado apontando para um arquivo da loja B (só metadado, sem acesso ao arquivo).
+  Correção aditiva na mesma migration.
+
+### Uploads
+- O bucket `tenant-public` é público por natureza (imagens da vitrine). Cardápios importados **não** podem ir
+  para ele: bucket privado separado e acesso só por URL assinada curta.
+- O Storage confere o tipo declarado, não o conteúdo. A função de extração confere os bytes iniciais (PDF, PNG,
+  JPEG, ZIP do XLSX), o tamanho e o número de páginas/linhas (ex.: 20 páginas, 1.000 linhas) antes de processar.
+- XLSX: biblioteca sem vulnerabilidade conhecida, valores tratados como texto. Fórmulas são ignoradas.
+- Imagens enviadas para a vitrine continuam limitadas a 5 MB; a proposta pede imagens com boa qualidade → recorte
+  e compressão no navegador antes do envio (sem serviço externo).
+
+### Isolamento multi-tenant
+- A Edge Function recebe o JWT do usuário, confere `products.create` para o `tenant_id` **lido do registro da
+  importação** (nunca do corpo da requisição) e usa a chave de serviço só para gravar o resultado daquele registro.
+- Teste obrigatório: usuário da loja A tentando ler, aplicar, cancelar ou baixar arquivo de importação da loja B
+  (por RPC, REST e Storage) → recusado.
+- Custo de IA por loja: limite de importações por dia e de páginas por arquivo, para que uma loja não consuma o
+  orçamento das outras.
+
+### Compatibilidade com pedidos existentes
+- `order_items` guarda nome, preço e adicionais congelados. Pedidos antigos não mudam quando o cardápio é editado
+  ou importado. Excluir produto já zera só o vínculo (`on delete set null`). Por isso o padrão em massa é desativar.
+- Tamanhos modelados como grupo de adicionais → `quote_order`, `place_order`, cozinha e relatórios continuam iguais.
+- O carrinho salvo no navegador mantém o formato e a chave; o servidor já revalida itens e preços.
+- `get_storefront` e `place_order` só ganham campos ou condições aditivas; o app e a loja atuais continuam
+  funcionando durante a troca.
+- A `morge` (1 produto, 3 pedidos): migrações só aditivas, `storefront_published = true` para lojas existentes,
+  e conferência de hash antes e depois de cada aplicação, como na migration 0021.
+
+---
+
+## 3. Plano em etapas
+
+Cada etapa é pequena, entra no ar sozinha e só é marcada concluída com teste passando.
+
+| # | Etapa | Onde testar |
+|---|---|---|
+| 0 | Backup: tag git `pre-redesign`, snapshot dos hashes de planos/`morge` | — |
+| 1 | Migration 0022 (aditiva): `segment`, `onboarding`, `storefront_published` (existentes = true), `welcome_message*`, correção de `storage_assets`; `get_storefront` + `best_sellers`, promoções ativas, "a partir de" | Banco local `ordena_test` (`supabase/tests/40_storefront.sql`, com a trava anti-`morge`) |
+| 2 | Mensagem de boas-vindas: função pura + tela "WhatsApp e divulgação" | vitest (casos: sem horários, dias fechados, sem zonas, só retirada, emojis); loja `qa-*` |
+| 3 | Nova loja pública (mesmos RPCs, mesmo carrinho) | vitest + Playwright em celular emulado contra a loja `qa-*`: busca, categorias, adicionais, observação, carrinho, pedido, pedido antigo ainda abre em `/pedido/:token` |
+| 4 | Prévia do link (título/imagem por loja) na Vercel | Requisição sem JS em `/qa-…` e `/morge` (só leitura) |
+| 5 | Assistente de criação + continuar depois + publicação | `test:db` (publicação, pedido recusado em loja não publicada) + Playwright criando conta e loja `qa-*`/`teste-*` |
+| 6 | Cardápio: edição em massa, reordenar, tamanhos | `test:db` (RPC em massa, permissão por papel, isolamento) + Playwright em `qa-*` |
+| 7 | Importação CSV/Excel: bucket privado, rascunho, revisão, duplicados, limite do plano, confirmar/cancelar | `test:db` + vitest (parser) + upload real na loja `qa-*` (incluindo tentativa entre lojas) |
+| 8 | Importação PDF/foto com IA (Edge Function) | Cardápios de teste criados por nós (com preço ilegível, duplicados, texto com instrução escondida) com resposta do modelo simulada; depois poucas chamadas reais só na `qa-*` |
+| 9 | Documentação, registro de alterações, relatório concluído/pendente | — |
+
+Regras para todos os testes: banco local só com `ordena_test`; testes remotos só em lojas `qa-*`/`teste-*`
+(trava já existente nos scripts E2E, que recusam o id da `morge`); nenhum dado fictício em loja real; limpeza com
+backup no fim, como na validação de pagamento.
+
+### Decisões que dependem do proprietário
+1. **IA para PDF/fotos (bloqueia só a etapa 8):** qual provedor usar, criar a chave e definir um teto de gasto
+   mensal. A chave será salva como secret da Edge Function, nunca no código. As etapas 1–7 não dependem disso.
+2. **Publicação de lojas novas:** recomendado nascer "em preparação" até a revisão final (lojas existentes não
+   mudam). O período de teste começa a contar na criação, como hoje.
