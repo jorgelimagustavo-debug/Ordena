@@ -1,36 +1,93 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Clock, MapPin, MessageCircle, Minus, Plus, Search, ShoppingBag, Trash2 } from 'lucide-react'
+import { ChevronDown, Clock, ImageOff, MapPin, MessageCircle, Minus, Plus, Search, Share2, ShoppingBag, Trash2, X } from 'lucide-react'
 import { publicAssetUrl, supabase } from '@/lib/supabase'
 import { errorMessage } from '@/lib/errors'
 import { FULFILLMENT, money, PAYMENT_METHODS, phoneMask } from '@/lib/format'
 import { isValidBrWhatsapp, whatsappUrl } from '@/lib/whatsapp'
+import { describeHours, type OpeningHours } from '@/lib/welcome'
+import { bestSellers, displayPrice, etaLabel, hasPromo, matches, onColor, todayHours, type SfGroup, type SfProduct } from '@/lib/storefront'
 import { Button, cn, Field, Input, Modal, Select, Spinner, Textarea } from '@/components/ui'
 import { Logo, PoweredBy } from '@/components/Logo'
 import { LegalLinks } from '@/components/LegalLinks'
 
-interface Addon { id: string; name: string; price: number }
-interface AddonGroup { id: string; name: string; min_select: number; max_select: number; addons: Addon[] }
-interface Product { id: string; category_id: string | null; name: string; description: string | null; price: number; final_price: number;
-  image_path: string | null; is_featured: boolean; out_of_stock: boolean; addon_groups: AddonGroup[] }
+type AddonGroup = SfGroup
+type Product = SfProduct
 interface Combo { id: string; name: string; description: string | null; price: number; image_path: string | null; items: { name: string; quantity: number }[] | null }
 interface Zone { id: string; name: string; fee: number; min_order_value: number; estimated_minutes: number | null }
 interface Store {
   tenant: { id: string; slug: string; name: string; whatsapp_enabled: boolean; is_test: boolean }
   settings: { description: string | null; logo_path: string | null; cover_path: string | null; primary_color: string; address_line: string | null
     neighborhood: string | null; city: string | null; accepts_delivery: boolean; accepts_pickup: boolean; min_order_value: number
-    default_delivery_fee: number; estimated_minutes: number; payment_methods: string[] }
+    default_delivery_fee: number; estimated_minutes: number; payment_methods: string[]; opening_hours?: OpeningHours | null; segment?: string | null }
   is_open: boolean
   features: { coupons: boolean; combos: boolean; promotions: boolean }
   categories: { id: string; name: string }[]
   products: Product[]
   combos: Combo[]
   delivery_zones: Zone[]
+  best_sellers?: string[]
 }
 interface CartLine { key: string; product_id?: string; combo_id?: string; name: string; unit: number; quantity: number; addon_ids: string[]; addon_names: string[]; notes: string }
 interface Quote { subtotal: number; delivery_fee: number; discount: number; total: number }
 
+// Mesmo formato e chave de antes: carrinhos já salvos no navegador continuam válidos (o servidor revalida tudo).
 const cartKey = (slug: string) => `ordena:cart:${slug}`
+
+function setMeta(name: string, content: string) {
+  let el = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)
+  if (!el) { el = document.createElement('meta'); el.name = name; document.head.appendChild(el) }
+  el.content = content
+}
+
+function PriceTag({ p, className }: { p: Product; className?: string }) {
+  const d = displayPrice(p)
+  return (
+    <p className={cn('tabular text-sm', className)}>
+      {d.from && <span className="text-stone-500">A partir de </span>}
+      {hasPromo(p) && !d.from && <span className="mr-1.5 text-stone-400 line-through">{money(p.price)}</span>}
+      <span className={cn('font-semibold', hasPromo(p) ? 'text-emerald-700' : 'text-stone-900')}>{money(d.value)}</span>
+      {p.out_of_stock && <span className="ml-2 text-xs font-medium text-red-600">Esgotado</span>}
+    </p>
+  )
+}
+
+function Thumb({ path, name, className, eager }: { path: string | null; name: string; className?: string; eager?: boolean }) {
+  const url = publicAssetUrl(path)
+  if (!url) return <div aria-hidden className={cn('flex items-center justify-center bg-stone-100 text-stone-300', className)}><ImageOff className="size-6" /></div>
+  return <img src={url} alt={name} loading={eager ? 'eager' : 'lazy'} decoding="async" className={cn('bg-stone-100 object-cover', className)} />
+}
+
+/** Card em grade (mais vendidos, destaques, ofertas). */
+function GridCard({ p, onOpen, badge }: { p: Product; onOpen: (p: Product) => void; badge?: string }) {
+  return (
+    <button onClick={() => onOpen(p)} disabled={p.out_of_stock} className="group text-left disabled:opacity-60">
+      <div className="relative">
+        <Thumb path={p.image_path} name={p.name} className="aspect-[4/3] w-full rounded-2xl transition-transform group-active:scale-[0.98]" />
+        {badge && <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-xs font-semibold text-stone-800 shadow-sm">{badge}</span>}
+        {hasPromo(p) && <span className="absolute right-2 top-2 rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white">Oferta</span>}
+      </div>
+      <p className="mt-2 line-clamp-2 font-semibold leading-snug text-stone-900">{p.name}</p>
+      <PriceTag p={p} className="mt-0.5" />
+    </button>
+  )
+}
+
+/** Linha de produto da categoria: texto à esquerda, foto à direita. */
+function RowCard({ p, onOpen }: { p: Product; onOpen: (p: Product) => void }) {
+  return (
+    <li>
+      <button onClick={() => onOpen(p)} disabled={p.out_of_stock} className="flex w-full items-start gap-3 py-4 text-left disabled:opacity-60">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold leading-snug text-stone-900">{p.name}</p>
+          {p.description && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-stone-600">{p.description}</p>}
+          <PriceTag p={p} className="mt-2" />
+        </div>
+        {p.image_path && <Thumb path={p.image_path} name={p.name} className="size-24 shrink-0 rounded-xl" />}
+      </button>
+    </li>
+  )
+}
 
 export default function Storefront() {
   const { slug = '' } = useParams()
@@ -42,6 +99,10 @@ export default function Storefront() {
   const [selected, setSelected] = useState<Product | null>(null)
   const [cartOpen, setCartOpen] = useState(false)
   const [preparing, setPreparing] = useState<string | null>(null)
+  const [showHours, setShowHours] = useState(false)
+  const [shared, setShared] = useState(false)
+  const [active, setActive] = useState('')
+  const chipsRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     supabase.rpc('get_storefront', { p_slug: slug }).then(({ data }) => {
@@ -52,12 +113,47 @@ export default function Storefront() {
     })
   }, [slug])
   useEffect(() => { localStorage.setItem(cartKey(slug), JSON.stringify(cart)) }, [cart, slug])
+  useEffect(() => {
+    if (!store) return
+    document.title = `${store.tenant.name} — Cardápio e pedidos online`
+    setMeta('description', (store.settings.description || `Faça seu pedido em ${store.tenant.name} pelo cardápio digital.`).slice(0, 160))
+    return () => { document.title = 'ORDENA' }
+  }, [store])
 
-  const filtered = useMemo(() => {
+  const filtered = useMemo(() => (store ? store.products.filter((p) => matches(p, q)) : []), [store, q])
+  const searching = q.trim().length > 0
+
+  // seções especiais (só com dados reais; somem quando vazias)
+  const top = useMemo(() => (store ? bestSellers(store.best_sellers, store.products) : []), [store])
+  const featured = useMemo(() => (store ? store.products.filter((p) => p.is_featured) : []), [store])
+  const offers = useMemo(() => (store && store.features.promotions ? store.products.filter(hasPromo) : []), [store])
+  const byCat = useMemo(() => {
     if (!store) return []
-    const term = q.trim().toLowerCase()
-    return store.products.filter((p) => !term || p.name.toLowerCase().includes(term) || p.description?.toLowerCase().includes(term))
-  }, [store, q])
+    return [
+      ...store.categories.map((c) => ({ id: c.id, name: c.name, items: filtered.filter((p) => p.category_id === c.id) })),
+      { id: 'outros', name: 'Outros', items: filtered.filter((p) => !p.category_id || !store.categories.some((c) => c.id === p.category_id)) },
+    ].filter((g) => g.items.length > 0)
+  }, [store, filtered])
+  const chips = useMemo(() => [
+    ...(!searching && (top.length || featured.length) ? [{ id: 'destaques', name: 'Destaques' }] : []),
+    ...(!searching && offers.length ? [{ id: 'ofertas', name: 'Ofertas' }] : []),
+    ...(!searching && store?.combos.length ? [{ id: 'combos', name: 'Combos' }] : []),
+    ...byCat.map((g) => ({ id: g.id, name: g.name })),
+  ], [searching, top.length, featured.length, offers.length, store, byCat])
+
+  // categoria visível destacada na faixa
+  useEffect(() => {
+    if (!chips.length) return
+    const obs = new IntersectionObserver((entries) => {
+      const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
+      if (vis) setActive(vis.target.id.replace(/^cat-/, ''))
+    }, { rootMargin: '-120px 0px -60% 0px' })
+    chips.forEach((c) => { const el = document.getElementById(`cat-${c.id}`); if (el) obs.observe(el) })
+    return () => obs.disconnect()
+  }, [chips])
+  useEffect(() => {
+    chipsRef.current?.querySelector<HTMLElement>(`[data-chip="${active}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
+  }, [active])
 
   if (store === undefined) return <Spinner />
   if (preparing !== null) return (
@@ -77,15 +173,21 @@ export default function Storefront() {
     </div>
   )
 
-  const color = store.settings.primary_color
-  const count = cart.reduce((s, l) => s + l.quantity, 0)
-  const subtotal = cart.reduce((s, l) => s + l.unit * l.quantity, 0)
-  const cover = publicAssetUrl(store.settings.cover_path)
-  const logo = publicAssetUrl(store.settings.logo_path)
-  const byCat = [
-    ...store.categories.map((c) => ({ id: c.id, name: c.name, items: filtered.filter((p) => p.category_id === c.id) })),
-    { id: 'outros', name: 'Outros', items: filtered.filter((p) => !p.category_id || !store.categories.some((c) => c.id === p.category_id)) },
-  ].filter((g) => g.items.length > 0)
+  const s = store.settings
+  const color = s.primary_color
+  const fg = onColor(color)
+  const count = cart.reduce((n, l) => n + l.quantity, 0)
+  const subtotal = cart.reduce((n, l) => n + l.unit * l.quantity, 0)
+  const cover = publicAssetUrl(s.cover_path)
+  const logo = publicAssetUrl(s.logo_path)
+  const eta = etaLabel(s.estimated_minutes)
+  const today = todayHours(s.opening_hours ?? null)
+  const week = describeHours(s.opening_hours ?? null)
+  const address = [s.address_line, s.neighborhood, s.city].filter(Boolean).join(', ')
+  const fees = store.delivery_zones.map((z) => z.fee)
+  const minFee = fees.length ? Math.min(...fees) : s.default_delivery_fee
+  const services = [s.accepts_delivery && 'Entrega', s.accepts_pickup && 'Retirada'].filter(Boolean) as string[]
+  const open = (p: Product) => setSelected(p)
 
   function addLine(l: Omit<CartLine, 'key'>) {
     const key = [l.product_id ?? l.combo_id, ...l.addon_ids.slice().sort(), l.notes].join('|')
@@ -94,98 +196,190 @@ export default function Storefront() {
       return found ? c.map((x) => (x.key === key ? { ...x, quantity: Math.min(99, x.quantity + l.quantity) } : x)) : [...c, { ...l, key }]
     })
   }
+  async function share() {
+    const url = `${location.origin}/${store!.tenant.slug}`
+    try {
+      if (navigator.share) { await navigator.share({ title: store!.tenant.name, url }); return }
+      await navigator.clipboard.writeText(url); setShared(true); setTimeout(() => setShared(false), 2500)
+    } catch { /* compartilhamento cancelado */ }
+  }
+  function go(id: string) {
+    setActive(id)
+    document.getElementById(`cat-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   return (
-    <div className="min-h-dvh bg-stone-50 pb-28" style={{ ['--store' as string]: color }}>
+    <div className="min-h-dvh bg-white pb-32" style={{ ['--store' as string]: color }}>
       {store.tenant.is_test && <div className="bg-violet-600 px-4 py-1.5 text-center text-xs font-medium text-white">Loja de teste — pedidos não são reais</div>}
-      <header className="relative">
-        <div className="h-36 bg-stone-300 sm:h-52" style={{ backgroundColor: color, backgroundImage: cover ? `url(${cover})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }} />
-        <div className="mx-auto -mt-10 max-w-3xl px-4">
-          <div className="flex items-end gap-4">
-            <div className="size-20 shrink-0 overflow-hidden rounded-2xl border-4 border-white bg-white shadow">
+
+      <header>
+        <div className="relative mx-auto max-w-3xl overflow-hidden sm:mt-4 sm:rounded-3xl" style={{ backgroundColor: color, color: fg }}>
+          {cover && <img src={cover} alt="" fetchPriority="high" className="absolute inset-0 size-full object-cover" />}
+          {cover && <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-black/20" />}
+          <div className="relative flex h-40 flex-col justify-between p-4 sm:h-52" style={cover ? { color: '#fff' } : undefined}>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider opacity-90">Cardápio digital</span>
+              <button onClick={share} aria-label="Compartilhar a loja" className="rounded-full bg-black/15 p-2 backdrop-blur-sm hover:bg-black/25">
+                <Share2 className="size-4" />
+              </button>
+            </div>
+            {!cover && <p className="text-center text-2xl font-bold uppercase leading-tight tracking-tight sm:text-3xl">{store.tenant.name}</p>}
+            <span />
+          </div>
+        </div>
+
+        <div className="mx-auto max-w-3xl px-4">
+          <div className="flex gap-4 pt-4">
+            <div className="-mt-12 size-20 shrink-0 overflow-hidden rounded-2xl border-4 border-white bg-white shadow-md sm:size-24">
               {logo ? <img src={logo} alt={`Logo ${store.tenant.name}`} className="size-full object-cover" />
-                : <div className="flex size-full items-center justify-center text-2xl font-bold text-white" style={{ backgroundColor: color }}>{store.tenant.name[0]}</div>}
+                : <div className="flex size-full items-center justify-center text-3xl font-bold" style={{ backgroundColor: color, color: fg }}>{store.tenant.name[0]}</div>}
             </div>
-            <div className="pb-1">
-              <h1 className="text-xl font-semibold">{store.tenant.name}</h1>
-              <p className={cn('text-sm font-medium', store.is_open ? 'text-emerald-700' : 'text-red-600')}>{store.is_open ? 'Aberto agora' : 'Fechado no momento'}</p>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-xl font-bold leading-tight text-stone-900 sm:text-2xl">{store.tenant.name}</h1>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', store.is_open ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')}>
+                  {store.is_open ? 'Aberto agora' : 'Fechado agora'}
+                </span>
+                {eta && <span className="flex items-center gap-1 text-stone-600"><Clock className="size-3.5" aria-hidden />{eta}</span>}
+              </div>
             </div>
           </div>
-          {store.settings.description && <p className="mt-3 text-sm text-stone-600">{store.settings.description}</p>}
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-600">
-            <span className="flex items-center gap-1"><Clock className="size-3.5" />~{store.settings.estimated_minutes} min</span>
-            {store.settings.address_line && <span className="flex items-center gap-1"><MapPin className="size-3.5" />{[store.settings.address_line, store.settings.neighborhood, store.settings.city].filter(Boolean).join(', ')}</span>}
-            {store.settings.min_order_value > 0 && <span>Pedido mínimo {money(store.settings.min_order_value)}</span>}
-          </div>
+
+          {s.description && <p className="mt-3 text-sm leading-relaxed text-stone-600">{s.description}</p>}
+
+          <ul className="mt-3 flex flex-wrap gap-y-1 text-sm text-stone-600 [&>li+li]:before:mx-2 [&>li+li]:before:text-stone-300 [&>li+li]:before:content-['•']">
+            {services.length > 0 && <li>{services.join(' e ')}</li>}
+            {s.accepts_delivery && <li>{minFee > 0 ? `Taxa de entrega ${fees.length > 1 ? 'a partir de ' : ''}${money(minFee)}` : 'Entrega grátis'}</li>}
+            {s.min_order_value > 0 && <li>Pedido mínimo {money(s.min_order_value)}</li>}
+          </ul>
+
+          {(today || address) && (
+            <div className="mt-3 rounded-2xl border border-stone-200 text-sm">
+              {today && (
+                <button onClick={() => setShowHours((v) => !v)} aria-expanded={showHours} className="flex w-full items-center justify-between px-4 py-3 text-left">
+                  <span className="flex items-center gap-2 text-stone-800"><Clock className="size-4 text-stone-500" aria-hidden />{today}</span>
+                  <span className="flex items-center gap-1 text-xs text-stone-500">Horários<ChevronDown className={cn('size-4 transition-transform', showHours && 'rotate-180')} /></span>
+                </button>
+              )}
+              {today && showHours && (
+                <div className="space-y-1 border-t border-stone-100 px-4 py-3 text-stone-700">
+                  {week.open.map((l) => <p key={l}>{l}</p>)}
+                  {week.closed.map((l) => <p key={l} className="text-red-700">Fechado: {l}</p>)}
+                </div>
+              )}
+              {address && (
+                <p className={cn('flex items-start gap-2 px-4 py-3 text-stone-700', today && 'border-t border-stone-100')}>
+                  <MapPin className="mt-0.5 size-4 shrink-0 text-stone-500" aria-hidden />{address}
+                </p>
+              )}
+            </div>
+          )}
+          {shared && <p role="status" className="mt-2 text-xs text-emerald-700">Link da loja copiado</p>}
         </div>
       </header>
 
-      <div className="sticky top-0 z-20 mt-4 border-b border-stone-200 bg-stone-50/95 backdrop-blur">
-        <div className="mx-auto max-w-3xl px-4 py-2">
+      <div className="sticky top-0 z-20 mt-4 border-b border-stone-100 bg-white/95 backdrop-blur">
+        <div className="mx-auto max-w-3xl px-4 pt-2">
           <label className="relative block">
             <span className="sr-only">Buscar no cardápio</span>
-            <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-stone-400" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar no cardápio" className="pl-9" />
+            <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-stone-400" aria-hidden />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="O que você está procurando?"
+              className="w-full rounded-2xl bg-stone-100 py-3 pl-12 pr-10 text-base text-stone-900 outline-none placeholder:text-stone-500 focus:ring-2 focus:ring-stone-300" />
+            {q && <button onClick={() => setQ('')} aria-label="Limpar busca" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-stone-500"><X className="size-4" /></button>}
           </label>
-          <nav aria-label="Categorias" className="mt-2 flex gap-2 overflow-x-auto pb-1 text-sm">
-            {byCat.map((g) => <a key={g.id} href={`#cat-${g.id}`} className="shrink-0 rounded-full border border-stone-300 bg-white px-3 py-1">{g.name}</a>)}
+          <nav ref={chipsRef} aria-label="Categorias" className="-mx-4 mt-2 flex gap-1 overflow-x-auto px-4 pb-2 text-sm [scrollbar-width:none]">
+            {chips.map((c) => (
+              <button key={c.id} data-chip={c.id} onClick={() => go(c.id)} aria-current={active === c.id ? 'true' : undefined}
+                className={cn('shrink-0 rounded-full px-3.5 py-1.5 font-medium transition-colors', active === c.id ? '' : 'text-stone-600 hover:bg-stone-100')}
+                style={active === c.id ? { backgroundColor: color, color: fg } : undefined}>
+                {c.name}
+              </button>
+            ))}
           </nav>
         </div>
       </div>
 
-      <main className="mx-auto max-w-3xl space-y-8 px-4 pt-4">
-        {store.combos.length > 0 && !q && (
-          <section>
-            <h2 className="mb-3 text-lg font-semibold">Combos</h2>
+      <main className="mx-auto max-w-3xl space-y-8 px-4 pt-5">
+        {searching && <p className="text-sm text-stone-500" role="status">{filtered.length} {filtered.length === 1 ? 'item encontrado' : 'itens encontrados'} para “{q.trim()}”</p>}
+
+        {!searching && offers.length > 0 && (
+          <button onClick={() => go('ofertas')} className="block w-full rounded-2xl p-5 text-left" style={{ backgroundColor: `${color}1A` }}>
+            <p className="text-sm font-bold uppercase tracking-wide" style={{ color }}>Oferta especial</p>
+            <p className="mt-1 text-lg font-bold text-stone-900">{offers.length === 1 ? `${offers[0].name} com desconto` : `${offers.length} produtos com desconto`}</p>
+            <p className="mt-0.5 text-sm text-stone-600">Toque para ver as ofertas de hoje.</p>
+          </button>
+        )}
+
+        {!searching && (top.length > 0 || featured.length > 0) && (
+          <section id="cat-destaques" className="scroll-mt-36 space-y-6">
+            {top.length > 0 && <div>
+              <h2 className="mb-3 text-lg font-bold text-stone-900">Mais vendidos</h2>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
+                {top.map((p, i) => <GridCard key={p.id} p={p} onOpen={open} badge={`${i + 1}º`} />)}
+              </div>
+            </div>}
+            {featured.filter((p) => !top.includes(p)).length > 0 && <div>
+              <h2 className="mb-3 text-lg font-bold text-stone-900">Destaques</h2>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
+                {featured.filter((p) => !top.includes(p)).map((p) => <GridCard key={p.id} p={p} onOpen={open} />)}
+              </div>
+            </div>}
+          </section>
+        )}
+
+        {!searching && offers.length > 0 && (
+          <section id="cat-ofertas" className="scroll-mt-36">
+            <h2 className="mb-3 text-lg font-bold text-stone-900">Ofertas</h2>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">{offers.map((p) => <GridCard key={p.id} p={p} onOpen={open} />)}</div>
+          </section>
+        )}
+
+        {!searching && store.combos.length > 0 && (
+          <section id="cat-combos" className="scroll-mt-36">
+            <h2 className="mb-3 text-lg font-bold text-stone-900">Combos</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {store.combos.map((c) => (
                 <button key={c.id} onClick={() => addLine({ combo_id: c.id, name: c.name, unit: c.price, quantity: 1, addon_ids: [], addon_names: [], notes: '' })}
-                  disabled={!store.is_open} className="rounded-xl border border-stone-200 bg-white p-4 text-left disabled:opacity-60">
-                  <p className="font-medium">{c.name}</p>
-                  <p className="text-xs text-stone-500">{c.items?.map((i) => `${i.quantity}x ${i.name}`).join(' + ')}</p>
-                  <p className="tabular mt-2 font-semibold">{money(c.price)}</p>
+                  disabled={!store.is_open} aria-label={`Adicionar combo ${c.name} ao carrinho`}
+                  className="flex items-center gap-3 rounded-2xl border border-stone-200 p-3 text-left disabled:opacity-60">
+                  {c.image_path && <Thumb path={c.image_path} name={c.name} className="size-20 shrink-0 rounded-xl" />}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{c.name}</p>
+                    <p className="line-clamp-2 text-xs text-stone-500">{c.items?.map((i) => `${i.quantity}x ${i.name}`).join(' + ')}</p>
+                    <p className="tabular mt-1 font-semibold">{money(c.price)}</p>
+                  </div>
+                  <Plus className="size-5 shrink-0 text-stone-500" aria-hidden />
                 </button>
               ))}
             </div>
           </section>
         )}
+
         {byCat.map((g) => (
-          <section key={g.id} id={`cat-${g.id}`} className="scroll-mt-28">
-            <h2 className="mb-3 text-lg font-semibold">{g.name}</h2>
-            <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
-              {g.items.map((p) => (
-                <li key={p.id}>
-                  <button onClick={() => setSelected(p)} disabled={p.out_of_stock}
-                    className="flex w-full gap-3 p-4 text-left hover:bg-stone-50 disabled:opacity-50">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium">{p.name}</p>
-                      {p.description && <p className="mt-0.5 line-clamp-2 text-sm text-stone-500">{p.description}</p>}
-                      <p className="tabular mt-2 text-sm font-semibold">
-                        {p.final_price < p.price && <span className="mr-2 font-normal text-stone-400 line-through">{money(p.price)}</span>}
-                        {money(p.final_price)}
-                        {p.out_of_stock && <span className="ml-2 text-xs font-normal text-red-600">Esgotado</span>}
-                      </p>
-                    </div>
-                    {p.image_path && <img src={publicAssetUrl(p.image_path)!} alt="" loading="lazy" className="size-20 shrink-0 rounded-lg object-cover" />}
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <section key={g.id} id={`cat-${g.id}`} className="scroll-mt-36">
+            <h2 className="text-lg font-bold text-stone-900">{g.name}</h2>
+            <ul className="divide-y divide-stone-100">{g.items.map((p) => <RowCard key={p.id} p={p} onOpen={open} />)}</ul>
           </section>
         ))}
         {byCat.length === 0 && <p className="py-10 text-center text-sm text-stone-500">Nenhum item encontrado.</p>}
-        <footer className="flex flex-col items-center gap-2 pt-4 pb-6"><PoweredBy /><LegalLinks /></footer>
+        <footer className="flex flex-col items-center gap-2 border-t border-stone-100 pt-6 pb-6"><PoweredBy /><LegalLinks /></footer>
       </main>
 
-      {count > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 p-3">
-          <button onClick={() => setCartOpen(true)} style={{ backgroundColor: color }}
-            className="mx-auto flex w-full max-w-3xl items-center justify-between rounded-xl px-5 py-3.5 font-medium text-white shadow-lg">
-            <span className="flex items-center gap-2"><ShoppingBag className="size-5" /> Ver sacola ({count})</span>
-            <span className="tabular">{money(subtotal)}</span>
-          </button>
-        </div>
-      )}
+      <div className="fixed inset-x-0 bottom-0 z-30 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <button onClick={() => setCartOpen(true)}
+          className="mx-auto flex w-full max-w-3xl items-center justify-between rounded-2xl bg-stone-900 px-5 py-3.5 text-left text-white shadow-xl">
+          <span className="flex items-center gap-3">
+            <span className="relative"><ShoppingBag className="size-6" aria-hidden />
+              {count > 0 && <span className="absolute -right-2 -top-2 flex size-5 items-center justify-center rounded-full text-[11px] font-bold" style={{ backgroundColor: color, color: fg }}>{count}</span>}
+            </span>
+            <span>
+              <span className="block font-semibold">Ver meu carrinho</span>
+              <span className="block text-xs text-stone-300">{count > 0 ? `${count} ${count === 1 ? 'item' : 'itens'}` : 'Seus produtos aparecerão aqui'}</span>
+            </span>
+          </span>
+          <span className="tabular text-lg font-semibold">{money(subtotal)}</span>
+        </button>
+      </div>
 
       {selected && <ProductModal product={selected} open={store.is_open} onClose={() => setSelected(null)}
         onAdd={(l) => { addLine(l); setSelected(null) }} />}
@@ -226,13 +420,16 @@ function ProductModal({ product, open, onClose, onAdd }: { product: Product; ope
           {open ? `Adicionar ${money((product.final_price + addonsTotal) * qty)}` : 'Loja fechada'}
         </Button>
       </>}>
-      {product.image_path && <img src={publicAssetUrl(product.image_path)!} alt="" className="max-h-56 w-full rounded-lg object-cover" />}
+      {product.image_path && <img src={publicAssetUrl(product.image_path)!} alt={product.name} className="aspect-[4/3] max-h-64 w-full rounded-xl object-cover" />}
+      <PriceTag p={product} />
       {product.description && <p className="text-sm text-stone-600">{product.description}</p>}
       {product.addon_groups.map((g) => (
         <fieldset key={g.id}>
           <legend className="flex w-full justify-between text-sm font-semibold">
             <span>{g.name}</span>
-            <span className="text-xs font-normal text-stone-500">{g.min_select > 0 ? `Obrigatório · ` : ''}até {g.max_select}</span>
+            <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', g.min_select > 0 ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-600')}>
+              {g.min_select > 0 ? `Obrigatório · ${g.min_select === g.max_select ? `escolha ${g.max_select}` : `${g.min_select} a ${g.max_select}`}` : `Opcional · até ${g.max_select}`}
+            </span>
           </legend>
           <div className="mt-2 divide-y divide-stone-100 rounded-lg border border-stone-200">
             {g.addons.map((a) => (
@@ -245,7 +442,8 @@ function ProductModal({ product, open, onClose, onAdd }: { product: Product; ope
           </div>
         </fieldset>
       ))}
-      <Field label="Observações"><Textarea maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ex.: sem cebola" /></Field>
+      <Field label="Alguma observação?" hint="Ex.: sem cebola, ponto da carne, cortar em 8 pedaços"><Textarea maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Escreva aqui" /></Field>
+      {invalid && <p className="text-xs text-stone-500">Escolha: {invalid.name}</p>}
     </Modal>
   )
 }
@@ -317,7 +515,7 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
   )
 
   return (
-    <Modal open onClose={onClose} title="Sua sacola" wide>
+    <Modal open onClose={onClose} title="Seu carrinho" wide>
       <ul className="divide-y divide-stone-100">
         {cart.map((l) => (
           <li key={l.key} className="flex items-start gap-3 py-2.5 text-sm">
@@ -335,7 +533,7 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
           </li>
         ))}
       </ul>
-      {cart.length === 0 ? <p className="text-sm text-stone-500">Sua sacola está vazia.</p> : (
+      {cart.length === 0 ? <p className="py-6 text-center text-sm text-stone-500">Seu carrinho está vazio. Escolha os produtos no cardápio.</p> : (
         <form onSubmit={submit} className="space-y-4">
           <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de entrega">
             {(['delivery', 'pickup'] as const).filter((f) => (f === 'delivery' ? s.accepts_delivery : s.accepts_pickup)).map((f) => (
