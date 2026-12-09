@@ -196,3 +196,15 @@ segredos no repositório, histórico ou bundle; RLS e acessos anônimos conferid
 imagens, credenciais e 1.652 registros de auditoria órfãos de QA (com autorização) removidos após backup; 0 resíduos de
 QA. A `morge` ficou com os mesmos hashes, 3 pedidos e 0 escritas. Relatório consolidado das etapas 0 a 9 em
 `docs/LOJA_REDESIGN.md`.
+
+**09/12/2026 — polimento, ciclo 1 (vitrine e cardápio no celular) no ar (commit `cd7e402`).** Só tela, sem mudança de
+banco, RPC ou formato do carrinho salvo. Esqueleto com a forma da vitrine no carregamento; confirmação "✓ item no
+carrinho" e contador que pulsa ao adicionar (também nos combos, que antes não davam retorno); esgotado com selo, foto em
+cinza e texto legível; aviso de loja fechada no topo e no produto com o horário de hoje; tamanho obrigatório de produto
+com preço base zero mostra o preço em vez de "+" (regra `optionPrice` com teste); faixa de categorias com alvo de toque
+de 40 px, borda esmaecida e destaque estável durante a rolagem; atalho "+" nos cartões; contraste do preço riscado e do
+selo de oferta; animações desligadas com "reduzir movimento". Bundle: vitrine +1,2 kB gzip, CSS +0,65 kB gzip, bundle
+principal inalterado, sem dependências novas. Testes: vitest 135, typecheck, `test:db` 588, `test:billing` 90/90,
+`test:ai`, `npm audit` 0, `scripts/e2e-storefront.mjs` 49/49 (4 verificações novas) no build local e em
+ordenaapp.com.br, prévia do link 21/21. Loja `qa-vitrine-c1` e conta `qa.c1.vitrine@ordena.test` removidas após backup
+fora do repositório; 0 resíduos; `morge` com os mesmos hashes, 3 pedidos e 0 escritas.
