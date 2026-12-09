@@ -8,6 +8,7 @@ import { money } from '@/lib/format'
 import { Badge, Button, Card, Checkbox, confirmAction, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, useToast } from '@/components/ui'
 import { FeatureGate, LimitMeter, useAction } from '@/components/gates'
 import { groupProblem, moveItem, PRICE_KINDS, priceParams, SIZE_PRESET, type PriceKind } from '@/lib/menuBulk'
+import { PreparingNote, useReadiness } from '@/components/PreparingBanner'
 
 type BulkAction = 'activate' | 'deactivate' | 'feature' | 'unfeature' | 'move' | 'price'
 const BULK_DONE: Record<BulkAction, string> = { activate: 'ativado(s)', deactivate: 'desativado(s)', feature: 'destacado(s)',
@@ -74,6 +75,7 @@ function MenuInner() {
   const [busy, setBusy] = useState(false)
   const [reordering, setReordering] = useState(false)
   const [groupError, setGroupError] = useState<string | null>(null)
+  const readiness = useReadiness()
 
   function toggle(ids: string[], on: boolean) {
     setSel((cur) => { const n = new Set(cur); for (const id of ids) { if (on) n.add(id); else n.delete(id) } return n })
@@ -204,10 +206,10 @@ function MenuInner() {
           <Button variant="secondary" onClick={() => setCat({})}>Nova categoria</Button>
           <Button onClick={() => openProduct({ is_active: true, category_id: cats.data?.[0]?.id ?? null })}>Novo produto</Button></>}
       </>} />
+      <PreparingNote published={readiness?.published ?? null} />
       {canEdit && !!prods.data?.length && (
-        <p className="text-xs text-stone-500">Marque produtos para ativar, desativar, destacar, mover ou ajustar preços de uma vez.
-          Desativar tira da loja sem apagar (pedidos antigos não mudam). Use as setas para mudar a ordem; na loja, os
-          produtos em destaque aparecem primeiro.</p>
+        <p className="text-sm text-stone-600">Marque produtos para mudar vários de uma vez. <span className="text-stone-500">Desativar tira da loja
+          sem apagar; as setas mudam a ordem.</span></p>
       )}
       {[...realCats, { id: null, name: 'Sem categoria', description: null, sort_order: 999, is_active: true } as unknown as Category].map((c) => {
         const items = byCat(c.id)
@@ -229,15 +231,16 @@ function MenuInner() {
             {!items.length ? <p className="text-sm text-stone-500">Nenhum produto nesta categoria.</p> : (
               <ul className="divide-y divide-stone-100">
                 {items.map((p, i) => (
-                  <li key={p.id} className={`flex items-center gap-2 py-2.5 sm:gap-3 ${sel.has(p.id) ? 'bg-amber-50' : ''}`}>
+                  <li key={p.id} className={`-mx-2 flex items-center gap-2 rounded-lg px-2 py-2.5 sm:gap-3 ${sel.has(p.id) ? 'bg-amber-50' : ''}`}>
                     {canEdit && <input type="checkbox" className="size-5 shrink-0 accent-stone-900" checked={sel.has(p.id)}
                       aria-label={`Selecionar ${p.name}`} onChange={(e) => toggle([p.id], e.target.checked)} />}
-                    {p.image_path ? <img src={publicAssetUrl(p.image_path)!} alt="" className="size-10 shrink-0 rounded-lg object-cover sm:size-12" /> : <div className="size-10 shrink-0 rounded-lg bg-stone-100 sm:size-12" />}
-                    <div className="min-w-0 flex-1"><p className="truncate font-medium">{p.name}</p>
-                      <p className="flex flex-wrap items-center gap-1 text-xs text-stone-500"><span className="tabular text-sm text-stone-800 sm:hidden">{money(p.price)}</span>
+                    {p.image_path ? <img src={publicAssetUrl(p.image_path)!} alt="" className={`hidden size-12 shrink-0 rounded-lg object-cover min-[400px]:block ${p.is_active ? '' : 'opacity-50 grayscale'}`} />
+                      : <div className="hidden size-12 shrink-0 rounded-lg bg-stone-100 min-[400px]:block" />}
+                    <div className="min-w-0 flex-1"><p className={`line-clamp-2 break-words font-medium leading-snug ${p.is_active ? 'text-stone-900' : 'text-stone-500'}`}>{p.name}</p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-stone-500"><span className={`tabular text-sm font-medium sm:hidden ${p.is_active ? 'text-stone-800' : 'text-stone-500'}`}>{money(p.price)}</span>
                         {!p.is_active && <Badge>inativo</Badge>}{p.is_featured && <Badge tone="orange">destaque</Badge>}
                         <span className="hidden truncate sm:inline">{p.description}</span></p></div>
-                    <span className="tabular hidden shrink-0 text-sm sm:inline">{money(p.price)}</span>
+                    <span className={`tabular hidden shrink-0 text-sm font-medium sm:inline ${p.is_active ? '' : 'text-stone-500'}`}>{money(p.price)}</span>
                     {canEdit && <span className="flex shrink-0 flex-col">
                       <button type="button" className={arrowCls} aria-label={`Mover ${p.name} para cima`} disabled={i === 0 || reordering}
                         onClick={() => moveProduct(c.id, items, i, -1)}><ArrowUp className="size-4" /></button>
@@ -255,11 +258,11 @@ function MenuInner() {
       {canEdit && sel.size > 0 && (
         <div role="toolbar" aria-label="Ações em massa" className="sticky bottom-3 z-20 rounded-2xl border border-stone-200 bg-white p-3 shadow-lg">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="text-sm font-semibold">{sel.size} selecionado(s)</p>
-            <button type="button" className="flex items-center gap-1 text-xs text-stone-500 hover:text-stone-900" onClick={() => setSel(new Set())}>
+            <p className="text-sm font-semibold" aria-live="polite">{sel.size} selecionado(s)</p>
+            <button type="button" className="-my-2 flex min-h-10 items-center gap-1 text-sm text-stone-600 hover:text-stone-900" onClick={() => setSel(new Set())}>
               <X className="size-3.5" />Limpar seleção</button>
           </div>
-          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap [&>button]:shrink-0">
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap [&>button]:px-2 sm:[&>button]:px-3.5">
             <Button variant="secondary" disabled={busy} onClick={() => bulk('activate')}>Ativar</Button>
             <Button variant="secondary" disabled={busy} onClick={() => bulk('deactivate')}>Desativar</Button>
             <Button variant="secondary" disabled={busy} onClick={() => bulk('feature')}>Destacar</Button>
@@ -267,6 +270,7 @@ function MenuInner() {
             <Button variant="secondary" disabled={busy} onClick={() => { setMoveTo(''); setBulkModal('move') }}>Mover…</Button>
             <Button variant="secondary" disabled={busy} onClick={openPrice}>Ajustar preço…</Button>
           </div>
+          {busy && <p role="status" className="mt-2 flex items-center gap-2 text-xs text-stone-600"><Loader2 className="size-3.5 animate-spin" aria-hidden />Aplicando…</p>}
           <p className="mt-2 hidden text-xs text-stone-500 sm:block">Desativar tira da loja sem apagar: pedidos antigos ficam como estão e dá para reativar depois.</p>
         </div>
       )}
@@ -354,10 +358,12 @@ function MenuInner() {
           {!preview ? <p className="text-xs text-stone-500">Veja a prévia antes de aplicar. Os valores são arredondados para centavos. Pedidos já feitos mantêm o preço da época.</p> : (
             <div className="max-h-72 overflow-auto rounded-lg border border-stone-200">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-stone-50 text-left text-xs text-stone-500"><tr><th className="p-2">Produto</th><th className="p-2 text-right">Hoje</th><th className="p-2 text-right">Novo</th></tr></thead>
+                <thead className="sticky top-0 bg-stone-50 text-left text-xs text-stone-500"><tr><th className="p-2">Produto</th><th className="p-2 text-right">Hoje</th><th className="p-2 text-right">Novo</th><th className="p-2 text-right"><span className="sr-only">Diferença</span></th></tr></thead>
                 <tbody className="divide-y divide-stone-100">{preview.items.map((it) => (
                   <tr key={it.id}><td className="p-2">{it.name}</td><td className="tabular p-2 text-right text-stone-500">{money(it.price)}</td>
-                    <td className="tabular p-2 text-right font-medium">{money(it.new_price)}</td></tr>))}</tbody>
+                    <td className="tabular p-2 text-right font-medium">{money(it.new_price)}</td>
+                    <td className={`tabular p-2 text-right text-xs ${it.new_price > it.price ? 'text-emerald-700' : it.new_price < it.price ? 'text-red-700' : 'text-stone-400'}`}>
+                      {it.new_price === it.price ? '=' : `${it.new_price > it.price ? '+' : '−'}${money(Math.abs(it.new_price - it.price))}`}</td></tr>))}</tbody>
               </table>
             </div>
           )}

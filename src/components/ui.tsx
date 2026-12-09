@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes,
   type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
-import { Loader2, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Loader2, X } from 'lucide-react'
 
 export function cn(...c: (string | false | null | undefined)[]) { return c.filter(Boolean).join(' ') }
 
@@ -154,10 +154,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4">
+      {/* no topo: as barras fixas de ação (seleção em massa, revisão de importação) ficam embaixo e não escondem o aviso */}
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-[60] flex flex-col items-center gap-2 px-4">
         {items.map((t) => (
-          <div key={t.id} className={cn('pointer-events-auto max-w-md rounded-lg px-4 py-2.5 text-sm shadow-lg',
-            t.tone === 'ok' ? 'bg-stone-900 text-white' : 'bg-red-600 text-white')}>{t.text}</div>
+          <div key={t.id} className={cn('pointer-events-auto flex max-w-md items-start gap-2 rounded-xl px-4 py-2.5 text-sm font-medium shadow-lg',
+            t.tone === 'ok' ? 'bg-stone-900 text-white' : 'bg-red-700 text-white')}>
+            {t.tone === 'ok' ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-400" aria-hidden /> : <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />}
+            {t.text}
+          </div>
         ))}
       </div>
     </ToastCtx.Provider>

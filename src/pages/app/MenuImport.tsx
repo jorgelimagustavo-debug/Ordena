@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, ScanText, Upload } from 'lucide-react'
+import { priceField, reviewBlockers } from '@/lib/importReview'
+import { PreparingNote, useReadiness } from '@/components/PreparingBanner'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
@@ -40,6 +42,7 @@ function MenuImportInner() {
   const [reading, setReading] = useState(false)
   const [sending, setSending] = useState(false)
   const [importId, setImportId] = useState<string | null>(null)
+  const readiness = useReadiness()
   const imports = useData<ImportRow[]>(() => supabase.from('menu_imports').select('id, file_name, status, source_kind, created_at, total_rows, skipped_rows, result')
     .eq('tenant_id', tid).order('created_at', { ascending: false }).limit(8), [tid])
   // leitura por IA: configurada no servidor? disponível para esta loja (limites e teto mensal)?
@@ -105,6 +108,7 @@ function MenuImportInner() {
     <div className="space-y-6">
       <PageHeader title="Importar cardápio" subtitle="Envie uma planilha, revise e só então os produtos entram no cardápio."
         actions={<Link to={`/app/${slug}/cardapio`} className="text-sm font-medium text-stone-600 underline">Voltar ao cardápio</Link>} />
+      <PreparingNote published={readiness?.published ?? null} />
 
       {pending.length > 0 && !sheet && (
         <Card title="Aguardando sua revisão">
@@ -222,6 +226,7 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
   const [activate, setActivate] = useState(true)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<Record<string, number | boolean> | null>(null)
+  const preparing = useReadiness()?.published === false
   const loadSummary = useCallback(async () => {
     const r = await supabase.rpc('menu_import_summary', { p_import: importId })
     if (!r.error) setSummary(r.data as Summary)
@@ -266,6 +271,7 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
               {Number(done.categories_created) > 0 && <p>{plural(Number(done.categories_created), 'categoria nova', 'categorias novas')}.</p>}
               {Number(done.skipped) > 0 && <p className="text-stone-500">{plural(Number(done.skipped), 'item ignorado', 'itens ignorados')}.</p>}
               <p className="text-stone-500">Nenhum produto existente foi apagado. Pedidos antigos não mudam.</p>
+              {!done.activated && Number(done.created) > 0 && <p className="text-stone-500">Para mostrar na loja depois: no cardápio, marque os produtos e toque em "Ativar".</p>}
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -281,6 +287,8 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
   }
 
   const list = (items.data ?? []).filter((it) => filter === 'all' || it.issues.length > 0)
+  const attention = (items.data ?? []).filter((i) => i.issues.length).length
+  const blockers = reviewBlockers(summary)
   const after = summary.products_used + summary.create
   const isAi = imp.data?.source_kind === 'pdf' || imp.data?.source_kind === 'image'
   return (
@@ -310,20 +318,22 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
       </Card>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant={filter === 'all' ? 'primary' : 'secondary'} onClick={() => setFilter('all')}>Todos ({items.data?.length ?? 0})</Button>
-        <Button variant={filter === 'attention' ? 'primary' : 'secondary'} onClick={() => setFilter('attention')}>
-          Com aviso ({(items.data ?? []).filter((i) => i.issues.length).length})</Button>
+        <Button variant={filter === 'all' ? 'primary' : 'secondary'} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Todos ({items.data?.length ?? 0})</Button>
+        <Button variant={filter === 'attention' ? 'primary' : 'secondary'} aria-pressed={filter === 'attention'} onClick={() => setFilter('attention')}>
+          Com aviso ({attention})</Button>
       </div>
 
       <ul className="space-y-2">
         {list.map((it) => {
           const dup = it.duplicate_of ? byId.get(it.duplicate_of) : undefined
+          const skip = it.decision === 'skip'
+          const needsPrice = !skip && it.decision === 'create' && it.issues.some((x) => x.endsWith('price'))
           return (
-            <li key={it.id} className={`rounded-xl border bg-white p-3 ${it.decision === 'skip' ? 'border-stone-200 opacity-70' : it.issues.some((x) => x.endsWith('price')) ? 'border-amber-300' : 'border-stone-200'}`}>
+            <li key={it.id} className={`rounded-xl border bg-white p-3 ${skip ? 'border-stone-200 bg-stone-50' : needsPrice ? 'border-amber-400 ring-1 ring-amber-200' : 'border-stone-200'}`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-medium">{it.name}</p>
-                  <p className="text-xs text-stone-500">Linha {it.row_number}{it.category ? ` · ${it.category}` : ' · sem categoria'}{it.description ? ` · ${it.description}` : ''}</p>
+                  <p className={`font-semibold ${skip ? 'text-stone-500 line-through decoration-stone-300' : 'text-stone-900'}`}>{it.name}</p>
+                  <p className="text-xs text-stone-600">Linha {it.row_number}{it.category ? ` · ${it.category}` : ' · sem categoria'}{it.description ? ` · ${it.description}` : ''}</p>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {it.issues.includes('duplicate_existing') && <Badge tone="orange">Já existe{dup ? `: ${dup.name} (${money(dup.price)}${dup.is_active ? '' : ', inativo'})` : ''}</Badge>}
                     {it.issues.includes('duplicate_in_file') && <Badge tone="orange">Repetido na planilha</Badge>}
@@ -336,12 +346,13 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
                   </div>
                   {it.sizes.length > 0 && <p className="mt-1 text-xs text-stone-700">Tamanhos: {it.sizes.map((z) => `${z.label} ${money(z.price)}`).join(' · ')}
                     <span className="text-stone-500"> (vira o grupo "Tamanho"; mudar o preço desfaz os tamanhos)</span></p>}
-                  {it.source_text && <p className="mt-1 break-words text-xs italic text-stone-500">Lido no arquivo: “{it.source_text}”</p>}
+                  {it.source_text && <p className="mt-2 break-words rounded-lg border-l-2 border-sky-300 bg-sky-50/60 px-2.5 py-1.5 text-xs text-stone-700"><span className="font-medium text-sky-900">Lido no arquivo:</span> “{it.source_text}”</p>}
                 </div>
                 <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[110px_190px]">
-                  <Input aria-label={`Preço de ${it.name}`} inputMode="decimal" placeholder="Preço" defaultValue={it.price == null ? '' : String(it.price).replace('.', ',')}
-                    key={`${it.id}-${it.price}`} disabled={it.decision === 'skip'}
-                    onBlur={(e) => { const v = e.target.value.trim(); if (v !== (it.price == null ? '' : String(it.price).replace('.', ','))) patch(it, { price: v || null }) }} />
+                  <Input aria-label={`Preço de ${it.name}`} inputMode="decimal" placeholder={needsPrice ? 'Falta o preço' : 'Preço'} defaultValue={priceField(it.price)}
+                    key={`${it.id}-${it.price}`} disabled={skip} aria-invalid={needsPrice || undefined}
+                    className={needsPrice ? 'border-amber-400! bg-amber-50! placeholder:font-medium placeholder:text-amber-800!' : undefined}
+                    onBlur={(e) => { const v = e.target.value.trim(); if (v !== priceField(it.price)) patch(it, { price: v || null }) }} />
                   <Select aria-label={`Decisão para ${it.name}`} value={it.decision} onChange={(e) => patch(it, { decision: e.target.value })}>
                     <option value="create">{it.duplicate_of || it.duplicate_in_file ? 'Criar mesmo assim' : 'Criar'}</option>
                     <option value="skip">Ignorar</option>
@@ -354,11 +365,18 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
         })}
       </ul>
 
-      <div className="sticky bottom-3 z-20 space-y-2 rounded-2xl border border-stone-200 bg-white p-3 shadow-lg">
-        <Checkbox label="Mostrar os novos produtos na loja agora" checked={activate} onChange={setActivate} />
+      <div className="sticky bottom-3 z-20 space-y-2 rounded-2xl border border-stone-200 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur">
+        <Checkbox label={<>Mostrar os novos produtos na loja agora{preparing && <span className="text-stone-500"> (a loja ainda está em preparação)</span>}</>} checked={activate} onChange={setActivate} />
+        {blockers.length > 0 && (
+          <p className="flex items-start gap-1.5 text-xs font-medium text-amber-900">
+            <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden />
+            <span>Para importar: {blockers.join('; ')}.{filter === 'all' && attention > 0 && <>{' '}
+              <button type="button" className="underline" onClick={() => { setFilter('attention'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>Ver itens com aviso</button></>}</span>
+          </p>
+        )}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" onClick={cancel} disabled={busy}>Cancelar importação</Button>
-          <Button onClick={apply} disabled={!summary.ready || busy} loading={busy}>
+          <Button variant="secondary" className="shrink-0" onClick={cancel} disabled={busy}>Cancelar<span className="sr-only sm:not-sr-only"> importação</span></Button>
+          <Button className="min-h-10 flex-1 sm:flex-none" onClick={apply} disabled={!summary.ready || busy} loading={busy}>
             Importar {summary.create > 0 ? plural(summary.create, 'produto', 'produtos') : ''}{summary.update > 0 ? `${summary.create > 0 ? ' e ' : ''}${plural(summary.update, 'preço', 'preços')}` : ''}</Button>
         </div>
       </div>

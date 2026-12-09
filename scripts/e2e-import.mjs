@@ -148,6 +148,10 @@ ok('selos "Sem preço"', await item('Frango com Catupiry').getByText('Sem preço
 ok('resumo: 2 produtos precisam de preço; botão Importar bloqueado', await page.getByText('2 produtos precisam de preço').isVisible()
   && await page.getByRole('button', { name: /^Importar/ }).isDisabled())
 ok('sem rolagem horizontal (revisão)', await noHScroll())
+{ const f = page.getByRole('textbox', { name: 'Preço de Frango com Catupiry', exact: true })
+  ok('campo sem preço destacado ("Falta o preço")', (await f.getAttribute('placeholder')) === 'Falta o preço' && (await f.getAttribute('aria-invalid')) === 'true') }
+ok('preço com centavos no campo (52,50)', (await page.getByRole('textbox', { name: 'Preço de Quatro Queijos', exact: true }).inputValue()) === '52,50')
+ok('barra diz o que falta para importar', await page.getByText(/Para importar: preencha o preço de 2 itens/).isVisible())
 await shot('03-revisao', true)
 await page.getByRole('button', { name: /^Com aviso/ }).click()
 ok('filtro "Com aviso" esconde itens sem pendência', !(await item('Quatro Queijos').isVisible()) && await item('Calabresa').isVisible())
