@@ -1,11 +1,17 @@
 import { useRef, useState } from 'react'
-import { ImagePlus, Loader2, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ImagePlus, Loader2, Pencil, Plus, Ruler, Trash2, X } from 'lucide-react'
 import { publicAssetUrl, supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { money } from '@/lib/format'
 import { Badge, Button, Card, Checkbox, confirmAction, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, useToast } from '@/components/ui'
 import { FeatureGate, LimitMeter, useAction } from '@/components/gates'
+import { groupProblem, moveItem, PRICE_KINDS, priceParams, SIZE_PRESET, type PriceKind } from '@/lib/menuBulk'
+
+type BulkAction = 'activate' | 'deactivate' | 'feature' | 'unfeature' | 'move' | 'price'
+const BULK_DONE: Record<BulkAction, string> = { activate: 'ativado(s)', deactivate: 'desativado(s)', feature: 'destacado(s)',
+  unfeature: 'sem destaque', move: 'movido(s)', price: 'com preço atualizado' }
+interface PricePreview { count: number; items: { id: string; name: string; price: number; new_price: number }[] }
 
 interface Category { id: string; name: string; description: string | null; sort_order: number; is_active: boolean }
 interface Addon { id?: string; key?: string; name: string; price: number; is_active: boolean }
@@ -57,10 +63,73 @@ function MenuInner() {
   // identifica o formulário aberto: um envio que termina depois de fechar/trocar de produto é ignorado
   const formSeq = useRef(0)
   const canEdit = t.can('products.edit')
+  // edição em massa e reordenação (etapa 6)
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [bulkModal, setBulkModal] = useState<'move' | 'price' | null>(null)
+  const [moveTo, setMoveTo] = useState('')
+  const [priceKind, setPriceKind] = useState<PriceKind>('up_percent')
+  const [priceVal, setPriceVal] = useState('')
+  const [preview, setPreview] = useState<PricePreview | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [reordering, setReordering] = useState(false)
+  const [groupError, setGroupError] = useState<string | null>(null)
+
+  function toggle(ids: string[], on: boolean) {
+    setSel((cur) => { const n = new Set(cur); for (const id of ids) { if (on) n.add(id); else n.delete(id) } return n })
+  }
+  async function bulk(action: BulkAction, value: object = {}) {
+    if (!sel.size || busy) return
+    setBusy(true)
+    const r = await run<{ selected: number; changed: number }>(() => supabase.rpc('bulk_update_products',
+      { p_tenant: tid, p_ids: [...sel], p_action: action, p_value: value }))
+    setBusy(false)
+    if (!r) { prods.reload(); return }
+    toast(r.changed ? `${r.changed} produto(s) ${BULK_DONE[action]}.` : 'Nada mudou: os produtos já estavam assim.')
+    setSel(new Set()); setBulkModal(null); setPreview(null); prods.reload()
+  }
+  function openPrice() { setPriceKind('up_percent'); setPriceVal(''); setPreview(null); setBulkModal('price') }
+  async function previewPrice() {
+    const params = priceParams(priceKind, priceVal)
+    if (typeof params === 'string') return toast(params, 'error')
+    setBusy(true)
+    const r = await run<PricePreview>(() => supabase.rpc('bulk_update_products',
+      { p_tenant: tid, p_ids: [...sel], p_action: 'price', p_value: params, p_dry_run: true }))
+    setBusy(false)
+    if (r) setPreview(r)
+  }
+  async function applyPrice() {
+    const params = priceParams(priceKind, priceVal)
+    if (typeof params === 'string') return toast(params, 'error')
+    await bulk('price', params)
+  }
+  // Reordenação: troca com o vizinho na tela na hora e grava a lista inteira no servidor.
+  async function moveCategory(index: number, dir: -1 | 1) {
+    const list = cats.data ?? []
+    const next = moveItem(list, index, dir)
+    if (!next || reordering) return
+    setReordering(true); cats.setData(next)
+    await run(() => supabase.rpc('reorder_categories', { p_tenant: tid, p_ids: next.map((c) => c.id) }))
+    await cats.reload() // confirma com o servidor (e desfaz na tela se a gravação falhou)
+    setReordering(false)
+  }
+  async function moveProduct(categoryId: string | null, items: Product[], index: number, dir: -1 | 1) {
+    const next = moveItem(items, index, dir)
+    if (!next || reordering) return
+    setReordering(true)
+    const pos = new Map(next.map((p, i) => [p.id, (i + 1) * 10]))
+    prods.setData((cur) => (cur ?? []).map((p) => (pos.has(p.id) ? { ...p, sort_order: pos.get(p.id)! } : p))
+      .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)))
+    await run(() => supabase.rpc('reorder_products', { p_tenant: tid, p_category: categoryId, p_ids: next.map((p) => p.id) }))
+    await prods.reload() // confirma com o servidor (e desfaz na tela se a gravação falhou)
+    setReordering(false)
+  }
+  const nextOrder = (xs: { sort_order: number }[]) => xs.reduce((m, x) => Math.max(m, x.sort_order), 0) + 10
 
   async function saveCat() {
     if (!cat?.name) return
-    const payload = { tenant_id: tid, name: cat.name, description: cat.description ?? null, sort_order: cat.sort_order ?? 0, is_active: cat.is_active ?? true }
+    // categoria nova entra no fim da lista; a ordem se ajusta pelas setas
+    const payload = { tenant_id: tid, name: cat.name, description: cat.description ?? null,
+      sort_order: cat.id ? (cat.sort_order ?? 0) : nextOrder(cats.data ?? []), is_active: cat.is_active ?? true }
     const r = await run(() => cat.id ? supabase.from('categories').update(payload).eq('id', cat.id).select() : supabase.from('categories').insert(payload).select(), 'Categoria salva')
     if (r) { setCat(null); cats.reload(); t.reload() }
   }
@@ -70,7 +139,7 @@ function MenuInner() {
   }
   async function openProduct(p: Partial<Product>) {
     const seq = ++formSeq.current
-    setProd(p); setUploading(false)
+    setProd(p); setUploading(false); setGroupError(null)
     if (p.id) {
       const { data } = await supabase.from('product_addon_groups').select('id, name, min_select, max_select, product_addons(id, name, price, is_active)').eq('product_id', p.id).order('sort_order')
       if (seq === formSeq.current) setGroups(withKeys((data ?? []) as Group[]))
@@ -79,8 +148,13 @@ function MenuInner() {
   function closeProduct() { formSeq.current++; setProd(null); setUploading(false) }
   async function saveProduct() {
     if (!prod?.name) return
+    const problem = groupProblem(groups)
+    setGroupError(problem)
+    if (problem) return toast(problem, 'error')
+    // produto novo entra no fim da categoria
+    const sortOrder = prod.id ? (prod.sort_order ?? 0) : nextOrder((prods.data ?? []).filter((x) => x.category_id === (prod.category_id || null)))
     const payload = { tenant_id: tid, name: prod.name, description: prod.description ?? null, price: Number(prod.price ?? 0), category_id: prod.category_id || null,
-      image_path: prod.image_path ?? null, is_active: prod.is_active ?? true, is_featured: prod.is_featured ?? false, sort_order: prod.sort_order ?? 0,
+      image_path: prod.image_path ?? null, is_active: prod.is_active ?? true, is_featured: prod.is_featured ?? false, sort_order: sortOrder,
       track_stock: prod.track_stock ?? false }
     const saved = await run<Product[]>(() => prod.id ? supabase.from('products').update(payload).eq('id', prod.id).select() : supabase.from('products').insert(payload).select())
     if (!saved?.[0]) return
@@ -99,8 +173,8 @@ function MenuInner() {
     toast('Produto salvo'); closeProduct(); prods.reload(); t.reload()
   }
   async function delProduct(p: Product) {
-    if (!confirmAction(`Excluir "${p.name}"? Pedidos antigos continuam com o histórico.`)) return
-    await run(() => supabase.from('products').delete().eq('id', p.id), 'Produto excluído'); prods.reload(); t.reload()
+    if (!confirmAction(`Excluir "${p.name}" de vez? Pedidos antigos continuam com o histórico.\n\nPara só tirar da loja (e poder voltar depois), cancele e use "Desativar".`)) return
+    await run(() => supabase.from('products').delete().eq('id', p.id), 'Produto excluído'); toggle([p.id], false); prods.reload(); t.reload()
   }
   async function onImage(input: HTMLInputElement) {
     const file = input.files?.[0]
@@ -118,6 +192,8 @@ function MenuInner() {
 
   if (cats.loading || prods.loading) return <Spinner />
   const byCat = (id: string | null) => (prods.data ?? []).filter((p) => p.category_id === id)
+  const realCats = cats.data ?? []
+  const arrowCls = 'grid size-8 place-items-center rounded-md text-stone-500 hover:bg-stone-100 disabled:opacity-30 disabled:hover:bg-transparent'
 
   return (
     <div className="space-y-6">
@@ -126,23 +202,47 @@ function MenuInner() {
         {t.can('products.create') && <><Button variant="secondary" onClick={() => setCat({})}>Nova categoria</Button>
           <Button onClick={() => openProduct({ is_active: true, category_id: cats.data?.[0]?.id ?? null })}>Novo produto</Button></>}
       </>} />
-      {[...(cats.data ?? []), { id: null, name: 'Sem categoria', description: null, sort_order: 999, is_active: true } as unknown as Category].map((c) => {
+      {canEdit && !!prods.data?.length && (
+        <p className="text-xs text-stone-500">Marque produtos para ativar, desativar, destacar, mover ou ajustar preços de uma vez.
+          Desativar tira da loja sem apagar (pedidos antigos não mudam). Use as setas para mudar a ordem; na loja, os
+          produtos em destaque aparecem primeiro.</p>
+      )}
+      {[...realCats, { id: null, name: 'Sem categoria', description: null, sort_order: 999, is_active: true } as unknown as Category].map((c) => {
         const items = byCat(c.id)
         if (!c.id && !items.length) return null
+        const ci = realCats.findIndex((x) => x.id === c.id)
+        const allOn = items.length > 0 && items.every((p) => sel.has(p.id))
         return (
-          <Card key={c.id ?? 'none'} title={<span className="flex items-center gap-2">{c.name}{!c.is_active && <Badge>oculta</Badge>}</span>}
-            actions={c.id && canEdit && <><Button variant="ghost" onClick={() => setCat(c)}>Editar</Button>
-              {t.can('products.delete') && <Button variant="ghost" aria-label="Excluir categoria" onClick={() => delCat(c)}><Trash2 className="size-4" /></Button>}</>}>
+          <Card key={c.id ?? 'none'} title={<span className="flex items-center gap-2">
+              {canEdit && items.length > 0 && <input type="checkbox" className="size-5 accent-stone-900" checked={allOn}
+                aria-label={`Selecionar todos de ${c.name}`} onChange={(e) => toggle(items.map((p) => p.id), e.target.checked)} />}
+              {c.name}{!c.is_active && <Badge>oculta</Badge>}</span>}
+            actions={c.id && canEdit && <>
+              <button type="button" className={arrowCls} aria-label={`Mover categoria ${c.name} para cima`} disabled={ci <= 0 || reordering}
+                onClick={() => moveCategory(ci, -1)}><ArrowUp className="size-4" /></button>
+              <button type="button" className={arrowCls} aria-label={`Mover categoria ${c.name} para baixo`} disabled={ci >= realCats.length - 1 || reordering}
+                onClick={() => moveCategory(ci, 1)}><ArrowDown className="size-4" /></button>
+              <Button variant="ghost" aria-label={`Editar categoria ${c.name}`} onClick={() => setCat(c)}><Pencil className="size-4" /></Button>
+              {t.can('products.delete') && <Button variant="ghost" aria-label={`Excluir categoria ${c.name}`} onClick={() => delCat(c)}><Trash2 className="size-4" /></Button>}</>}>
             {!items.length ? <p className="text-sm text-stone-500">Nenhum produto nesta categoria.</p> : (
               <ul className="divide-y divide-stone-100">
-                {items.map((p) => (
-                  <li key={p.id} className="flex items-center gap-3 py-2.5">
-                    {p.image_path ? <img src={publicAssetUrl(p.image_path)!} alt="" className="size-12 rounded-lg object-cover" /> : <div className="size-12 rounded-lg bg-stone-100" />}
-                    <div className="min-w-0 flex-1"><p className="truncate font-medium">{p.name} {!p.is_active && <Badge>inativo</Badge>} {p.is_featured && <Badge tone="orange">destaque</Badge>}</p>
-                      <p className="truncate text-xs text-stone-500">{p.description}</p></div>
-                    <span className="tabular text-sm">{money(p.price)}</span>
-                    {canEdit && <Button variant="ghost" onClick={() => openProduct(p)}>Editar</Button>}
-                    {t.can('products.delete') && <Button variant="ghost" aria-label={`Excluir ${p.name}`} onClick={() => delProduct(p)}><Trash2 className="size-4" /></Button>}
+                {items.map((p, i) => (
+                  <li key={p.id} className={`flex items-center gap-2 py-2.5 sm:gap-3 ${sel.has(p.id) ? 'bg-amber-50' : ''}`}>
+                    {canEdit && <input type="checkbox" className="size-5 shrink-0 accent-stone-900" checked={sel.has(p.id)}
+                      aria-label={`Selecionar ${p.name}`} onChange={(e) => toggle([p.id], e.target.checked)} />}
+                    {p.image_path ? <img src={publicAssetUrl(p.image_path)!} alt="" className="size-10 shrink-0 rounded-lg object-cover sm:size-12" /> : <div className="size-10 shrink-0 rounded-lg bg-stone-100 sm:size-12" />}
+                    <div className="min-w-0 flex-1"><p className="truncate font-medium">{p.name}</p>
+                      <p className="flex flex-wrap items-center gap-1 text-xs text-stone-500"><span className="tabular text-sm text-stone-800 sm:hidden">{money(p.price)}</span>
+                        {!p.is_active && <Badge>inativo</Badge>}{p.is_featured && <Badge tone="orange">destaque</Badge>}
+                        <span className="hidden truncate sm:inline">{p.description}</span></p></div>
+                    <span className="tabular hidden shrink-0 text-sm sm:inline">{money(p.price)}</span>
+                    {canEdit && <span className="flex shrink-0 flex-col">
+                      <button type="button" className={arrowCls} aria-label={`Mover ${p.name} para cima`} disabled={i === 0 || reordering}
+                        onClick={() => moveProduct(c.id, items, i, -1)}><ArrowUp className="size-4" /></button>
+                      <button type="button" className={arrowCls} aria-label={`Mover ${p.name} para baixo`} disabled={i === items.length - 1 || reordering}
+                        onClick={() => moveProduct(c.id, items, i, 1)}><ArrowDown className="size-4" /></button></span>}
+                    {canEdit && <Button variant="ghost" className="shrink-0 px-2" aria-label={`Editar ${p.name}`} onClick={() => openProduct(p)}><Pencil className="size-4" /></Button>}
+                    {t.can('products.delete') && <Button variant="ghost" className="shrink-0 px-2" aria-label={`Excluir ${p.name}`} onClick={() => delProduct(p)}><Trash2 className="size-4" /></Button>}
                   </li>
                 ))}
               </ul>
@@ -150,13 +250,30 @@ function MenuInner() {
           </Card>
         )
       })}
+      {canEdit && sel.size > 0 && (
+        <div role="toolbar" aria-label="Ações em massa" className="sticky bottom-3 z-20 rounded-2xl border border-stone-200 bg-white p-3 shadow-lg">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold">{sel.size} selecionado(s)</p>
+            <button type="button" className="flex items-center gap-1 text-xs text-stone-500 hover:text-stone-900" onClick={() => setSel(new Set())}>
+              <X className="size-3.5" />Limpar seleção</button>
+          </div>
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap [&>button]:shrink-0">
+            <Button variant="secondary" disabled={busy} onClick={() => bulk('activate')}>Ativar</Button>
+            <Button variant="secondary" disabled={busy} onClick={() => bulk('deactivate')}>Desativar</Button>
+            <Button variant="secondary" disabled={busy} onClick={() => bulk('feature')}>Destacar</Button>
+            <Button variant="secondary" disabled={busy} onClick={() => bulk('unfeature')}>Tirar destaque</Button>
+            <Button variant="secondary" disabled={busy} onClick={() => { setMoveTo(''); setBulkModal('move') }}>Mover…</Button>
+            <Button variant="secondary" disabled={busy} onClick={openPrice}>Ajustar preço…</Button>
+          </div>
+          <p className="mt-2 hidden text-xs text-stone-500 sm:block">Desativar tira da loja sem apagar: pedidos antigos ficam como estão e dá para reativar depois.</p>
+        </div>
+      )}
       {!cats.data?.length && !prods.data?.length && <Empty title="Seu cardápio está vazio">Crie uma categoria e cadastre seus produtos.</Empty>}
 
       {cat && (
         <Modal open onClose={() => setCat(null)} title={cat.id ? 'Editar categoria' : 'Nova categoria'} footer={<Button onClick={saveCat}>Salvar</Button>}>
           <Field label="Nome"><Input value={cat.name ?? ''} onChange={(e) => setCat((cur) => ({ ...cur, name: e.target.value }))} /></Field>
           <Field label="Descrição"><Input value={cat.description ?? ''} onChange={(e) => setCat((cur) => ({ ...cur, description: e.target.value }))} /></Field>
-          <Field label="Ordem"><Input type="number" value={cat.sort_order ?? 0} onChange={(e) => setCat((cur) => ({ ...cur, sort_order: Number(e.target.value) }))} /></Field>
           <Checkbox label="Visível na loja" checked={cat.is_active ?? true} onChange={(v) => setCat((cur) => ({ ...cur, is_active: v }))} />
         </Modal>
       )}
@@ -184,8 +301,15 @@ function MenuInner() {
             </label>
           </div>
           <div>
-            <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Adicionais</h3>
-              <Button variant="ghost" onClick={() => setGroups((gs) => [...gs, { key: newKey(), name: '', min_select: 0, max_select: 1, product_addons: [emptyAddon()] }])}><Plus className="size-4" />Grupo</Button></div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Adicionais e tamanhos</h3>
+              <span className="flex gap-1">
+                <Button variant="ghost" disabled={groups.some((g) => g.name.trim().toLowerCase() === SIZE_PRESET.name.toLowerCase())}
+                  onClick={() => setGroups((gs) => [{ key: newKey(), name: SIZE_PRESET.name, min_select: SIZE_PRESET.min_select, max_select: SIZE_PRESET.max_select,
+                    product_addons: SIZE_PRESET.options.map((name) => ({ ...emptyAddon(), name })) }, ...gs])}><Ruler className="size-4" />Tamanhos</Button>
+                <Button variant="ghost" onClick={() => setGroups((gs) => [...gs, { key: newKey(), name: '', min_select: 0, max_select: 1, product_addons: [emptyAddon()] }])}><Plus className="size-4" />Grupo</Button>
+              </span></div>
+            {groups.some((g) => g.name === SIZE_PRESET.name) && <p className="mt-1 text-xs text-stone-500">Tamanhos: o cliente escolhe 1. O preço de cada tamanho é somado ao preço do produto (ex.: produto R$ 30,00 e Grande + R$ 10,00 = R$ 40,00). Renomeie ou remova as opções como quiser.</p>}
+            {groupError && <p role="alert" className="mt-2 rounded-lg bg-red-50 p-2 text-sm text-red-700">{groupError}</p>}
             {groups.map((g, gi) => (
               <div key={g.key ?? gi} className="mt-2 space-y-2 rounded-lg border border-stone-200 p-3">
                 <div className="grid grid-cols-[1fr_80px_80px_auto] items-end gap-2">
@@ -205,6 +329,36 @@ function MenuInner() {
               </div>
             ))}
           </div>
+        </Modal>
+      )}
+      {bulkModal === 'move' && (
+        <Modal open onClose={() => setBulkModal(null)} title={`Mover ${sel.size} produto(s)`}
+          footer={<Button disabled={busy} onClick={() => bulk('move', { category_id: moveTo || null })}>Mover</Button>}>
+          <Field label="Para a categoria"><Select value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
+            <option value="">Sem categoria</option>{realCats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
+          <p className="text-xs text-stone-500">Os produtos vão para o fim da categoria escolhida.</p>
+        </Modal>
+      )}
+      {bulkModal === 'price' && (
+        <Modal open onClose={() => setBulkModal(null)} title={`Ajustar preço de ${sel.size} produto(s)`}
+          footer={<><Button variant="secondary" disabled={busy} onClick={previewPrice}>Ver prévia</Button>
+            <Button disabled={busy || !preview} onClick={applyPrice}>Aplicar novos preços</Button></>}>
+          <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-3">
+            <Field label="Ajuste"><Select value={priceKind} onChange={(e) => { setPriceKind(e.target.value as PriceKind); setPreview(null) }}>
+              {PRICE_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</Select></Field>
+            <Field label={PRICE_KINDS.find((k) => k.key === priceKind)!.unit === '%' ? 'Percentual' : 'Valor (R$)'}>
+              <Input inputMode="decimal" value={priceVal} onChange={(e) => { setPriceVal(e.target.value); setPreview(null) }} /></Field>
+          </div>
+          {!preview ? <p className="text-xs text-stone-500">Veja a prévia antes de aplicar. Os valores são arredondados para centavos. Pedidos já feitos mantêm o preço da época.</p> : (
+            <div className="max-h-72 overflow-auto rounded-lg border border-stone-200">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-stone-50 text-left text-xs text-stone-500"><tr><th className="p-2">Produto</th><th className="p-2 text-right">Hoje</th><th className="p-2 text-right">Novo</th></tr></thead>
+                <tbody className="divide-y divide-stone-100">{preview.items.map((it) => (
+                  <tr key={it.id}><td className="p-2">{it.name}</td><td className="tabular p-2 text-right text-stone-500">{money(it.price)}</td>
+                    <td className="tabular p-2 text-right font-medium">{money(it.new_price)}</td></tr>))}</tbody>
+              </table>
+            </div>
+          )}
         </Modal>
       )}
     </div>
