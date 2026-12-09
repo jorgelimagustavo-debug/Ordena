@@ -109,6 +109,10 @@ const bar = page.getByRole('button', { name: /Ver meu carrinho/ })
 ok('barra do carrinho: 4 itens e subtotal', (await bar.innerText()).includes('4 itens') && (await bar.innerText()).includes(brl(126 + 36 + 5.1)), await bar.innerText())
 await shot('04-carrinho-barra')
 
+// Telefones fictícios (prefixo 90000) variam por execução: o servidor limita 5 pedidos por telefone em 10 min.
+const RUN = String(Date.now() % 1000).padStart(3, '0')
+const qaPhone = (n) => `(41) 90000-${n}${RUN}`
+
 async function checkout({ name, phone, delivery, zone, payment, change }) {
   await bar.click(); await dialog.waitFor()
   if (delivery) {
@@ -136,7 +140,7 @@ await dialog.getByRole('radio', { name: 'Retirada' }).click()
 await page.waitForTimeout(800)
 await shot('05-carrinho')
 await page.keyboard.press('Escape')
-const o1 = await checkout({ name: 'Cliente QA Um', phone: '(41) 90000-0001', payment: 'pix' })
+const o1 = await checkout({ name: 'Cliente QA Um', phone: qaPhone(1), payment: 'pix' })
 ok('total do servidor confere (retirada, sem taxa)', o1.summary.includes(`Total${brl(167.1)}`.replace('Total', 'Total')) || o1.summary.replace(/\s/g, '').includes(`Total${brl(167.1)}`.replace(/\s/g, '')), o1.summary)
 ok('sem botão de WhatsApp (loja de QA sem número)', !(await dialog.innerText()).includes('Enviar pedido no WhatsApp'))
 await shot('06-confirmacao')
@@ -150,11 +154,11 @@ async function addPizza(size) {
   await openProduct('Pizza Calabresa'); await dialog.getByLabel(new RegExp(size)).check(); await addBtn.click(); await dialog.waitFor({ state: 'detached' })
 }
 await addPizza('Média')
-const o2 = await checkout({ name: 'Cliente QA Dois', phone: '(41) 90000-0002', delivery: true, zone: 'Batel (teste) — R$ 9,00', payment: 'cash', change: '100' })
+const o2 = await checkout({ name: 'Cliente QA Dois', phone: qaPhone(2), delivery: true, zone: 'Batel (teste) — R$ 9,00', payment: 'cash', change: '100' })
 ok('entrega soma a taxa da região', o2.summary.replace(/\s/g, '').includes(`Entrega${brl(9)}`.replace(/\s/g, '')) && o2.summary.replace(/\s/g, '').includes(`Total${brl(54)}`.replace(/\s/g, '')), o2.summary)
 await page.keyboard.press('Escape')
 await addPizza('Pequena')
-const o3 = await checkout({ name: 'Cliente QA Três', phone: '(41) 90000-0003', payment: 'credit_card' })
+const o3 = await checkout({ name: 'Cliente QA Três', phone: qaPhone(3), payment: 'credit_card' })
 await page.keyboard.press('Escape')
 ok('pedidos numerados em sequência', o2.number === o1.number + 1 && o3.number === o2.number + 1, [o1.number, o2.number, o3.number])
 
