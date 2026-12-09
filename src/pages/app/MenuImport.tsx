@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Upload } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, ScanText, Upload } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { money } from '@/lib/format'
 import { Badge, Button, Card, Checkbox, confirmAction, Field, Input, PageHeader, Select, Spinner, useToast } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
+import { AI_EXT, AI_FALLBACK, aiKindOf, aiReasonText, AiImportError, runAiImport, type AiStatus } from '@/lib/aiImport'
 import { buildRows, FIELD_LABELS, guessColumns, hasHeader, readSpreadsheet, SheetError, TEMPLATE_CSV, type ColumnMap, type Field as SheetField, type Sheet } from '@/lib/spreadsheet'
 
-interface ImportRow { id: string; file_name: string; status: 'review' | 'applied' | 'cancelled'; created_at: string; total_rows: number; result: Record<string, unknown> | null }
+interface ImportRow { id: string; file_name: string; status: 'uploaded' | 'processing' | 'review' | 'applied' | 'cancelled' | 'failed'; source_kind: string
+  created_at: string; total_rows: number; skipped_rows: number; result: Record<string, unknown> | null }
 interface Item { id: string; row_number: number; category: string | null; name: string; description: string | null; price: number | null
-  price_text: string | null; issues: string[]; decision: 'create' | 'skip' | 'update'; duplicate_of: string | null; duplicate_in_file: boolean; allow_duplicate: boolean }
+  price_text: string | null; issues: string[]; decision: 'create' | 'skip' | 'update'; duplicate_of: string | null; duplicate_in_file: boolean; allow_duplicate: boolean
+  source_text: string | null; sizes: { label: string; price: number }[]; ai_issues: string[] }
 interface Summary { status: string; create: number; update: number; skip: number; skipped_rows: number; total_rows: number; missing_price: number
   unconfirmed_duplicates: number; invalid_updates: number; new_categories: number; products_used: number; products_max: number
   categories_used: number; categories_max: number; fits_products: boolean; fits_categories: boolean; ready: boolean }
@@ -37,13 +40,28 @@ function MenuImportInner() {
   const [reading, setReading] = useState(false)
   const [sending, setSending] = useState(false)
   const [importId, setImportId] = useState<string | null>(null)
-  const imports = useData<ImportRow[]>(() => supabase.from('menu_imports').select('id, file_name, status, created_at, total_rows, result')
+  const imports = useData<ImportRow[]>(() => supabase.from('menu_imports').select('id, file_name, status, source_kind, created_at, total_rows, skipped_rows, result')
     .eq('tenant_id', tid).order('created_at', { ascending: false }).limit(8), [tid])
+  // leitura por IA: configurada no servidor? disponível para esta loja (limites e teto mensal)?
+  const [ai, setAi] = useState<{ configured: boolean; status: AiStatus | null } | null>(null)
+  const [aiStep, setAiStep] = useState<'preparing' | 'uploading' | 'reading' | null>(null)
+  const loadAi = useCallback(async () => {
+    const [h, st] = await Promise.all([
+      supabase.functions.invoke('menu-import-extract', { body: { action: 'health' } }),
+      supabase.rpc('ai_import_status', { p_tenant: tid }),
+    ])
+    setAi({ configured: !h.error && !!(h.data as { configured?: boolean })?.configured, status: st.error ? null : (st.data as AiStatus) })
+  }, [tid])
+  useEffect(() => { loadAi() }, [loadAi])
+  const aiBlocked = !ai ? null : !ai.configured ? aiReasonText('not_configured') : !ai.status ? aiReasonText('disabled')
+    : !ai.status.available ? aiReasonText(ai.status.reason, ai.status.daily_limit) : null
 
   async function onFile(input: HTMLInputElement) {
     const file = input.files?.[0]
     input.value = ''
     if (!file) return
+    if (aiKindOf(file.name)) { await readWithAi(file); return }
+    if (/\.(heic|heif)$/i.test(file.name)) { toast('Foto em HEIC não é aceita. No iPhone, escolha a foto pela galeria (ela é convertida para JPG) ou tire um print.', 'error'); return }
     setReading(true)
     try {
       const s = await readSpreadsheet(file.name, new Uint8Array(await file.arrayBuffer()))
@@ -52,6 +70,17 @@ function MenuImportInner() {
     } catch (e) {
       toast(e instanceof SheetError ? e.message : 'Não foi possível ler a planilha. Salve como .xlsx ou CSV e tente de novo.', 'error')
     } finally { setReading(false) }
+  }
+  async function readWithAi(file: File) {
+    if (aiBlocked) { toast(`${aiBlocked} ${AI_FALLBACK}`, 'error'); return }
+    try {
+      const id = await runAiImport(tid, file, setAiStep)
+      setImportId(id)
+    } catch (e) {
+      toast(e instanceof AiImportError ? e.message : 'Não foi possível ler o arquivo agora. Tente de novo em alguns minutos.', 'error')
+    } finally {
+      setAiStep(null); imports.reload(); loadAi()
+    }
   }
   function downloadTemplate() {
     const url = URL.createObjectURL(new Blob([TEMPLATE_CSV], { type: 'text/csv;charset=utf-8' }))
@@ -71,7 +100,7 @@ function MenuImportInner() {
 
   const header = sheet?.rows[0] ?? []
   const width = Math.max(0, ...(sheet?.rows.slice(0, 50).map((r) => r.length) ?? [0]))
-  const pending = (imports.data ?? []).filter((i) => i.status === 'review')
+  const pending = (imports.data ?? []).filter((i) => i.status === 'review' || i.status === 'processing')
   return (
     <div className="space-y-6">
       <PageHeader title="Importar cardápio" subtitle="Envie uma planilha, revise e só então os produtos entram no cardápio."
@@ -84,7 +113,8 @@ function MenuImportInner() {
               <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0 text-sm"><span className="font-medium">{i.file_name}</span>
                   <span className="text-stone-500"> · {new Date(i.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span></span>
-                <Button variant="secondary" onClick={() => setImportId(i.id)}>Continuar revisão</Button>
+                {i.status === 'processing' ? <span className="text-sm text-stone-500">Lendo com IA…</span>
+                  : <Button variant="secondary" onClick={() => setImportId(i.id)}>Continuar revisão</Button>}
               </li>
             ))}
           </ul>
@@ -100,7 +130,7 @@ function MenuImportInner() {
               <tbody><tr><td className="pr-4">opcional</td><td className="pr-4">obrigatório</td><td className="pr-4">opcional</td><td>ex.: 29,90</td></tr></tbody>
             </table></div>
             <p className="text-xs text-stone-500">Os nomes das colunas podem ser outros (ex.: "Item", "Valor"): você confirma no próximo passo.
-              Fórmulas não são executadas. Nada é gravado antes da sua revisão. PDF e foto do cardápio chegam numa próxima etapa.</p>
+              Fórmulas não são executadas. Nada é gravado antes da sua revisão.</p>
             <div className="flex flex-wrap gap-2">
               <label className={`inline-flex cursor-pointer items-center gap-2 rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white ${reading ? 'opacity-60' : ''}`}>
                 <Upload className="size-4" />{reading ? 'Lendo…' : 'Escolher arquivo'}
@@ -111,7 +141,37 @@ function MenuImportInner() {
             </div>
           </div>
         </Card>
-      ) : (
+      ) : null}
+
+      {!sheet && (
+        <Card title={<span className="flex items-center gap-2"><ScanText className="size-4" />Ou envie o cardápio em PDF ou foto</span>}>
+          <div className="space-y-3 text-sm text-stone-700">
+            <p>A IA lê o arquivo e monta a lista para você <b>revisar</b>. Nada entra no cardápio antes da sua aprovação.</p>
+            <ul className="list-disc space-y-1 pl-5 text-xs text-stone-500">
+              <li>PDF (até {ai?.status?.max_pages ?? 10} páginas) ou foto JPG, PNG ou WebP, até 10 MB. Foto nítida, de frente e bem iluminada.</li>
+              <li>A IA só copia o que está escrito: preço que ela não consegue confirmar no arquivo fica <b>em branco</b> para você preencher.</li>
+              <li>O arquivo é lido pelo Google Gemini e <b>apagado</b> logo depois da leitura.</li>
+            </ul>
+            {aiStep ? (
+              <div role="status" className="flex items-center gap-3 rounded-lg bg-stone-50 p-3">
+                <Spinner />
+                <span>{aiStep === 'preparing' ? 'Preparando o arquivo…' : aiStep === 'uploading' ? 'Enviando o arquivo…' : 'Lendo o cardápio com IA… isso pode levar até 1 minuto.'}</span>
+              </div>
+            ) : aiBlocked ? (
+              <p role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-900">{aiBlocked} {AI_FALLBACK}{' '}
+                <Link className="underline" to={`/app/${slug}/cardapio`}>Ir ao cardápio</Link></p>
+            ) : (
+              <label className={`inline-flex cursor-pointer items-center gap-2 rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white ${!ai ? 'opacity-60' : ''}`}>
+                <ScanText className="size-4" />{ai ? 'Enviar PDF ou foto' : 'Verificando…'}
+                <input type="file" className="sr-only" disabled={!ai || !!aiStep} aria-label="Arquivo PDF ou foto do cardápio"
+                  accept={AI_EXT.map((e) => '.' + e).join(',') + ',application/pdf,image/jpeg,image/png,image/webp'} onChange={(e) => onFile(e.currentTarget)} />
+              </label>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {!sheet ? null : (
         <Card title={<span className="flex items-center gap-2"><FileSpreadsheet className="size-4" />2. Confirme as colunas — {sheet.fileName}</span>}>
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -154,7 +214,7 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
   const tid = t.tenant.tenant_id
   const { slug } = useParams()
   const run = useAction()
-  const imp = useData<ImportRow>(() => supabase.from('menu_imports').select('id, file_name, status, created_at, total_rows, result').eq('id', importId).single(), [importId])
+  const imp = useData<ImportRow>(() => supabase.from('menu_imports').select('id, file_name, status, source_kind, created_at, total_rows, skipped_rows, result').eq('id', importId).single(), [importId])
   const items = useData<Item[]>(() => supabase.from('menu_import_items').select('*').eq('import_id', importId).order('row_number'), [importId])
   const existing = useData<Existing[]>(() => supabase.from('products').select('id, name, price, is_active').eq('tenant_id', tid), [tid])
   const [summary, setSummary] = useState<Summary | null>(null)
@@ -202,6 +262,7 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
             <div className="space-y-1 text-sm">
               <p className="font-semibold">{plural(Number(done.created), 'produto criado', 'produtos criados')}{done.activated ? '' : ' (desativados)'}.</p>
               {Number(done.updated) > 0 && <p>{plural(Number(done.updated), 'preço atualizado', 'preços atualizados')}.</p>}
+              {Number(done.with_sizes) > 0 && <p>{plural(Number(done.with_sizes), 'produto com tamanhos', 'produtos com tamanhos')} (grupo "Tamanho").</p>}
               {Number(done.categories_created) > 0 && <p>{plural(Number(done.categories_created), 'categoria nova', 'categorias novas')}.</p>}
               {Number(done.skipped) > 0 && <p className="text-stone-500">{plural(Number(done.skipped), 'item ignorado', 'itens ignorados')}.</p>}
               <p className="text-stone-500">Nenhum produto existente foi apagado. Pedidos antigos não mudam.</p>
@@ -221,16 +282,24 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
 
   const list = (items.data ?? []).filter((it) => filter === 'all' || it.issues.length > 0)
   const after = summary.products_used + summary.create
+  const isAi = imp.data?.source_kind === 'pdf' || imp.data?.source_kind === 'image'
   return (
     <div className="space-y-6 pb-4">
       <PageHeader title="Revisar importação" subtitle={imp.data?.file_name} />
+      {isAi && (
+        <div role="note" className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+          <p className="font-medium">Lido por IA: confira cada item com o trecho lido do arquivo.</p>
+          <p className="mt-1">A IA só copia o que está escrito. Preço que ela não conseguiu confirmar no arquivo ficou em branco.
+            {(imp.data?.skipped_rows ?? 0) > 0 && ` ${plural(imp.data!.skipped_rows, 'item foi descartado', 'itens foram descartados')} por não conferir com o arquivo.`}</p>
+        </div>
+      )}
       <Card title="Resumo">
         <div className="grid gap-2 text-sm sm:grid-cols-2">
           <p><b>{summary.create}</b> a criar · <b>{summary.update}</b> a atualizar · <b>{summary.skip}</b> ignorados</p>
           <p>{summary.new_categories > 0 ? plural(summary.new_categories, 'categoria nova', 'categorias novas') : 'Nenhuma categoria nova'}</p>
           <p className={summary.fits_products ? '' : 'font-semibold text-red-700'}>
             Produtos no plano: {summary.products_used} → {after}{summary.products_max >= 0 ? ` de ${summary.products_max}` : ' (sem limite)'}</p>
-          {summary.skipped_rows > 0 && <p className="text-stone-500">{plural(summary.skipped_rows, 'linha sem nome foi descartada', 'linhas sem nome foram descartadas')}.</p>}
+          {summary.skipped_rows > 0 && !isAi && <p className="text-stone-500">{plural(summary.skipped_rows, 'linha sem nome foi descartada', 'linhas sem nome foram descartadas')}.</p>}
         </div>
         <ul className="mt-3 space-y-1 text-sm">
           {summary.missing_price > 0 && <li className="flex gap-2 text-amber-800"><AlertTriangle className="size-4 shrink-0" />{plural(summary.missing_price, 'produto precisa', 'produtos precisam')} de preço (ou marque "Ignorar").</li>}
@@ -260,7 +329,14 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
                     {it.issues.includes('duplicate_in_file') && <Badge tone="orange">Repetido na planilha</Badge>}
                     {it.issues.includes('missing_price') && <Badge tone="orange">Sem preço</Badge>}
                     {it.issues.includes('invalid_price') && <Badge tone="orange">Preço ilegível: "{it.price_text}"</Badge>}
+                    {it.ai_issues.includes('price_unverified') && <Badge tone="orange">Preço não confirmado no arquivo</Badge>}
+                    {it.ai_issues.includes('ambiguous_price') && <Badge tone="orange">Mais de um preço no trecho</Badge>}
+                    {it.ai_issues.includes('sizes_unverified') && <Badge tone="orange">Tamanhos não conferem</Badge>}
+                    {it.ai_issues.includes('description_removed') && <Badge>Descrição não confirmada (removida)</Badge>}
                   </div>
+                  {it.sizes.length > 0 && <p className="mt-1 text-xs text-stone-700">Tamanhos: {it.sizes.map((z) => `${z.label} ${money(z.price)}`).join(' · ')}
+                    <span className="text-stone-500"> (vira o grupo "Tamanho"; mudar o preço desfaz os tamanhos)</span></p>}
+                  {it.source_text && <p className="mt-1 break-words text-xs italic text-stone-500">Lido no arquivo: “{it.source_text}”</p>}
                 </div>
                 <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[110px_190px]">
                   <Input aria-label={`Preço de ${it.name}`} inputMode="decimal" placeholder="Preço" defaultValue={it.price == null ? '' : String(it.price).replace('.', ',')}

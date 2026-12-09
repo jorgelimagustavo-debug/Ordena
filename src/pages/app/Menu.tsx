@@ -200,7 +200,7 @@ function MenuInner() {
     <div className="space-y-6">
       <PageHeader title="Cardápio" actions={<>
         <div className="space-y-1"><LimitMeter limitKey="max_products" /><LimitMeter limitKey="max_categories" /></div>
-        {t.can('products.create') && <><Link to="importar" className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-800 hover:bg-stone-50"><FileSpreadsheet className="size-4" />Importar planilha</Link>
+        {t.can('products.create') && <><Link to="importar" className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-800 hover:bg-stone-50"><FileSpreadsheet className="size-4" />Importar cardápio</Link>
           <Button variant="secondary" onClick={() => setCat({})}>Nova categoria</Button>
           <Button onClick={() => openProduct({ is_active: true, category_id: cats.data?.[0]?.id ?? null })}>Novo produto</Button></>}
       </>} />

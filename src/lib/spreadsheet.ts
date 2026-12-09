@@ -214,7 +214,7 @@ export async function readSpreadsheet(name: string, bytes: Uint8Array): Promise<
   } else if (ext === 'xls' || ext === 'ods' || ext === 'numbers') {
     throw new SheetError('Formato antigo ou de outro programa. No Excel, use "Salvar como" → Pasta de Trabalho do Excel (.xlsx) ou CSV.')
   } else {
-    throw new SheetError('Envie uma planilha CSV ou Excel (.xlsx). PDF e foto do cardápio chegam numa próxima etapa.')
+    throw new SheetError('Formato não aceito. Envie uma planilha CSV ou Excel (.xlsx), ou o cardápio em PDF ou foto (JPG, PNG ou WebP).')
   }
   if (rows.length > MAX_ROWS + 1) throw new SheetError('A planilha tem mais de 1.000 linhas de produtos. Divida em arquivos menores.')
   rows = Array.from(rows, (r) => (r ?? []).map((c) => (typeof c === 'string' ? c.trim() : c)))

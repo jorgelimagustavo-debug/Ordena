@@ -12,7 +12,8 @@
     "test:db": "bash scripts/db-test.sh",
     "test:e2e": "node --env-file=.env.local scripts/e2e-remote.mjs",
     "test:e2e:ops": "node --env-file=.env.local scripts/e2e-remote-ops.mjs",
-    "test:billing": "bash scripts/db-test.sh >/dev/null && node --experimental-transform-types --no-warnings --import ./scripts/billing-sim/register.mjs scripts/billing-sim/run.mjs"
+    "test:billing": "bash scripts/db-test.sh >/dev/null && node --experimental-transform-types --no-warnings --import ./scripts/billing-sim/register.mjs scripts/billing-sim/run.mjs",
+    "test:ai": "bash scripts/db-test.sh >/dev/null && node --experimental-transform-types --no-warnings --import ./scripts/billing-sim/register.mjs scripts/ai-import-sim/run.mjs"
   },
   "dependencies": {
     "@fontsource/plus-jakarta-sans": "^5.3.1",
