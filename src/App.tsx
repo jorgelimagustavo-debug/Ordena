@@ -37,6 +37,7 @@ const Reports = lazy(() => import('@/pages/app/Reports'))
 const Analytics = lazy(() => import('@/pages/app/Analytics'))
 const Team = lazy(() => import('@/pages/app/Team'))
 const SettingsPage = lazy(() => import('@/pages/app/Settings'))
+const Divulgacao = lazy(() => import('@/pages/app/Divulgacao'))
 const Subscription = lazy(() => import('@/pages/app/Subscription'))
 
 const MasterShell = lazy(() => import('@/pages/master/MasterShell'))
@@ -133,6 +134,7 @@ export default function App() {
                   <Route path="relatorios" element={<Reports />} />
                   <Route path="analises" element={<Analytics />} />
                   <Route path="equipe" element={<Team />} />
+                  <Route path="divulgacao" element={<Divulgacao />} />
                   <Route path="configuracoes" element={<SettingsPage />} />
                   <Route path="assinatura" element={<Subscription />} />
                 </Route>

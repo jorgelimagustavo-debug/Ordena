@@ -41,9 +41,15 @@ export default function Storefront() {
   })
   const [selected, setSelected] = useState<Product | null>(null)
   const [cartOpen, setCartOpen] = useState(false)
+  const [preparing, setPreparing] = useState<string | null>(null)
 
   useEffect(() => {
-    supabase.rpc('get_storefront', { p_slug: slug }).then(({ data }) => setStore((data as Store) ?? null))
+    supabase.rpc('get_storefront', { p_slug: slug }).then(({ data }) => {
+      // loja criada pelo assistente e ainda não publicada: só o nome, sem cardápio nem pedidos
+      const d = data as (Store & { preparing?: undefined }) | { preparing: true; tenant: { name: string } } | null
+      if (d?.preparing) { setPreparing(d.tenant.name); setStore(null); return }
+      setPreparing(null); setStore((d as Store) ?? null)
+    })
   }, [slug])
   useEffect(() => { localStorage.setItem(cartKey(slug), JSON.stringify(cart)) }, [cart, slug])
 
@@ -54,6 +60,14 @@ export default function Storefront() {
   }, [store, q])
 
   if (store === undefined) return <Spinner />
+  if (preparing !== null) return (
+    <div className="mx-auto max-w-md p-10 text-center">
+      <Logo className="mb-8" />
+      <p className="text-lg font-semibold">{preparing}</p>
+      <p className="mt-2 text-sm text-stone-600">Esta loja está em preparação e ainda não recebe pedidos. Volte em breve!</p>
+      <Link to="/" className="mt-6 inline-block text-sm underline">Conheça a ORDENA</Link>
+    </div>
+  )
   if (store === null) return (
     <div className="mx-auto max-w-md p-10 text-center">
       <Logo className="mb-8" />

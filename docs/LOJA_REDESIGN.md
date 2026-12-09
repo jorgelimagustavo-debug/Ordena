@@ -186,7 +186,48 @@ Regras para todos os testes: banco local só com `ordena_test`; testes remotos s
 (trava já existente nos scripts E2E, que recusam o id da `morge`); nenhum dado fictício em loja real; limpeza com
 backup no fim, como na validação de pagamento.
 
-### Decisões que dependem do proprietário
+### Decisões (09/12/2026)
+1. Lojas novas nascem "em preparação" até a revisão final do assistente; lojas existentes (inclusive a `morge`) não mudam. ✅
+2. IA para PDF/fotos fica para a etapa 8: provedor no servidor, chave fora do código, teto mensal definido nessa etapa. ✅
+
+### Andamento
+
+**Etapa 0 — backup (09/12/2026).** Ponto de restauração: commit `6488290` no GitHub (o envio da tag
+`pre-redesign-20261209` foi recusado pelo proxy do ambiente; há um pacote git local
+`ordena-20261209-pre-redesign.bundle`, só neste contêiner). Retrato de produção antes da migration: hashes de
+planos, versões, assinatura/loja/configurações/produtos da `morge` e da vitrine da `morge`.
+
+**Etapa 1 — migration 0022 (`20261209021714_ordena_0022_storefront_foundation.sql`), aplicada em produção.**
+- `tenant_settings`: `segment` (lista fechada), `onboarding` (objeto até 4 KB), `storefront_published`
+  (**padrão true**; o assistente da etapa 5 é que criará lojas com `false`), `welcome_message` (até 4.000) e
+  `welcome_message_hash`. Escrita só com `settings.edit` (RLS já existente).
+- Gatilho `orders_storefront_published`: pedido da loja pública em loja não publicada é recusado (P0403); pedido
+  manual da equipe continua permitido.
+- `get_storefront`: + `settings.segment`, + `best_sellers` (só ids, últimos 60 dias, pedidos não cancelados,
+  mínimo de 3 pedidos, produto ativo, até 6), + resposta `{preparing:true, tenant:{name,slug,is_test}}` sem
+  cardápio. Demais chaves iguais.
+- `storage_assets_insert`: o caminho precisa começar com o `tenant_id` da linha (achado da análise).
+- Verificação em produção depois de aplicar: planos, versões, loja, assinatura, produtos e contagens da `morge`
+  idênticos; configurações da `morge` idênticas nas colunas antigas (novas: publicada, sem segmento, sem
+  mensagem); vitrine da `morge` idêntica tirando as chaves novas. Alertas de segurança do Supabase: nenhum novo.
+
+**Etapa 2 — Mensagem de boas-vindas.** Tela "WhatsApp e divulgação" (`/app/:slug/divulgacao`, permissão
+`settings.view`; editar exige `settings.edit`): link público com copiar/abrir, mensagem gerada por
+`src/lib/welcome.ts` com dados reais (seções sem dado são omitidas), selo Automática/Personalizada, editar com
+prévia no estilo do WhatsApp (sem HTML), copiar, restaurar padrão, aviso "dados mudaram depois da sua edição" com
+"gerar de novo" ou "manter minha versão". Sem envio automático; a tela orienta a usar a Mensagem de saudação do
+WhatsApp Business. Configurações ganharam o campo "Tipo de estabelecimento" e deixaram de regravar as colunas
+novas. A vitrine mostra "Loja em preparação" quando for o caso.
+
+**Testes:** `supabase/tests/40_storefront.sql` (36 asserções, trava anti-`morge`): padrões, limites, RLS entre
+lojas/atendente/visitante, mais vendidos (cancelado, >60 dias, inativo, mínimo, isolamento), loja em preparação
+(vitrine, pedido online recusado, manual aceito, publicar), caminho de arquivo entre lojas, pedidos antigos e
+acompanhamento. `src/lib/welcome.test.ts` (16). `scripts/ui-mock/divulgacao.mjs`: navegador em modo iPhone com
+o Supabase simulado (21 verificações, nenhuma chamada ao projeto real).
+**Ainda não testado com conta real:** a tela no ar com login de verdade numa loja `qa-*` (sem contas de QA ativas
+no momento; entra no E2E da etapa 3).
+
+### Decisões que dependiam do proprietário (registro)
 1. **IA para PDF/fotos (bloqueia só a etapa 8):** qual provedor usar, criar a chave e definir um teto de gasto
    mensal. A chave será salva como secret da Edge Function, nunca no código. As etapas 1–7 não dependem disso.
 2. **Publicação de lojas novas:** recomendado nascer "em preparação" até a revisão final (lojas existentes não

@@ -1,7 +1,7 @@
 import { useState, type ComponentType } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { BarChart3, Bike, Boxes, ChefHat, ClipboardList, CreditCard, FlaskConical, Gift, HeartHandshake,
-  LayoutDashboard, Lock, LogOut, Menu, Package, Percent, Settings, ShieldCheck, Store, Tag, TrendingUp, Users,
+  LayoutDashboard, Lock, LogOut, Menu, MessageCircle, Package, Percent, Settings, ShieldCheck, Store, Tag, TrendingUp, Users,
   Wallet, X } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { useTenant } from '@/lib/tenant'
@@ -26,6 +26,7 @@ export const NAV: NavItem[] = [
   { to: 'relatorios', label: 'Relatórios', icon: BarChart3, perm: 'reports.view' },
   { to: 'analises', label: 'Análises', icon: TrendingUp, perm: 'analytics.view', feature: 'advanced_analytics' },
   { to: 'equipe', label: 'Equipe', icon: ShieldCheck, perm: 'employees.view', feature: 'employee_management' },
+  { to: 'divulgacao', label: 'WhatsApp e divulgação', icon: MessageCircle, perm: 'settings.view' },
   { to: 'configuracoes', label: 'Configurações', icon: Settings, perm: 'settings.view' },
   { to: 'assinatura', label: 'Plano e assinatura', icon: CreditCard, perm: 'subscription.view' },
 ]

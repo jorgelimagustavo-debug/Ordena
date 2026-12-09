@@ -83,6 +83,14 @@ crédito vira dias extras.
 - **Não validado:** nenhum pagamento real nem E2E remoto foi feito para isso. A ativação por webhook em produção
   continua dependendo do alinhamento do `MP_WEBHOOK_SECRET` com a aplicação da conta 3914529226.
 
+## Redesign da loja — etapas 0, 1 e 2 (09/12/2026)
+Detalhes em `docs/LOJA_REDESIGN.md` (seção Andamento).
+- Migration 0022 aplicada em produção (versão `20261209021714`), só acréscimos. `morge` conferida antes/depois:
+  idêntica (nova coluna `storefront_published = true`).
+- Nova tela "WhatsApp e divulgação" com a Mensagem de boas-vindas ORDENA (gerar, editar, copiar, restaurar).
+- Testes: `test:db` 375 asserções OK, `test:billing` 90/90, vitest 52/52, navegador simulado 21/21, build OK.
+- Pendente: validar a tela com login real numa loja `qa-*`; etapas 3 a 9.
+
 ## WhatsApp — fase 1: link wa.me estruturado (08/12/2026)
 - **Configurações → WhatsApp:** número comercial salvo só com dígitos e DDI 55 (validado no navegador e no banco: 55 + DDD + fixo de 8 dígitos ou celular 9 + 8 dígitos; número inválido é recusado com mensagem clara, cadastro inicial também) e `tenant_settings.whatsapp_mode` = `link` (padrão) | `off` | `cloud_api` (reservado para a API oficial da Meta; hoje equivale a `link`, nenhuma credencial guardada). Link "Testar o link no WhatsApp".
 - **Pedido confirmado (vitrine):** o pedido é gravado primeiro (`place_order`, fonte da verdade); se a loja tem número válido, envio ativo e o recurso do plano, a tela mostra o botão principal **"Enviar pedido no WhatsApp da loja"** (`wa.me/<número>?text=<encodeURIComponent(mensagem)>`; não abre mais pop-up automático). Mensagem montada no banco (migration 0020): cabeçalho, `*Pedido #N*`, itens com quantidade/valor, adicionais e `_Obs.: …_`, subtotal, desconto, taxa de entrega (omitida na retirada), `*Total*`, bloco `*Entrega:*` (cliente, endereço, referência) ou `*Retirada no balcão:*` (cliente), `*Pagamento:*` com troco e "Aguardo a confirmação. Obrigado!". Valores em R$ no formato brasileiro independentemente do locale do servidor.

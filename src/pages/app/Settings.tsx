@@ -7,12 +7,14 @@ import { money, PAYMENT_METHODS, phoneMask } from '@/lib/format'
 import { Button, Card, Checkbox, Field, Input, PageHeader, Select, Spinner, Textarea, useToast } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 import { uploadImage } from './Menu'
+import { SEGMENTS, type Segment } from '@/lib/welcome'
 import { isValidBrWhatsapp, whatsappDigits, whatsappUrl, type WhatsappMode } from '@/lib/whatsapp'
 
 interface S { tenant_id: string; description: string | null; logo_path: string | null; cover_path: string | null; primary_color: string
   address_line: string | null; neighborhood: string | null; city: string | null; state: string | null; zip: string | null
   accepts_delivery: boolean; accepts_pickup: boolean; min_order_value: number; default_delivery_fee: number; estimated_minutes: number
-  is_open_override: boolean | null; opening_hours: Record<string, [string, string][]>; payment_methods: string[]; whatsapp_template: string | null; whatsapp_mode: WhatsappMode }
+  is_open_override: boolean | null; opening_hours: Record<string, [string, string][]>; payment_methods: string[]; whatsapp_template: string | null; whatsapp_mode: WhatsappMode
+  segment: Segment | null }
 interface Zone { id?: string; name: string; fee: number; min_order_value: number; estimated_minutes: number | null; is_active: boolean }
 const DAYS: [string, string][] = [['mon', 'Segunda'], ['tue', 'Terça'], ['wed', 'Quarta'], ['thu', 'Quinta'], ['fri', 'Sexta'], ['sat', 'Sábado'], ['sun', 'Domingo']]
 
@@ -43,8 +45,10 @@ function Inner() {
     if (!s) return
     const wa = whatsappDigits(info.whatsapp)
     if (wa && !isValidBrWhatsapp(wa)) return toast('WhatsApp inválido: informe DDD + número, ex.: (11) 91234-5678', 'error')
-    const { tenant_id: _ignored, ...rest } = s
-    void _ignored
+    // Só os campos desta tela: mensagem de boas-vindas, progresso do assistente e publicação são salvos nas telas próprias.
+    const { tenant_id: _ignored, welcome_message: _w, welcome_message_hash: _h, onboarding: _o, storefront_published: _p, ...rest } =
+      s as S & { welcome_message?: unknown; welcome_message_hash?: unknown; onboarding?: unknown; storefront_published?: unknown }
+    void _ignored; void _w; void _h; void _o; void _p
     const a = await run(() => supabase.from('tenant_settings').update(rest).eq('tenant_id', tid).select())
     const b = await run(() => supabase.from('tenants').update({ name: info.name, whatsapp: wa || null,
       email: info.email || null, phone: info.phone.replace(/\D/g, '') || null }).eq('id', tid).select())
@@ -80,6 +84,12 @@ function Inner() {
             <Field label="Nome"><Input value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} /></Field>
             <Field label="E-mail"><Input type="email" value={info.email} onChange={(e) => setInfo({ ...info, email: e.target.value })} /></Field>
             <Field label="Telefone"><Input value={info.phone} onChange={(e) => setInfo({ ...info, phone: e.target.value })} /></Field>
+            <Field label="Tipo de estabelecimento">
+              <Select value={s.segment ?? ''} onChange={(e) => setS((cur) => cur && ({ ...cur, segment: (e.target.value || null) as Segment | null }))}>
+                <option value="">Não informado</option>
+                {SEGMENTS.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+              </Select>
+            </Field>
           </div>
           <div className="mt-3"><Field label="Descrição na loja"><Textarea value={s.description ?? ''} onChange={(e) => setS((cur) => cur && ({ ...cur, description: e.target.value }))} /></Field></div>
         </Card>
