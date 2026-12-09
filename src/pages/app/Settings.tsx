@@ -149,11 +149,11 @@ function Inner() {
             <option value="auto">Seguir horários abaixo</option><option value="open">Forçar aberta</option><option value="closed">Forçar fechada</option></Select></Field>
           <div className="mt-3 space-y-2">{DAYS.map(([k, label]) => {
             const r = hours[k]?.[0]
-            return <div key={k} className="grid grid-cols-[90px_auto_1fr_1fr] items-center gap-2 text-sm">
+            return <div key={k} className="grid grid-cols-[64px_auto_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 text-sm sm:grid-cols-[90px_auto_minmax(0,1fr)_minmax(0,1fr)]">
               <span>{label}</span>
-              <input type="checkbox" aria-label={`Abre ${label}`} className="accent-stone-900" checked={!!r} onChange={(e) => setS((cur) => cur && ({ ...cur, opening_hours: { ...hours, [k]: e.target.checked ? [['18:00', '23:00']] : [] } }))} />
-              <Input type="time" aria-label={`Abertura ${label}`} disabled={!r} value={r?.[0] ?? ''} onChange={(e) => setS((cur) => cur && ({ ...cur, opening_hours: { ...hours, [k]: [[e.target.value, r?.[1] ?? '23:00']] } }))} />
-              <Input type="time" aria-label={`Fechamento ${label}`} disabled={!r} value={r?.[1] ?? ''} onChange={(e) => setS((cur) => cur && ({ ...cur, opening_hours: { ...hours, [k]: [[r?.[0] ?? '18:00', e.target.value]] } }))} />
+              <input type="checkbox" aria-label={`Abre ${label}`} className="size-5 accent-stone-900" checked={!!r} onChange={(e) => setS((cur) => cur && ({ ...cur, opening_hours: { ...hours, [k]: e.target.checked ? [['18:00', '23:00']] : [] } }))} />
+              <Input type="time" className="min-w-0 px-2" aria-label={`Abertura ${label}`} disabled={!r} value={r?.[0] ?? ''} onChange={(e) => setS((cur) => cur && ({ ...cur, opening_hours: { ...hours, [k]: [[e.target.value, r?.[1] ?? '23:00']] } }))} />
+              <Input type="time" className="min-w-0 px-2" aria-label={`Fechamento ${label}`} disabled={!r} value={r?.[1] ?? ''} onChange={(e) => setS((cur) => cur && ({ ...cur, opening_hours: { ...hours, [k]: [[r?.[0] ?? '18:00', e.target.value]] } }))} />
             </div>
           })}</div>
           <p className="mt-2 text-xs text-stone-500">Sem nenhum dia marcado, a loja é considerada sempre aberta. Horários que passam da meia-noite são aceitos.</p>

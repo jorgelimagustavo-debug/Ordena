@@ -27,6 +27,9 @@ interface Store {
   combos: Combo[]
   delivery_zones: Zone[]
   best_sellers?: string[]
+  /** prévia da equipe (get_storefront_preview): loja ainda não publicada */
+  preview?: boolean
+  published?: boolean
 }
 interface CartLine { key: string; product_id?: string; combo_id?: string; name: string; unit: number; quantity: number; addon_ids: string[]; addon_names: string[]; notes: string }
 interface Quote { subtotal: number; delivery_fee: number; discount: number; total: number }
@@ -108,7 +111,15 @@ export default function Storefront() {
     supabase.rpc('get_storefront', { p_slug: slug }).then(({ data }) => {
       // loja criada pelo assistente e ainda não publicada: só o nome, sem cardápio nem pedidos
       const d = data as (Store & { preparing?: undefined }) | { preparing: true; tenant: { name: string } } | null
-      if (d?.preparing) { setPreparing(d.tenant.name); setStore(null); return }
+      if (d?.preparing) {
+        // a equipe da própria loja (logada) vê a prévia completa; visitantes só o aviso
+        void supabase.auth.getSession().then(async ({ data: auth }) => {
+          const pv = auth.session ? await supabase.rpc('get_storefront_preview', { p_slug: slug }) : null
+          if (pv?.data && !pv.error) { setPreparing(null); setStore(pv.data as Store) }
+          else { setPreparing(d.tenant.name); setStore(null) }
+        })
+        return
+      }
       setPreparing(null); setStore((d as Store) ?? null)
     })
   }, [slug])
@@ -210,6 +221,12 @@ export default function Storefront() {
 
   return (
     <div className="min-h-dvh bg-white pb-32" style={{ ['--store' as string]: color }}>
+      {store.preview && !store.published && (
+        <div className="bg-amber-400 px-4 py-2 text-center text-xs font-medium text-amber-950">
+          Prévia da sua loja: só a equipe vê. Os pedidos ficam desativados até você publicar.{' '}
+          <Link to={`/app/${store.tenant.slug}/configurar`} className="underline">Voltar ao assistente</Link>
+        </div>
+      )}
       {store.tenant.is_test && <div className="bg-violet-600 px-4 py-1.5 text-center text-xs font-medium text-white">Loja de teste — pedidos não são reais</div>}
 
       <header>
@@ -481,7 +498,9 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
   }, [itemsKey, fulfillment, zone, appliedCoupon, store.tenant.slug])
 
   async function submit(e: FormEvent) {
-    e.preventDefault(); setError(''); setSending(true)
+    e.preventDefault(); setError('')
+    if (store.preview && !store.published) return setError('Prévia: publique a loja para receber pedidos.')
+    setSending(true)
     localStorage.setItem('ordena:name', name); localStorage.setItem('ordena:phone', phone)
     const { data, error } = await supabase.rpc('place_order', {
       p_slug: store.tenant.slug, p_customer_name: name, p_customer_phone: phone, p_fulfillment: fulfillment, p_payment_method: payment,
@@ -590,7 +609,8 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
           {quoteError && quote === null && appliedCoupon && <button type="button" className="text-xs underline" onClick={() => { setAppliedCoupon(''); setCoupon('') }}>Remover cupom</button>}
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
           {!store.is_open && <p className="text-sm text-red-600">A loja está fechada no momento.</p>}
-          <Button type="submit" loading={sending} disabled={!store.is_open || !quote} className="w-full py-3">
+          {store.preview && !store.published && <p className="text-sm text-amber-800">Prévia: publique a loja para receber pedidos.</p>}
+          <Button type="submit" loading={sending} disabled={!store.is_open || !quote || (store.preview && !store.published)} className="w-full py-3">
             Registrar pedido
           </Button>
           <p className="text-center text-xs text-stone-500">Seu nome, WhatsApp e endereço são usados pelo estabelecimento apenas para preparar e entregar este pedido. Ao registrar, você concorda com os <a href="/termos" target="_blank" rel="noopener" className="underline">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener" className="underline">Política de Privacidade</a>.</p>

@@ -74,6 +74,11 @@ insert into test.ctx values ('A', public.create_tenant('Pizzaria Alfa', 'pizzari
 call test.login('owner.b@t.local');
 insert into test.ctx values ('B', public.create_tenant('Burger Beta', 'burger-beta', '41988880000', 'pro')::text);
 call test.su();
+-- Desde a migration 0023 o cadastro cria a loja em preparação (testado em 50_store_wizard.sql).
+-- A e B fazem o papel das lojas que já existiam antes (publicadas), como as de produção.
+select test.ok('cadastro cria a loja em preparação',
+  (select bool_and(not storefront_published) from public.tenant_settings where tenant_id in (test.get('A')::uuid, test.get('B')::uuid)));
+update public.tenant_settings set storefront_published = true where tenant_id in (test.get('A')::uuid, test.get('B')::uuid);
 select test.ok('tenant A criado em trial', (select status from public.subscriptions where tenant_id = test.get('A')::uuid and is_current) = 'trialing');
 select test.ok('5 papéis padrão', (select count(*) from public.roles where tenant_id = test.get('A')::uuid) = 5);
 select test.fails('slug duplicado', $$select public.check_slug_available('pizzaria-alfa') or (1/0) = 1$$);
