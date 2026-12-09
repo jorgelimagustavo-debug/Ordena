@@ -224,8 +224,40 @@ lojas/atendente/visitante, mais vendidos (cancelado, >60 dias, inativo, mínimo,
 (vitrine, pedido online recusado, manual aceito, publicar), caminho de arquivo entre lojas, pedidos antigos e
 acompanhamento. `src/lib/welcome.test.ts` (16). `scripts/ui-mock/divulgacao.mjs`: navegador em modo iPhone com
 o Supabase simulado (21 verificações, nenhuma chamada ao projeto real).
-**Ainda não testado com conta real:** a tela no ar com login de verdade numa loja `qa-*` (sem contas de QA ativas
-no momento; entra no E2E da etapa 3).
+**Testado com conta real na etapa 3** (loja `qa-vitrine-1209`, ver abaixo).
+
+**Etapa 3 — nova loja pública (mobile-first), no ar desde o commit `df7dfcf`.** `src/lib/storefront.ts` (preço
+"a partir de" pelo tamanho obrigatório mais barato, promoção, busca sem acento e com várias palavras, mais vendidos,
+horário de hoje no fuso da loja, contraste da cor da marca, tempo estimado) com 14 testes. `Storefront.tsx`: capa e
+logo, aberto/fechado, tempo, entrega/retirada, taxa e pedido mínimo, horários da semana e endereço, busca fixa,
+faixa de categorias que acompanha a rolagem, seções Mais vendidos (1º, 2º…), Destaques (sem repetir os mais
+vendidos), Ofertas e Combos, banner de oferta só com promoção real, barra "Ver meu carrinho" sempre visível,
+produto com selo Obrigatório/Opcional, aviso do que falta escolher e "Alguma observação?". Checkout, `place_order`,
+formato do carrinho salvo e acompanhamento do pedido **inalterados** (o servidor recalcula os preços).
+
+**Validação no celular (iPhone 13, Playwright) com loja e conta de QA isoladas.** Conta `qa.vitrine@ordena.test`
+(senha só no contêiner, nunca no repositório) e loja de teste `qa-vitrine-1209` (is_test, plano PRO em teste, sem
+WhatsApp), cardápio montado pelo login do dono com imagens geradas (pizzas com tamanho obrigatório e borda,
+hambúrguer com adicionais, refrigerante em promoção, suco com sabor obrigatório, combo, 2 regiões).
+`scripts/e2e-storefront.mjs` (trava: só slugs `qa-`/`teste-` de teste do próprio dono de QA; recusa a `morge`):
+**45/45** no build local e **45/45 em https://ordenaapp.com.br**: topo, horários, categorias, oferta, busca,
+pizza grande + borda + observação ×2 (R$ 126), adicionais (R$ 36), promoção (R$ 5,10), 3 pedidos pela tela
+(retirada/Pix, entrega com taxa da região e troco, cartão), "Mais vendidos" após 3 pedidos, acompanhamento,
+itens/opções/observações gravados no pedido, carrinho antigo com preço velho revalidado pelo servidor, loja fechada,
+login real do dono, tela "WhatsApp e divulgação" com dados reais e lista de pedidos. Sem erros de JavaScript.
+O limite antiabuso de 5 pedidos por telefone em 10 minutos funcionou durante as execuções repetidas (o E2E agora
+varia os telefones fictícios por execução).
+
+**`morge` intocada:** antes e depois, hashes iguais de planos, versões, loja, assinatura, configurações, produtos e
+vitrine; a vitrine da `morge` foi aberta no ar só para leitura (cardápio e imagens carregam, nenhuma escrita).
+
+**Backup e remoção (09/12/2026).** Backup fora do repositório (`/home/user/ordena-backups/qa-vitrine-1209-20261209`,
+permissão 600: 23 tabelas e as 5 imagens). Imagens removidas do storage pelo login do dono; loja e usuário removidos
+num bloco único com travas (id + slug + dono + is_test, aborta se for a `morge`, se o usuário tiver outra loja, se a
+loja tiver outros membros ou se restar referência ao usuário; exige exatamente 1 loja e 1 usuário). Os registros de
+auditoria da loja (não têm chave estrangeira) foram removidos em seguida, também com trava de contagem. Verificado:
+0 resíduos (loja, usuário, identidades, pedidos, auditoria, arquivos), só a loja `morge` no banco, hashes iguais.
+Senha e hash da conta de QA apagados do contêiner.
 
 ### Decisões que dependiam do proprietário (registro)
 1. **IA para PDF/fotos (bloqueia só a etapa 8):** qual provedor usar, criar a chave e definir um teto de gasto

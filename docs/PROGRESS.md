@@ -138,3 +138,10 @@ planos e direitos com o mesmo hash de antes.
 morge, se o usuário tiver outra loja ou se a loja tiver outros membros; exige exatamente 1 loja e 1 usuário removidos):
 loja e dependências em cascata, auditoria da loja e o usuário de QA. Verificado depois: só a loja `morge` (teste até
 17/12, 0 cobranças, 1 membro), 0 contas de QA, 0 resíduos da loja, hashes de planos e direitos inalterados.
+
+**Loja de QA `qa-vitrine-1209` (etapa 3 da nova loja pública) criada e removida em 09/12/2026.** Usada para validar a
+nova vitrine no celular com `scripts/e2e-storefront.mjs` (45/45 no build local e em ordenaapp.com.br). Backup prévio
+fora do repositório (permissão 600, dados + 5 imagens); imagens apagadas do storage; loja, usuário
+`qa.vitrine@ordena.test`, identidades e auditoria da loja removidos com travas. Verificado: 0 resíduos, só a `morge`
+(intacta: mesmos hashes de loja, assinatura, configurações, produtos e vitrine), planos e versões inalterados.
+Testes: vitest 66, `test:db` 375, `test:billing` 90/90, simulação da tela de divulgação 21/21.
