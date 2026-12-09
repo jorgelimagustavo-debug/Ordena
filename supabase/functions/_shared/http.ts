@@ -2,7 +2,8 @@
 // Segredos ficam somente em variáveis de ambiente das funções — nunca no frontend.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
-const origins = (Deno.env.get('APP_ORIGINS') ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+// Origens sem barra final: o navegador manda "https://dominio" e só aceita a resposta se for idêntica.
+const origins = (Deno.env.get('APP_ORIGINS') ?? '').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean)
 
 export function cors(req: Request): Record<string, string> {
   const origin = req.headers.get('origin') ?? ''
