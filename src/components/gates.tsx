@@ -38,7 +38,7 @@ export function LockedFeature({ feature, title }: { feature: string; title?: str
                : info?.description ?? 'Este recurso pertence a outro plano.'}
       </p>
       {t.hasPermission('subscription.view') && (
-        <Link to={`/app/${t.tenant.slug}/assinatura`} className="mt-4 inline-flex rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800">
+        <Link to={`/app/${t.tenant.slug}/assinatura${noSub ? '' : `?recurso=${encodeURIComponent(feature)}`}`} className="mt-4 inline-flex rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800">
           {noSub ? 'Ver assinatura' : 'Ver planos e fazer upgrade'}
         </Link>
       )}
@@ -89,7 +89,7 @@ export function ActionProvider({ upgradePath, children }: { upgradePath?: string
         title={blocked?.kind === 'limit_reached' ? 'Limite do plano atingido' : 'Recurso de outro plano'}
         footer={<>
           <Button variant="secondary" onClick={() => setBlocked(null)}>Fechar</Button>
-          {upgradePath && <Link to={upgradePath} onClick={() => setBlocked(null)}
+          {upgradePath && <Link to={`${upgradePath}?recurso=${encodeURIComponent(blocked?.kind === 'limit_reached' ? blocked.limit : blocked?.kind === 'feature_locked' ? blocked.feature : '')}`} onClick={() => setBlocked(null)}
             className="inline-flex rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-medium text-white">Ver planos</Link>}
         </>}>
         <p className="text-sm text-stone-700">{blocked?.message}</p>

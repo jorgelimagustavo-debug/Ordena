@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, ClipboardList, MessageCircle, Minus, Store, Users } from 'lucide-react'
-import { fetchPublicPlans, yearlyPrice, type PublicPlan } from '@/lib/plans'
+import { fetchPublicPlans, monthlyPrice, yearlyPrice, type PublicPlan } from '@/lib/plans'
 import { supabase } from '@/lib/supabase'
 import { money } from '@/lib/format'
 import { useAuth } from '@/lib/auth'
@@ -89,7 +89,7 @@ export default function Landing() {
           {!plans ? <Spinner /> : (
             <div className="mt-8 grid gap-5 md:grid-cols-3">
               {plans.map((p) => {
-                const price = yearly ? yearlyPrice(p.version) / 12 : p.version.price_monthly
+                const price = yearly ? yearlyPrice(p.version) / 12 : monthlyPrice(p.version)
                 const ent = Object.fromEntries(p.entitlements.map((e) => [e.feature_key, e]))
                 return (
                   <article key={p.id} className={cn('flex flex-col rounded-2xl border bg-white p-6',

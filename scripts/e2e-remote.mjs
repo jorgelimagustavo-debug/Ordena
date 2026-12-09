@@ -7,6 +7,13 @@ import fs from 'node:fs'
 const URL = process.env.VITE_SUPABASE_URL, KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY
 if (!URL || !KEY || !process.env.QA_USERS_FILE) { console.error('Defina VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY e QA_USERS_FILE'); process.exit(2) }
 const qa = JSON.parse(fs.readFileSync(process.env.QA_USERS_FILE, 'utf8'))
+// Trava: estes testes só mexem em lojas de QA (slug qa-*/teste-*, criadas pelos próprios scripts). Nunca na morge.
+const PROTECTED_TENANTS = new Set(['2ea6de69-6406-473a-b9bf-fef3956b01e7'])
+const guardTenant = (id, slug) => {
+  if (!id || PROTECTED_TENANTS.has(id) || slug === 'morge' || (slug && !/^(qa-|teste-)/.test(slug))) {
+    console.error(`ABORTADO: loja fora do escopo de QA (${slug ?? id})`); process.exit(2)
+  }
+}
 let pass = 0, fail = 0
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  ✔', name) } else { fail++; console.log('  ✘', name, extra ?? '') } }
 const mk = () => createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } })
@@ -25,6 +32,7 @@ r = await anon.rpc('create_tenant', { p_name: 'X', p_slug: slug + 'x', p_whatsap
 r = await owner.rpc('create_tenant', { p_name: 'QA Loja ' + run, p_slug: slug, p_whatsapp: '41999990000', p_plan_code: 'basic' })
 ok('proprietário cria tenant (BASIC trial)', !r.error && r.data, r.error?.message)
 const tid = r.data
+guardTenant(tid, slug)
 r = await owner.rpc('get_my_context'); const mem = r.data?.memberships?.find((m) => m.tenant_id === tid)
 ok('contexto lista membership owner', mem?.base_role === 'owner', JSON.stringify(r.data ?? r.error))
 r = await owner.rpc('get_subscription_overview', { p_tenant: tid }); ok('assinatura em trial', r.data?.subscription?.status === 'trialing', JSON.stringify(r.error ?? r.data?.subscription?.status))
@@ -87,6 +95,7 @@ r = await admin.rpc('admin_metrics'); ok('admin métricas', !r.error, r.error?.m
 r = await owner.rpc('admin_metrics'); ok('proprietário sem acesso MASTER', !!r.error)
 r = await admin.rpc('sim_create_tenant', { p_name: 'QA Sim ' + run, p_plan_code: 'basic' }); ok('simulador cria tenant de teste', !r.error, r.error?.message)
 const sim = r.data
+guardTenant(sim, null)
 r = await admin.rpc('sim_fill_products', { p_tenant: sim, p_count: 85 }); ok('limite BASIC (80) bloqueia no 81º', r.data?.blocked === true && r.data?.created === 80 && r.data?.detail?.code === 'limit_reached', JSON.stringify(r.error ?? r.data))
 const proId = (await admin.from('plans').select('id').eq('code', 'pro').single()).data.id
 r = await admin.rpc('request_plan_change', { p_tenant: sim, p_plan: proId, p_cycle: 'monthly' })

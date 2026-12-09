@@ -37,6 +37,10 @@ const webhook = async (dataId, headers = sign(dataId), type = 'payment') => { co
 const PII = { payer: { email: 'comprador.qa@example.com', first_name: 'Joana', last_name: 'Pagadora', identification: { type: 'CPF', number: '12345678909' }, phone: { number: '41988887777' } }, additional_info: { ip_address: '200.100.50.25' }, card: { cardholder: { name: 'JOANA PAGADORA' }, last_four_digits: '4242' } }
 const payment = (id, checkout, o = {}) => mp.payments.set(String(id), { id, status: 'approved', status_detail: 'accredited', external_reference: checkout, transaction_amount: Number(prices.pro.m), currency_id: 'BRL', live_mode: false, date_approved: new Date().toISOString(), payment_method_id: 'master', payment_type_id: 'credit_card', ...PII, ...o })
 const hasPII = (s) => /comprador\.qa@example\.com|Joana|Pagadora|12345678909|41988887777|200\.100\.50\.25|JOANA/.test(s)
+// ---------- trava: só o banco local descartável do test:db (nunca dados reais nem a loja morge) ----------
+if (sql(`select current_database()`) !== 'ordena_test' || sql(`select count(*) from public.tenants where slug = 'morge' or id = '2ea6de69-6406-473a-b9bf-fef3956b01e7'`) !== 0) {
+  console.error('ABORTADO: test:billing só roda no banco local descartável (dados reais detectados)'); process.exit(2)
+}
 // ---------- dados: loja de QA no banco local ----------
 const owner = sql(`with u as (insert into auth.users(email) values ('qa.dono.' || gen_random_uuid() || '@ordena.test') returning id) select id from u`)
 const att = sql(`with u as (insert into auth.users(email) values ('qa.atend.' || gen_random_uuid() || '@ordena.test') returning id, email) select jsonb_build_object('id', id, 'email', email) from u`)
@@ -246,6 +250,35 @@ for (const [k, q] of Object.entries({ 'service_apply_checkout': `public.service_
 const ev8 = JSON.stringify(sql(`select jsonb_agg(payload) from public.payment_webhook_events`)) + JSON.stringify(sql(`select jsonb_agg(raw) from public.billing_checkouts`)) + JSON.stringify(sql(`select jsonb_agg(payload) from public.subscription_events`))
 check('8g eventos, cobranças e histórico sem PII após os novos cenários', !hasPII(ev8))
 check('8g logs das funções sem PII', !hasPII(logs.join('\n')))
+
+console.log('\n== 9. Assinar durante o teste e crédito excedente (migration 0021, webhook ponta a ponta)')
+{
+  setMP({ MP_ENV: 'sandbox', MP_ACCESS_TOKEN: 'TEST-123-fake', MP_WEBHOOK_SECRET: SECRET })
+  const o = sql(`with u as (insert into auth.users(email) values ('qa.trial.' || gen_random_uuid() || '@ordena.test') returning id) select id from u`)
+  const t = sql(`select private.provision_tenant('QA Trial', 'qa-trial-' || substr(md5(random()::text), 1, 6), ${lit(o)}, 'basic', '41999990000', false)`)
+  const st = () => sql(`select jsonb_build_object('status', s.status, 'plano', p.code, 'inicio', s.current_period_start, 'fim', s.current_period_end) from public.subscriptions s join public.plans p on p.id = s.plan_id where s.tenant_id = ${lit(t)} and s.is_current`)
+  const trialEnd = sql(`select to_jsonb(trial_ends_at) from public.subscriptions where tenant_id = ${lit(t)} and is_current`)
+  const q = userRpc(`public.quote_plan_change(${lit(t)}, ${lit(plan('pro'))}, 'monthly', true)`, o)
+  check('9 cotação "assinar agora" no teste: preço cheio, decomposição e início no fim do teste',
+    q.kind === 'trial_conversion' && Number(q.amount) === Number(prices.pro.m) && Number(q.breakdown.final_price) === Number(prices.pro.m)
+    && new Date(q.effective_at).getTime() === new Date(trialEnd).getTime(), JSON.stringify(q))
+  const r = userRpc(`public.request_plan_change(${lit(t)}, ${lit(plan('pro'))}, 'monthly', true, ${Number(q.amount)})`, o)
+  const n0 = before(); const inv = await invokeCheckout(o, { checkout_id: r.checkout_id })
+  const pref9 = mp.calls.slice(n0).filter((c) => c.path === '/checkout/preferences').at(-1)
+  check('9 valor enviado ao Mercado Pago = valor confirmado na tela', inv.status === 200 && pref9?.body.items[0].unit_price === Number(q.amount), JSON.stringify(pref9?.body.items))
+  check('9 antes do pagamento: continua em teste', st().status === 'trialing')
+  await pay(r.checkout_id, { amount: Number(q.amount) })
+  const s9 = st()
+  check('9 pago no teste: PRO ativo, período começa no fim do teste (dias grátis preservados)',
+    s9.status === 'active' && s9.plano === 'pro' && new Date(s9.inicio).getTime() === new Date(trialEnd).getTime(), JSON.stringify(s9))
+  // PRO anual recém-pago → MASTER mensal: sobra do crédito vira dias extras, sem cobrança
+  sql(`update public.subscriptions set billing_cycle = 'yearly', contracted_price = ${Number(prices.pro.y)}, current_period_start = now() - interval '1 day', current_period_end = now() + interval '364 days' where tenant_id = ${lit(t)} and is_current`)
+  const qm = userRpc(`public.quote_plan_change(${lit(t)}, ${lit(plan('master'))}, 'monthly')`, o)
+  check('9 crédito maior que o preço: R$ 0 agora e dias de bônus', qm.kind === 'upgrade' && Number(qm.amount) === 0 && qm.bonus_days > 100, JSON.stringify({ credit: qm.credit, bonus: qm.bonus_days }))
+  const n1 = before(); const rm = userRpc(`public.request_plan_change(${lit(t)}, ${lit(plan('master'))}, 'monthly', false, 0)`, o)
+  const sm = st(); const days = (new Date(sm.fim) - Date.now()) / 86400e3
+  check('9 aplicado sem passar pelo Mercado Pago, período = 1 mês + bônus', rm.applied && sm.plano === 'master' && mp.calls.length === n1 && days > 28 + qm.bonus_days - 1 && days < 31 + qm.bonus_days + 1, `${days.toFixed(1)} dias`)
+}
 
 console.log(`\n${results.filter((x) => x[0]).length}/${results.length} verificações aprovadas`)
 // limpeza do banco local

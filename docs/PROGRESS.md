@@ -72,17 +72,16 @@ GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso 
 - **⏸️ Validação E2E com pagamento real pausada (09/12/2026, a pedido).** Registro: pagamento sandbox **#193044522983 aprovado** no Mercado Pago (1x R$ 149,90, PRO), **não aplicado** pelo ORDENA (webhook 401 por assinatura). **Pendente:** alinhar `MP_WEBHOOK_SECRET` com a assinatura secreta da aplicação da conta **3914529226** (dona do `MP_ACCESS_TOKEN`) — ação do proprietário no painel do Mercado Pago. Depois, repetir o teste com nova loja de teste. Loja `qa-e2e-billing` e usuário removidos (ver seção de QA); nenhum dado pessoal gravado (0 ocorrências de payer/nome/e-mail/CPF/IP/titular em `billing_checkouts.raw`, `payment_webhook_events`, `subscription_events` e logs das funções desde 09/12 00:00 UTC).
 - Pendente: pagamento sandbox real com comprador de teste (o proxy deste ambiente bloqueia o domínio do Mercado Pago) para validar a entrega real do webhook.
 
-## Planos, upgrades e descontos — mapeamento (09/12/2026)
-Análise completa em `docs/PLANOS_UPGRADE.md`: tabela de preços e descontos, elegibilidade por estado, matriz de
-bloqueio de CRM/cupons/produtos, proposta de tela de revisão (original → desconto → crédito → total) e plano de
-testes. Problemas encontrados (ainda **não corrigidos**):
-- não há como pagar durante o teste (afeta a `morge`, teste até 17/12);
-- crédito de upgrade acima do preço novo é perdido;
-- a tela não mostra original/desconto/final;
-- a cotação pode divergir do valor cobrado em centavos;
-- `yearlyPrice()` do frontend ignora a promoção.
-
-Aguardam decisão comercial (seção 2.3). Nenhum dado ou plano alterado.
+## Planos, upgrades e descontos — implementado (09/12/2026)
+Detalhes em `docs/PLANOS_UPGRADE.md` (seções 2.3 e 2.4). Decisões: período pago começa no fim do teste; sobra de
+crédito vira dias extras.
+- Migration 0021 aplicada em produção (versão `20261209014618`). Conferido depois: planos, versões e preços com o
+  mesmo hash de antes; `morge` idêntica (assinatura, loja, 1 produto, 3 pedidos, 1 cliente, 0 cobranças).
+  Cotação somente leitura: a `morge` pode assinar o PRO por R$ 149,90 antes de 17/12 e o período começa em 17/12.
+- Nova tela de assinatura com original → desconto → crédito → total, vigência, ganhos/perdas e trava do valor.
+- Testes locais: `test:db` 339 asserções OK, `test:billing` 90/90, vitest 36/36, typecheck e build OK.
+- **Não validado:** nenhum pagamento real nem E2E remoto foi feito para isso. A ativação por webhook em produção
+  continua dependendo do alinhamento do `MP_WEBHOOK_SECRET` com a aplicação da conta 3914529226.
 
 ## WhatsApp — fase 1: link wa.me estruturado (08/12/2026)
 - **Configurações → WhatsApp:** número comercial salvo só com dígitos e DDI 55 (validado no navegador e no banco: 55 + DDD + fixo de 8 dígitos ou celular 9 + 8 dígitos; número inválido é recusado com mensagem clara, cadastro inicial também) e `tenant_settings.whatsapp_mode` = `link` (padrão) | `off` | `cloud_api` (reservado para a API oficial da Meta; hoje equivale a `link`, nenhuma credencial guardada). Link "Testar o link no WhatsApp".

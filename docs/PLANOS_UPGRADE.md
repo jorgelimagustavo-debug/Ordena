@@ -159,16 +159,45 @@ Camadas:
 - `plan_change_quote` passa a devolver também `breakdown`, `effective_at` (sempre), `next_charge` (valor e data) e
   `features_gained`/`features_lost`.
 - **Trava do valor confirmado**: `request_plan_change(..., p_expected_amount)`. Se o valor recalculado passar do
-  confirmado + R$ 0,01, devolve um erro `quote_changed` com a cotação nova e não cria a cobrança.
+  confirmado + R$ 0,05, devolve um erro `quote_changed` com a cotação nova e não cria a cobrança.
 - `quote_plan_change` passa a conferir `is_public` (igual ao `request_plan_change`).
 - `yearlyPrice()` no frontend sai de cena: a tela usa só o `breakdown` do servidor.
 
-### 2.3 Decisões comerciais suas (bloqueiam a implementação dos itens 1.6.1 e 1.6.2)
+### 2.3 Decisões comerciais (decididas em 09/12/2026 — opção (a) nas duas)
 
-- **Assinar durante o teste**: (a) o período pago começa no fim do teste, preservando os dias grátis
-  (**recomendado**); ou (b) começa no pagamento e o teste acaba ali.
-- **Crédito maior que o preço novo**: (a) converter o excedente em dias extras no plano novo (**recomendado**);
-  (b) bloquear e oferecer a troca no fim do período; (c) manter como está (perde o crédito — não recomendado).
+- **Assinar durante o teste**: o período pago começa no fim do teste, preservando os dias grátis. ✅ decidido
+- **Crédito maior que o preço novo**: o excedente vira dias extras no plano novo. ✅ decidido
+
+### 2.4 Implementado (09/12/2026)
+
+**Servidor — migration 0021 (`20261209014618_ordena_0021_plans_upgrade.sql`), aplicada em produção:**
+- novo tipo de cobrança `trial_conversion`: em teste, "Assinar agora" cobra o preço do plano e o período pago
+  começa em `trial_ends_at` (se o pagamento chegar com o teste já vencido, começa no pagamento). Evento
+  `subscribed_during_trial` no histórico;
+- `billing_checkouts.bonus_days` (0–3660): sobra de crédito ÷ (preço novo ÷ dias do ciclo), arredondado para baixo;
+  o fim do período = início + ciclo + bônus. Se o total a pagar for R$ 0,00, aplica sem passar pelo Mercado Pago
+  (provedor `manual`, registrado);
+- `private.price_breakdown`: preço de tabela, desconto anual, promoção, preço final e equivalente mensal;
+- `private.plan_diff`: recursos ganhos/perdidos e limites (de → para, com o uso atual);
+- trava do valor: `request_plan_change(..., p_subscribe, p_expected_amount)` recusa com `quote_changed` (P0409) e
+  devolve a cotação nova se o valor recalculado passar do confirmado em mais de R$ 0,05; o Mercado Pago recebe
+  exatamente o valor confirmado;
+- `quote_plan_change` confere `is_public`/`is_test` e o ciclo. `apply_checkout_approved` e `plan_change_quote`
+  continuam sem acesso para `authenticated`; `anon` não executa nenhuma das RPCs novas.
+- Verificação pós-aplicação: hashes dos planos/versões/preços idênticos aos de antes; assinatura, loja e contagens
+  da `morge` idênticas; cotação somente leitura da `morge`: `trial_conversion` R$ 149,90, vigência 17/12/2026,
+  próxima cobrança 17/01/2027.
+
+**Tela `/app/:slug/assinatura` (reescrita):** faixa de estado (teste com dias restantes e "Assinar agora",
+pagamento pendente, bloqueado com "Reativar", ativo com próxima renovação); cards com preço de tabela riscado,
+economia, equivalente mensal e selo de promoção; modal de revisão com original → descontos → crédito → total, data
+de vigência, próxima cobrança, recursos ganhos/perdidos, aviso de limite excedido e botão "Confirmar e pagar R$ X";
+retorno do pagamento consulta a cada 5 s (até 2 min). Telas bloqueadas levam a `?recurso=` e abrem a revisão do
+plano mais barato que libera aquele recurso. `src/lib/pricing.ts` replica o cálculo do banco (com promoção).
+
+**Testes:** `supabase/tests/30_plans_pricing.sql` (161 asserções; aborta se não estiver no banco `ordena_test`,
+se existir a `morge` ou qualquer e-mail fora de `@t.local`), seção 9 do `billing-sim` (90/90, com a mesma trava),
+`src/lib/pricing.test.ts` (11) e trava `qa-`/`teste-` + id da `morge` bloqueado nos scripts E2E remotos.
 
 ## 3. Testes: cobertura atual e expansão
 

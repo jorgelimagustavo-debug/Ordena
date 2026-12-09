@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { cardPrice } from './pricing'
 
 export interface PublicPlan {
   id: string; code: string; name: string; description: string | null; highlight: string | null; sort_order: number
@@ -17,6 +18,12 @@ export async function fetchPublicPlans(): Promise<PublicPlan[]> {
   }))
 }
 
+/** Preço anual final (com promoção), igual ao cobrado pelo banco. */
 export function yearlyPrice(v: PublicPlan['version']): number {
-  return v.price_yearly ?? Math.round(v.price_monthly * 12 * (1 - v.yearly_discount_pct / 100) * 100) / 100
+  return cardPrice(v, 'yearly').final
+}
+
+/** Preço mensal final (com promoção), igual ao cobrado pelo banco. */
+export function monthlyPrice(v: PublicPlan['version']): number {
+  return cardPrice(v, 'monthly').final
 }

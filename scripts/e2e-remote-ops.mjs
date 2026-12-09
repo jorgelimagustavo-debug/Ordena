@@ -6,6 +6,13 @@ import fs from 'node:fs'
 const URL = process.env.VITE_SUPABASE_URL, KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY
 if (!URL || !KEY || !process.env.QA_USERS_FILE) { console.error('Defina VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY e QA_USERS_FILE'); process.exit(2) }
 const qa = JSON.parse(fs.readFileSync(process.env.QA_USERS_FILE, 'utf8'))
+// Trava: estes testes só mexem em lojas de QA (slug qa-*/teste-*, criadas pelos próprios scripts). Nunca na morge.
+const PROTECTED_TENANTS = new Set(['2ea6de69-6406-473a-b9bf-fef3956b01e7'])
+const guardTenant = (id, slug) => {
+  if (!id || PROTECTED_TENANTS.has(id) || slug === 'morge' || (slug && !/^(qa-|teste-)/.test(slug))) {
+    console.error(`ABORTADO: loja fora do escopo de QA (${slug ?? id})`); process.exit(2)
+  }
+}
 let pass = 0, fail = 0
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  ✔', name) } else { fail++; console.log('  ✘', name, extra ?? '') } }
 const mk = () => createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } })
@@ -19,6 +26,7 @@ const ctx = (await owner.rpc('get_my_context')).data
 const store = ctx.memberships.find((m) => m.base_role === 'owner' && m.slug.startsWith('qa-loja-'))
 if (!store) { console.error('Rode antes npm run test:e2e (cria a loja de QA)'); process.exit(2) }
 const tid = store.tenant_id, slug = store.slug
+guardTenant(tid, slug)
 const prod = (await owner.from('products').select('id, price').eq('tenant_id', tid).limit(1).single()).data
 
 console.log('# Autenticação')
@@ -108,6 +116,7 @@ r = await fetch(pub); ok('imagem pública acessível', r.status === 200, r.statu
 r = await staff.storage.from('tenant-public').upload(`${tid}/hack.png`, png, { contentType: 'image/png' }); ok('cozinha não envia imagem', !!r.error)
 r = await anon.storage.from('tenant-public').upload(`${tid}/anon.png`, png, { contentType: 'image/png' }); ok('anon não envia imagem', !!r.error)
 const sim = (await admin.rpc('get_my_context')).data.memberships.find((m) => m.is_test)?.tenant_id
+guardTenant(sim, null)
 r = await owner.storage.from('tenant-public').upload(`${sim}/x.png`, png, { contentType: 'image/png' }); ok('não envia para pasta de outra loja', !!r.error)
 r = await owner.storage.from('tenant-public').upload(`${tid}/x.txt`, Buffer.from('oi'), { contentType: 'text/plain' }); ok('tipo de arquivo não-imagem recusado', !!r.error)
 r = await owner.storage.from('tenant-public').remove([path]); ok('proprietário remove imagem', !r.error && r.data?.length === 1, JSON.stringify(r.error ?? r.data))
