@@ -164,3 +164,11 @@ preserva pedidos antigos), prévia de preço no servidor, setas de ordem, grupo 
 `test:db` 462, `test:billing` 90/90, `scripts/e2e-menu.mjs` 35/35 em ordenaapp.com.br, prévia do link 21/21. Lojas
 `qa-cardapio-*` e a conta `qa.cardapio@ordena.test` removidas após backup (fora do repositório); 0 resíduos; `morge`
 intacta. Detalhes em `docs/LOJA_REDESIGN.md`.
+
+**09/12/2026 — etapa 7 (importação de cardápio por CSV e Excel) no ar.** Migration `0025` (aditiva: tabelas de rascunho
+com RLS só de leitura + funções) aplicada depois de `test:db` local; definições, constraints e grants conferidos com o
+banco local. Leitura da planilha no navegador (sem executar fórmulas), revisão obrigatória antes de gravar,
+anti-duplicidade, limite do plano tudo-ou-nada, nada apagado. Testes: vitest 111, `test:db` 527, `test:billing` 90/90,
+`scripts/e2e-import.mjs` 58/58 em ordenaapp.com.br, prévia do link 21/21. Lojas `qa-importa-*` e contas
+`qa.importa*@ordena.test` removidas após backup (fora do repositório); 0 resíduos; `morge` intacta. Detalhes em
+`docs/LOJA_REDESIGN.md`.

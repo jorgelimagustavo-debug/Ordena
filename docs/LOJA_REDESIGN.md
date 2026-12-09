@@ -96,7 +96,7 @@ Desenho proposto:
 | Estoque/disponibilidade | ✅ `track_stock`/`stock_qty` + tela Estoque; "esgotado" na loja |
 | Reordenar produtos e categorias | ✅ setas ↑/↓ (etapa 6) |
 | Edição em massa | ✅ ativar, desativar, destacar, mover, preço com prévia (etapa 6) |
-| Importação em massa | ❌ (item 1.3) |
+| Importação em massa | ✅ CSV e Excel com revisão (etapa 7); PDF/foto na etapa 8 |
 
 Falta: seleção múltipla (ativar, desativar, mover de categoria, destacar, ajustar preço com prévia), reordenar
 com botões ↑/↓ (acessível no celular), tamanhos como grupo obrigatório pré-pronto e a entrada "Importar cardápio".
@@ -312,6 +312,38 @@ entre lojas, pedido antigo intacto, prévia = aplicação, auditoria, loja suspe
 `qa-cardapio-*`, depois removidas com backup fora do repositório; 0 resíduos). `morge` com os mesmos hashes antes e
 depois. Observação: em 09/12 às 03:50 (UTC) as configurações da `morge` foram salvas pelo assistente num iPhone (uso
 real do painel, não um teste); a vitrine pública continuou idêntica.
+
+**Etapa 7 — importação de cardápio por planilha, CSV e Excel (commit `def16b4`, migration `0025`).** Aditiva: duas
+tabelas novas de rascunho (`menu_imports`, `menu_import_items`, com RLS só de leitura para quem tem `products.create`;
+escrita apenas pelas funções) e as RPCs `create_menu_import`, `update_menu_import_item`, `menu_import_summary`,
+`apply_menu_import` e `cancel_menu_import`. Fluxo: escolher o arquivo → confirmar as colunas (detectadas pelo
+cabeçalho, ex.: "Item/Valor/Grupo") com prévia → revisar → importar. **Nada entra no cardápio antes da aprovação:**
+`apply_menu_import` roda numa transação só (tudo ou nada). O servidor revalida tudo (tamanhos de campo, até 1.000
+linhas, preço no formato brasileiro, "R$ 1.234,56"), exige preço, detecta duplicados por nome normalizado (sem acento,
+maiúsculas ou espaços extras) contra os produtos da loja, inclusive inativos, e dentro do próprio arquivo. Duplicados
+começam como "Ignorar"; o dono pode "Criar mesmo assim" ou "Atualizar preço do existente", que muda só o preço.
+Se o cardápio mudar durante a revisão, a aplicação é recusada e os itens são marcados de novo. **Limite do plano:**
+o resumo mostra o uso antes e depois, e a importação inteira é recusada se passar do limite (os gatilhos de limite
+existentes também garantem). **Nada é apagado.** Produtos novos entram no fim de cada categoria, na ordem da planilha;
+categorias são reaproveitadas pelo nome. Pedidos antigos não mudam. Há auditoria de envio, aplicação (com o preço
+anterior) e cancelamento. Contra abuso: até 5 rascunhos em revisão e 20 envios por dia por loja; rascunhos expiram em 7 dias.
+**Segurança dos arquivos:** a planilha é lida no navegador, sem biblioteca externa (o pacote `xlsx` do npm tem
+vulnerabilidades conhecidas), e só o texto das linhas é enviado. O leitor aceita só `.xlsx` (zip verificado) e
+CSV/TXT de texto (UTF-8 ou Windows-1252; `;`, `,` ou tab). Ele recusa: `.xls`/`.ods`/PDF/foto com mensagem clara,
+arquivo falso, arquivo protegido por senha, ZIP64, conteúdo DOCTYPE/ENTITY, mais de 5 MB, mais de 30 MB descompactado,
+mais de 50 colunas e mais de 1.000 linhas. **Fórmulas nunca são executadas:** usa-se o valor salvo, e uma fórmula sem
+valor salvo vira "Sem preço". O modelo para baixar tem só o cabeçalho, sem produtos fictícios.
+**Desvio justificado do plano:** o bucket privado `tenant-imports` fica para a etapa 8. Como CSV e Excel são lidos no
+navegador, não há arquivo para guardar, o que dá menos superfície de ataque e nada a limpar depois. PDF e foto, que
+precisam ser lidos no servidor (IA), usarão o bucket.
+Testes: `supabase/tests/70_menu_import.sql` (65 asserções: permissões por papel, isolamento entre lojas, formatos de
+preço, duplicados, mudança durante a revisão, limite do plano tudo-ou-nada, cancelamento, limites de rascunho,
+expiração, loja suspensa, grants; `test:db` 527), vitest 111 (leitor de planilhas com arquivo `.xlsx` real gerado
+pelo openpyxl), `test:billing` 90/90 e `scripts/e2e-import.mjs` (58/58 no celular, no build local e em
+ordenaapp.com.br: recusa de arquivos, colunas, revisão, cardápio alterado no meio, aplicação, CSV Windows-1252,
+cancelamento, outra conta sem acesso). O E2E achou um selo "Já existe" sem o nome do produto quando o duplicado surgia
+durante a revisão; foi corrigido antes do commit. Lojas `qa-importa-*` e as contas `qa.importa*@ordena.test` foram
+removidas após backup fora do repositório, com 0 resíduos. A `morge` ficou com os mesmos hashes antes e depois.
 
 ### Decisões que dependiam do proprietário (registro)
 1. **IA para PDF/fotos (bloqueia só a etapa 8):** qual provedor usar, criar a chave e definir um teto de gasto
