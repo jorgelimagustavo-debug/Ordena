@@ -94,8 +94,8 @@ Desenho proposto:
 |---|---|
 | Cadastro e edição individual, imagem, adicionais, ativar/desativar, destaque | ✅ |
 | Estoque/disponibilidade | ✅ `track_stock`/`stock_qty` + tela Estoque; "esgotado" na loja |
-| Reordenar produtos e categorias | ⚠️ campo `sort_order` existe, só editável como número no formulário |
-| Edição em massa | ❌ |
+| Reordenar produtos e categorias | ✅ setas ↑/↓ (etapa 6) |
+| Edição em massa | ✅ ativar, desativar, destacar, mover, preço com prévia (etapa 6) |
 | Importação em massa | ❌ (item 1.3) |
 
 Falta: seleção múltipla (ativar, desativar, mover de categoria, destacar, ajustar preço com prévia), reordenar
@@ -292,6 +292,26 @@ claramente. Também corrigida a grade de horários no celular, que vazava da tel
 Testes: `supabase/tests/50_store_wizard.sql` (33 asserções; `test:db` 409), `src/lib/wizard.test.ts` (vitest 87),
 `test:billing` 90/90 e `scripts/e2e-wizard.mjs` (30/30 em ordenaapp.com.br, conta e loja `qa-assistente-*`, depois
 removidas com backup fora do repositório; 0 resíduos). Prévia de link 21/21; `morge` conferida só em leitura.
+
+**Etapa 6 — edição em massa e reordenação do cardápio (commit `0ceaf30`, migration `0024`).** Só funções novas
+(nenhuma tabela, coluna ou política mudou): `bulk_update_products` (ativar, desativar, destacar, tirar destaque,
+mover de categoria e ajustar preço em %, em R$ ou preço fixo, com **prévia calculada no servidor** antes de aplicar),
+`reorder_categories` e `reorder_products`. Exigem `products.edit` e recurso do plano, loja ativa, e todos os itens da
+mesma loja (se um não for, nada é aplicado). A reordenação recusa uma lista desatualizada ("recarregue a página") em vez
+de sobrescrever mudança feita em outro aparelho. Cada alteração efetiva gera um registro de auditoria com os valores
+anteriores. **Não existe exclusão em massa:** o padrão é desativar, que tira o produto da loja sem apagar; pedidos
+antigos guardam nome e preço congelados e não mudam. Excluir continua individual, com confirmação que sugere
+desativar. Tela: caixas de seleção por produto e "selecionar todos" por categoria, barra de ações fixa no rodapé,
+setas ↑/↓ acessíveis no celular (substituem o campo numérico "Ordem"), botão "Tamanhos" (grupo pronto de escolha
+obrigatória de 1; o preço da opção soma ao do produto) e bloqueio de grupo obrigatório com menos opções que o mínimo
+(que deixaria o produto impossível de pedir). Produto e categoria novos entram no fim da lista. Na loja, os produtos
+em destaque continuam aparecendo primeiro. Correção geral: `useData` descarta respostas antigas, que podiam voltar a
+tela a um estado anterior. Testes: `supabase/tests/60_menu_bulk.sql` (53 asserções: permissões por papel, isolamento
+entre lojas, pedido antigo intacto, prévia = aplicação, auditoria, loja suspensa; `test:db` 462), vitest 95,
+`test:billing` 90/90 e `scripts/e2e-menu.mjs` (35/35 no build local e em ordenaapp.com.br, conta e lojas
+`qa-cardapio-*`, depois removidas com backup fora do repositório; 0 resíduos). `morge` com os mesmos hashes antes e
+depois. Observação: em 09/12 às 03:50 (UTC) as configurações da `morge` foram salvas pelo assistente num iPhone (uso
+real do painel, não um teste); a vitrine pública continuou idêntica.
 
 ### Decisões que dependiam do proprietário (registro)
 1. **IA para PDF/fotos (bloqueia só a etapa 8):** qual provedor usar, criar a chave e definir um teto de gasto

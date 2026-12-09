@@ -157,3 +157,10 @@ Migration `0023` aplicada após comparar as funções de produção com o banco 
 `test:billing` 90/90, `scripts/e2e-wizard.mjs` 30/30 em ordenaapp.com.br, prévia do link 21/21. Lojas de QA
 `qa-assistente-l1/l2/l3/p1` e a conta `qa.assistente@ordena.test` removidas após backup (fora do repositório); 0 resíduos.
 Detalhes em `docs/LOJA_REDESIGN.md`.
+
+**09/12/2026 — etapa 6 (edição em massa e reordenação do cardápio) no ar.** Migration `0024` (só funções novas) aplicada
+depois de `test:db` local; definições conferidas byte a byte com o banco local. Edição em massa sem exclusão (desativar
+preserva pedidos antigos), prévia de preço no servidor, setas de ordem, grupo pronto de tamanhos. Testes: vitest 95,
+`test:db` 462, `test:billing` 90/90, `scripts/e2e-menu.mjs` 35/35 em ordenaapp.com.br, prévia do link 21/21. Lojas
+`qa-cardapio-*` e a conta `qa.cardapio@ordena.test` removidas após backup (fora do repositório); 0 resíduos; `morge`
+intacta. Detalhes em `docs/LOJA_REDESIGN.md`.
