@@ -224,11 +224,13 @@ function Inner() {
           ) : <Spinner />}
           <div className="mt-4 flex flex-wrap gap-2">
             <Link to={`/app/${slug}/cardapio`} className="inline-flex items-center rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white">Cadastrar produtos</Link>
+            <Link to={`/app/${slug}/cardapio/importar`} className="inline-flex items-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800">Importar planilha (Excel ou CSV)</Link>
             <Button variant="secondary" onClick={() => menu.reload()}>Atualizar contagem</Button>
           </div>
           <p className="mt-3 text-xs text-stone-500">
             Cadastre categorias, produtos, tamanhos e adicionais na tela Cardápio e volte aqui pelo menu "Configurar loja".
-            A importação de cardápio por arquivo (PDF, foto, planilha) ainda não está disponível.
+            Já tem o cardápio numa planilha? Importe o Excel ou CSV e revise antes de gravar. A leitura de PDF e foto do
+            cardápio ainda não está disponível.
           </p>
         </Card>
       )}

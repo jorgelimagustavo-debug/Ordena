@@ -26,6 +26,7 @@ const Kitchen = lazy(() => import('@/pages/app/Kitchen'))
 const Deliveries = lazy(() => import('@/pages/app/Deliveries'))
 const CourierPanel = lazy(() => import('@/pages/app/CourierPanel'))
 const Menu = lazy(() => import('@/pages/app/Menu'))
+const MenuImport = lazy(() => import('@/pages/app/MenuImport'))
 const Combos = lazy(() => import('@/pages/app/Combos'))
 const Promotions = lazy(() => import('@/pages/app/Promotions'))
 const Coupons = lazy(() => import('@/pages/app/Coupons'))
@@ -125,6 +126,7 @@ export default function App() {
                   <Route path="entregas" element={<Deliveries />} />
                   <Route path="minhas-entregas" element={<CourierPanel />} />
                   <Route path="cardapio" element={<Menu />} />
+                  <Route path="cardapio/importar" element={<MenuImport />} />
                   <Route path="combos" element={<Combos />} />
                   <Route path="promocoes" element={<Promotions />} />
                   <Route path="cupons" element={<Coupons />} />

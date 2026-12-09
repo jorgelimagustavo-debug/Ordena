@@ -1,0 +1,291 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Upload } from 'lucide-react'
+import { supabase } from '@/lib/supabase'
+import { useTenant } from '@/lib/tenant'
+import { useData } from '@/lib/useData'
+import { money } from '@/lib/format'
+import { Badge, Button, Card, Checkbox, confirmAction, Field, Input, PageHeader, Select, Spinner, useToast } from '@/components/ui'
+import { FeatureGate, useAction } from '@/components/gates'
+import { buildRows, FIELD_LABELS, guessColumns, hasHeader, readSpreadsheet, SheetError, TEMPLATE_CSV, type ColumnMap, type Field as SheetField, type Sheet } from '@/lib/spreadsheet'
+
+interface ImportRow { id: string; file_name: string; status: 'review' | 'applied' | 'cancelled'; created_at: string; total_rows: number; result: Record<string, unknown> | null }
+interface Item { id: string; row_number: number; category: string | null; name: string; description: string | null; price: number | null
+  price_text: string | null; issues: string[]; decision: 'create' | 'skip' | 'update'; duplicate_of: string | null; duplicate_in_file: boolean; allow_duplicate: boolean }
+interface Summary { status: string; create: number; update: number; skip: number; skipped_rows: number; total_rows: number; missing_price: number
+  unconfirmed_duplicates: number; invalid_updates: number; new_categories: number; products_used: number; products_max: number
+  categories_used: number; categories_max: number; fits_products: boolean; fits_categories: boolean; ready: boolean }
+interface Existing { id: string; name: string; price: number; is_active: boolean }
+
+const FIELDS: SheetField[] = ['name', 'price', 'category', 'description']
+const colName = (i: number) => { let s = '', n = i + 1; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26) } return s }
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+export default function MenuImport() {
+  return <FeatureGate feature="product_management" permission="products.create"><MenuImportInner /></FeatureGate>
+}
+
+function MenuImportInner() {
+  const t = useTenant()
+  const tid = t.tenant.tenant_id
+  const { slug } = useParams()
+  const run = useAction()
+  const toast = useToast()
+  const [sheet, setSheet] = useState<(Sheet & { fileName: string }) | null>(null)
+  const [map, setMap] = useState<ColumnMap>({ name: -1, category: -1, description: -1, price: -1 })
+  const [skipHeader, setSkipHeader] = useState(true)
+  const [reading, setReading] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [importId, setImportId] = useState<string | null>(null)
+  const imports = useData<ImportRow[]>(() => supabase.from('menu_imports').select('id, file_name, status, created_at, total_rows, result')
+    .eq('tenant_id', tid).order('created_at', { ascending: false }).limit(8), [tid])
+
+  async function onFile(input: HTMLInputElement) {
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    setReading(true)
+    try {
+      const s = await readSpreadsheet(file.name, new Uint8Array(await file.arrayBuffer()))
+      const guess = guessColumns(s.rows[0] ?? [])
+      setSheet({ ...s, fileName: file.name }); setMap(guess); setSkipHeader(hasHeader(guess))
+    } catch (e) {
+      toast(e instanceof SheetError ? e.message : 'Não foi possível ler a planilha. Salve como .xlsx ou CSV e tente de novo.', 'error')
+    } finally { setReading(false) }
+  }
+  function downloadTemplate() {
+    const url = URL.createObjectURL(new Blob([TEMPLATE_CSV], { type: 'text/csv;charset=utf-8' }))
+    const a = document.createElement('a'); a.href = url; a.download = 'modelo-cardapio-ordena.csv'; a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  const rows = useMemo(() => (sheet ? buildRows(sheet.rows, map, skipHeader) : []), [sheet, map, skipHeader])
+  async function send() {
+    if (!sheet || map.name < 0 || !rows.length || sending) return
+    setSending(true)
+    const id = await run<string>(() => supabase.rpc('create_menu_import', { p_tenant: tid, p_kind: sheet.kind, p_file_name: sheet.fileName, p_rows: rows }))
+    setSending(false)
+    if (id) { setSheet(null); setImportId(id); imports.reload() }
+  }
+
+  if (importId) return <Review importId={importId} onClose={() => { setImportId(null); imports.reload() }} />
+
+  const header = sheet?.rows[0] ?? []
+  const width = Math.max(0, ...(sheet?.rows.slice(0, 50).map((r) => r.length) ?? [0]))
+  const pending = (imports.data ?? []).filter((i) => i.status === 'review')
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Importar cardápio" subtitle="Envie uma planilha, revise e só então os produtos entram no cardápio."
+        actions={<Link to={`/app/${slug}/cardapio`} className="text-sm font-medium text-stone-600 underline">Voltar ao cardápio</Link>} />
+
+      {pending.length > 0 && !sheet && (
+        <Card title="Aguardando sua revisão">
+          <ul className="divide-y divide-stone-100">
+            {pending.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="min-w-0 text-sm"><span className="font-medium">{i.file_name}</span>
+                  <span className="text-stone-500"> · {new Date(i.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span></span>
+                <Button variant="secondary" onClick={() => setImportId(i.id)}>Continuar revisão</Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {!sheet ? (
+        <Card title="1. Escolha a planilha">
+          <div className="space-y-4 text-sm text-stone-700">
+            <p>Aceitamos <b>Excel (.xlsx)</b> e <b>CSV</b>, até 5 MB e 1.000 produtos. Uma linha por produto, com as colunas:</p>
+            <div className="overflow-x-auto"><table className="text-left text-xs">
+              <thead className="text-stone-500"><tr><th className="pr-4">categoria</th><th className="pr-4">produto</th><th className="pr-4">descricao</th><th>preco</th></tr></thead>
+              <tbody><tr><td className="pr-4">opcional</td><td className="pr-4">obrigatório</td><td className="pr-4">opcional</td><td>ex.: 29,90</td></tr></tbody>
+            </table></div>
+            <p className="text-xs text-stone-500">Os nomes das colunas podem ser outros (ex.: "Item", "Valor"): você confirma no próximo passo.
+              Fórmulas não são executadas. Nada é gravado antes da sua revisão. PDF e foto do cardápio chegam numa próxima etapa.</p>
+            <div className="flex flex-wrap gap-2">
+              <label className={`inline-flex cursor-pointer items-center gap-2 rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white ${reading ? 'opacity-60' : ''}`}>
+                <Upload className="size-4" />{reading ? 'Lendo…' : 'Escolher arquivo'}
+                <input type="file" className="sr-only" disabled={reading} aria-label="Arquivo da planilha"
+                  accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => onFile(e.currentTarget)} />
+              </label>
+              <Button variant="secondary" onClick={downloadTemplate}><Download className="size-4" />Baixar modelo (CSV)</Button>
+            </div>
+          </div>
+        </Card>
+      ) : (
+        <Card title={<span className="flex items-center gap-2"><FileSpreadsheet className="size-4" />2. Confirme as colunas — {sheet.fileName}</span>}>
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {FIELDS.map((f) => (
+                <Field key={f} label={FIELD_LABELS[f] + (f === 'name' ? ' (obrigatório)' : '')}>
+                  <Select value={map[f]} onChange={(e) => setMap((m) => ({ ...m, [f]: Number(e.target.value) }))}>
+                    <option value={-1}>— não usar —</option>
+                    {Array.from({ length: width }, (_, i) => (
+                      <option key={i} value={i}>Coluna {colName(i)}{skipHeader && header[i] !== undefined && header[i] !== '' ? `: ${String(header[i]).slice(0, 30)}` : ''}</option>
+                    ))}
+                  </Select>
+                </Field>
+              ))}
+            </div>
+            <Checkbox label="A primeira linha é o cabeçalho (nomes das colunas)" checked={skipHeader} onChange={setSkipHeader} />
+            {map.name < 0 && <p role="alert" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-800">Escolha a coluna com o nome do produto.</p>}
+            <div>
+              <p className="mb-1 text-xs font-medium text-stone-500">Prévia ({plural(rows.length, 'linha', 'linhas')} com dados)</p>
+              <div className="overflow-x-auto rounded-lg border border-stone-200">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-stone-50 text-xs text-stone-500"><tr>{FIELDS.map((f) => <th key={f} className="p-2">{FIELD_LABELS[f]}</th>)}</tr></thead>
+                  <tbody className="divide-y divide-stone-100">{rows.slice(0, 5).map((r, i) => (
+                    <tr key={i}>{FIELDS.map((f) => <td key={f} className="max-w-[12rem] truncate p-2">{String(r[f])}</td>)}</tr>))}</tbody>
+                </table>
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" onClick={() => setSheet(null)}>Escolher outro arquivo</Button>
+              <Button disabled={map.name < 0 || !rows.length || sending} loading={sending} onClick={send}>Enviar para revisão</Button>
+            </div>
+          </div>
+        </Card>
+      )}
+    </div>
+  )
+}
+
+function Review({ importId, onClose }: { importId: string; onClose: () => void }) {
+  const t = useTenant()
+  const tid = t.tenant.tenant_id
+  const { slug } = useParams()
+  const run = useAction()
+  const imp = useData<ImportRow>(() => supabase.from('menu_imports').select('id, file_name, status, created_at, total_rows, result').eq('id', importId).single(), [importId])
+  const items = useData<Item[]>(() => supabase.from('menu_import_items').select('*').eq('import_id', importId).order('row_number'), [importId])
+  const existing = useData<Existing[]>(() => supabase.from('products').select('id, name, price, is_active').eq('tenant_id', tid), [tid])
+  const [summary, setSummary] = useState<Summary | null>(null)
+  const [filter, setFilter] = useState<'all' | 'attention'>('all')
+  const [activate, setActivate] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<Record<string, number | boolean> | null>(null)
+  const loadSummary = useCallback(async () => {
+    const r = await supabase.rpc('menu_import_summary', { p_import: importId })
+    if (!r.error) setSummary(r.data as Summary)
+  }, [importId])
+  useEffect(() => { loadSummary() }, [loadSummary])
+  // o resumo recalcula duplicados no servidor; recarrega os itens (e os produtos da loja, para o selo "Já existe") depois dele
+  useEffect(() => { if (summary) { items.reload(); existing.reload() } }, [summary?.unconfirmed_duplicates]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const byId = useMemo(() => new Map((existing.data ?? []).map((p) => [p.id, p])), [existing.data])
+  async function patch(it: Item, p: Record<string, unknown>) {
+    const r = await run<Item>(() => supabase.rpc('update_menu_import_item', { p_item: it.id, p_patch: p }))
+    if (r) items.setData((cur) => (cur ?? []).map((x) => (x.id === r.id ? r : x)))
+    else items.reload()
+    loadSummary()
+  }
+  async function apply() {
+    if (!summary?.ready || busy) return
+    setBusy(true)
+    const r = await run<Record<string, number | boolean>>(() => supabase.rpc('apply_menu_import', { p_import: importId, p_activate: activate }))
+    setBusy(false)
+    if (r) { setResult(r); t.reload() } else { loadSummary(); items.reload() }
+  }
+  async function cancel() {
+    if (!confirmAction('Cancelar esta importação? Nada será adicionado ao cardápio.')) return
+    const r = await run(() => supabase.rpc('cancel_menu_import', { p_import: importId }), 'Importação cancelada')
+    if (r) onClose()
+  }
+
+  if (imp.loading || items.loading || !summary) return <Spinner />
+  const done = result ?? (imp.data?.status === 'applied' ? (imp.data.result as Record<string, number | boolean>) : null)
+  if (done) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Importação concluída" />
+        <Card>
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="mt-0.5 size-6 text-emerald-600" />
+            <div className="space-y-1 text-sm">
+              <p className="font-semibold">{plural(Number(done.created), 'produto criado', 'produtos criados')}{done.activated ? '' : ' (desativados)'}.</p>
+              {Number(done.updated) > 0 && <p>{plural(Number(done.updated), 'preço atualizado', 'preços atualizados')}.</p>}
+              {Number(done.categories_created) > 0 && <p>{plural(Number(done.categories_created), 'categoria nova', 'categorias novas')}.</p>}
+              {Number(done.skipped) > 0 && <p className="text-stone-500">{plural(Number(done.skipped), 'item ignorado', 'itens ignorados')}.</p>}
+              <p className="text-stone-500">Nenhum produto existente foi apagado. Pedidos antigos não mudam.</p>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link to={`/app/${slug}/cardapio`} className="inline-flex items-center rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white">Ver cardápio</Link>
+            <Button variant="secondary" onClick={onClose}>Importar outra planilha</Button>
+          </div>
+        </Card>
+      </div>
+    )
+  }
+  if (imp.data?.status !== 'review') {
+    return <Card><p className="text-sm">Esta importação foi cancelada.</p><Button className="mt-3" variant="secondary" onClick={onClose}>Voltar</Button></Card>
+  }
+
+  const list = (items.data ?? []).filter((it) => filter === 'all' || it.issues.length > 0)
+  const after = summary.products_used + summary.create
+  return (
+    <div className="space-y-6 pb-4">
+      <PageHeader title="Revisar importação" subtitle={imp.data?.file_name} />
+      <Card title="Resumo">
+        <div className="grid gap-2 text-sm sm:grid-cols-2">
+          <p><b>{summary.create}</b> a criar · <b>{summary.update}</b> a atualizar · <b>{summary.skip}</b> ignorados</p>
+          <p>{summary.new_categories > 0 ? plural(summary.new_categories, 'categoria nova', 'categorias novas') : 'Nenhuma categoria nova'}</p>
+          <p className={summary.fits_products ? '' : 'font-semibold text-red-700'}>
+            Produtos no plano: {summary.products_used} → {after}{summary.products_max >= 0 ? ` de ${summary.products_max}` : ' (sem limite)'}</p>
+          {summary.skipped_rows > 0 && <p className="text-stone-500">{plural(summary.skipped_rows, 'linha sem nome foi descartada', 'linhas sem nome foram descartadas')}.</p>}
+        </div>
+        <ul className="mt-3 space-y-1 text-sm">
+          {summary.missing_price > 0 && <li className="flex gap-2 text-amber-800"><AlertTriangle className="size-4 shrink-0" />{plural(summary.missing_price, 'produto precisa', 'produtos precisam')} de preço (ou marque "Ignorar").</li>}
+          {summary.unconfirmed_duplicates > 0 && <li className="flex gap-2 text-amber-800"><AlertTriangle className="size-4 shrink-0" />O cardápio mudou desde o envio: revise os itens marcados como duplicados.</li>}
+          {!summary.fits_products && <li className="flex gap-2 text-red-700"><AlertTriangle className="size-4 shrink-0" />Passa do limite de produtos do plano. Marque alguns como "Ignorar" ou <Link className="underline" to={`/app/${slug}/assinatura`}>veja os planos</Link>.</li>}
+          {!summary.fits_categories && <li className="flex gap-2 text-red-700"><AlertTriangle className="size-4 shrink-0" />Passa do limite de categorias do plano.</li>}
+        </ul>
+      </Card>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant={filter === 'all' ? 'primary' : 'secondary'} onClick={() => setFilter('all')}>Todos ({items.data?.length ?? 0})</Button>
+        <Button variant={filter === 'attention' ? 'primary' : 'secondary'} onClick={() => setFilter('attention')}>
+          Com aviso ({(items.data ?? []).filter((i) => i.issues.length).length})</Button>
+      </div>
+
+      <ul className="space-y-2">
+        {list.map((it) => {
+          const dup = it.duplicate_of ? byId.get(it.duplicate_of) : undefined
+          return (
+            <li key={it.id} className={`rounded-xl border bg-white p-3 ${it.decision === 'skip' ? 'border-stone-200 opacity-70' : it.issues.some((x) => x.endsWith('price')) ? 'border-amber-300' : 'border-stone-200'}`}>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-medium">{it.name}</p>
+                  <p className="text-xs text-stone-500">Linha {it.row_number}{it.category ? ` · ${it.category}` : ' · sem categoria'}{it.description ? ` · ${it.description}` : ''}</p>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {it.issues.includes('duplicate_existing') && <Badge tone="orange">Já existe{dup ? `: ${dup.name} (${money(dup.price)}${dup.is_active ? '' : ', inativo'})` : ''}</Badge>}
+                    {it.issues.includes('duplicate_in_file') && <Badge tone="orange">Repetido na planilha</Badge>}
+                    {it.issues.includes('missing_price') && <Badge tone="orange">Sem preço</Badge>}
+                    {it.issues.includes('invalid_price') && <Badge tone="orange">Preço ilegível: "{it.price_text}"</Badge>}
+                  </div>
+                </div>
+                <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[110px_190px]">
+                  <Input aria-label={`Preço de ${it.name}`} inputMode="decimal" placeholder="Preço" defaultValue={it.price == null ? '' : String(it.price).replace('.', ',')}
+                    key={`${it.id}-${it.price}`} disabled={it.decision === 'skip'}
+                    onBlur={(e) => { const v = e.target.value.trim(); if (v !== (it.price == null ? '' : String(it.price).replace('.', ','))) patch(it, { price: v || null }) }} />
+                  <Select aria-label={`Decisão para ${it.name}`} value={it.decision} onChange={(e) => patch(it, { decision: e.target.value })}>
+                    <option value="create">{it.duplicate_of || it.duplicate_in_file ? 'Criar mesmo assim' : 'Criar'}</option>
+                    <option value="skip">Ignorar</option>
+                    {it.duplicate_of && <option value="update">Atualizar preço do existente</option>}
+                  </Select>
+                </div>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+
+      <div className="sticky bottom-3 z-20 space-y-2 rounded-2xl border border-stone-200 bg-white p-3 shadow-lg">
+        <Checkbox label="Mostrar os novos produtos na loja agora" checked={activate} onChange={setActivate} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" onClick={cancel} disabled={busy}>Cancelar importação</Button>
+          <Button onClick={apply} disabled={!summary.ready || busy} loading={busy}>
+            Importar {summary.create > 0 ? plural(summary.create, 'produto', 'produtos') : ''}{summary.update > 0 ? `${summary.create > 0 ? ' e ' : ''}${plural(summary.update, 'preço', 'preços')}` : ''}</Button>
+        </div>
+      </div>
+    </div>
+  )
+}
