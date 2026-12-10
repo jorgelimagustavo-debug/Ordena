@@ -297,3 +297,30 @@ novo em tempo real, celular); prévia do link 21/21. Lojas `qa-fila-l/p/o` e 3 c
 fora do repositório; 0 resíduos. `morge`: configurações, loja, produtos e arquivos com os mesmos hashes e 3 pedidos;
 durante o ciclo o próprio proprietário marcou o pedido #3 como pronto e confirmou o pagamento do #2 pelo painel
 (10/12 01:15–01:16 UTC, conta membro da loja), por isso o hash dos pedidos mudou; nenhuma escrita de QA na morge.
+
+**10/12/2026 — Ciclo 5: Resumo do dia e fechamento de turno (commit `ccfb1d4`, sem alteração no banco e sem IA).**
+Nova tela "Resumo do dia" (`/app/<loja>/resumo`, no menu logo abaixo de Pedidos e com atalho "Resumo do dia e
+fechamento" no Início), para quem já vê Pedidos (`orders.view` + recurso `order_management`, mesmos acessos da fila).
+Escolha de Hoje/Ontem/data e de "Dia inteiro" ou "Turno" (ex.: 18:00–02:00, virando a noite), sempre no fuso da loja
+(`tenants.timezone`), e não no do aparelho; o horário do turno fica lembrado só no aparelho. Mostra: vendas e pedidos
+válidos, ticket médio com primeiro e último horário, pago x a receber, cancelados (quantidade, valor e motivo),
+pagamentos por forma (pedidos, total, pago, a receber e estornado, com linha de total), dinheiro pago (caixa) e troco
+levado em entregas, modalidades com taxas de entrega, itens/descontos/taxas, e um aviso "Antes de fechar, confira" com os
+pedidos ainda em andamento e os concluídos sem pagamento confirmado (ou "Tudo conferido"). Atualiza sozinho quando os
+pedidos mudam (tempo real, só da própria loja) e imprime o comprovante de fechamento pela mesma camada das comandas
+(papel das preferências: 80/58 mm ou A4; com campo "Conferido por"). Regras iguais às do servidor: vendas = pedidos não
+cancelados criados no período (conferido no E2E contra `dashboard_summary` e `report_sales`); pago/a receber/estornado
+conforme `payment_status`; o cálculo é feito no navegador a partir dos pedidos que o usuário já lê pela RLS
+(`src/lib/shiftReport.ts`, puro e testado, com fuso e horário de verão). Ranking de produtos, categorias e horários
+não entrou, porque continua sendo recurso dos Relatórios avançados. Ajustes mínimos na camada de impressão: tipo
+`shift` no aviso de impressão e `BASE_CSS`/`PAYMENT` exportados de `ticket.ts` (comandas idênticas). Bundle: tela nova
+de 6,5 kB gzip carregada só ao abrir; principal +0,06 kB; Pedidos e impressão inalterados; sem dependências novas.
+Testes: vitest 194 (17 novos do resumo), typecheck, `test:db` 606, `test:billing` 90/90, `test:ai`, `npm audit` 0,
+build; novo `scripts/e2e-shift.mjs` 32/32 no build local e em ordenaapp.com.br (6 pedidos em situações diferentes:
+entrega em dinheiro com troco, Pix concluído sem pagamento, Pix pago em andamento, cancelado com motivo, cartão
+estornado e pendente; valores conferidos célula a célula, comprovante impresso, atualização em tempo real, ontem
+vazio, turnos, celular sem rolagem lateral e isolamento com outra conta); regressões `scripts/e2e-print.mjs` 32/32 e
+`scripts/e2e-orders.mjs` 34/34 no local e em produção; prévia do link 21/21. Lojas `qa-resumo-l/p/o/m/n` e 5 contas
+`qa.resumo.*` removidas após backup fora do repositório; 0 resíduos (lojas, contas, preferências de impressão,
+lançamentos financeiros e storage). `morge`: configurações, loja, produtos, pedidos e arquivos com os mesmos hashes do
+fim do ciclo 4; 0 escritas.
