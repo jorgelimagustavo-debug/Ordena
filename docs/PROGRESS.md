@@ -226,3 +226,25 @@ E2E no build local e em ordenaapp.com.br: cardápio 37/37 e importação 61/61 (
 `morge`: loja, produtos e 3 pedidos com os mesmos hashes e 0 escritas do QA. As configurações da loja foram alteradas
 em 09/12 às 21:08 UTC, num intervalo sem atividade de QA e com a sessão do proprietário ativa (alteração do próprio
 painel, não do ciclo); vitrine publicada e cardápio visível.
+
+**10/12/2026 — polimento, ciclo 3 (carrinho, checkout e WhatsApp no celular) e ajustes de repositório/storage no ar
+(commit `9af5f77`).** Só tela, sem mudança de banco, RPC, mensagem do WhatsApp ou formato do carrinho salvo. Carrinho
+com quantidade visível entre "−" e "+" (alvos de 36 px, "−" desativado em 1), "Remover" com texto e "Adicionar mais
+itens". Checkout em seções ("Como você quer receber?", "Seus dados", "Endereço de entrega", "Pagamento", "Resumo");
+entrega/retirada em cartões com taxa e tempo; rótulo do pagamento conforme o tipo ("Pagamento na entrega/retirada") e
+aviso de que nada é cobrado agora; telefone incompleto e troco menor que o total avisados no próprio campo (regras
+`phoneIssue`/`changeIssue` com teste, mesma faixa do servidor); troco aceita "1.000,00" (antes virava valor inválido);
+cupom aplicado confirmado; erros do servidor (pedido mínimo, região) em destaque no resumo com atalho para adicionar
+itens; botão "Registrar pedido" fixo no rodapé com o total e o motivo quando está bloqueado. Confirmação com valor,
+recebimento e pagamento, e o WhatsApp como "último passo" em destaque. Acompanhamento com etapas por tipo de pedido
+(`trackingSteps` com teste) e aviso de cancelado. Novos `public/robots.txt` (bloqueia painel, conta e `/pedido/`),
+`public/sitemap.xml` (início, termos, privacidade) e `public/favicon.ico` (16/32/48 px, gerado do ícone atual). Removido
+o arquivo vazio `tenant-public/d96c151e…/.emptyFolderPlaceholder`, de loja QA antiga já apagada (sem dono, a API de
+storage não permitia apagar; usada a liberação `storage.allow_delete_query` do próprio Supabase só nessa transação e
+nessa linha). Bundle (gzip): vitrine +1,36 kB, acompanhamento +0,69 kB, CSS +0,18 kB, principal +0,03 kB; sem
+dependências novas. Testes: vitest 146, typecheck, `test:db` 588, `test:billing` 90/90, `test:ai`, `npm audit` 0,
+build; `scripts/e2e-storefront.mjs` 57/57 (8 verificações novas) no build local e em ordenaapp.com.br; botão e mensagem
+do WhatsApp conferidos em produção com número fictício na loja de QA; prévia do link 21/21; robots/sitemap/favicon com
+200 e tipo correto. Lojas `qa-vitrine-c3l`/`qa-vitrine-c3p` e 2 contas `qa.c3.*` removidas após backup fora do
+repositório; 0 resíduos (nenhum objeto vazio ou órfão no storage). `morge` com os mesmos hashes do início do ciclo, 3
+pedidos e 0 escritas.
