@@ -3,25 +3,26 @@ import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { dateTime, FULFILLMENT, money, ORDER_STATUS, PAYMENT_METHODS } from '@/lib/format'
-import { Badge, Button, cn, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea } from '@/components/ui'
+import { Badge, Button, cn, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, useToast } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
-import { isValidWhatsapp, noticesFor, statusMessage, STATUS_NOTICES, whatsappDigits, whatsappUrl } from '@/lib/whatsapp'
-import { MessageCircle, Printer } from 'lucide-react'
+import { isValidWhatsapp, noticesFor, statusMessage, STATUS_NOTICES, whatsappUrl } from '@/lib/whatsapp'
+import { Bike, Clock, MessageCircle, MessageSquareText, Printer, ShoppingBag, Utensils } from 'lucide-react'
 import { loadAddonGroups, markPrinted, preparePrintFrame, printedIds, printHtml, usePrintSettings } from '@/lib/printing'
-import { PAPERS, shouldAutoPrint, ticketHtml } from '@/lib/ticket'
+import { fmtPhone, PAPERS, shouldAutoPrint, ticketHtml } from '@/lib/ticket'
+import { addressLine, changeToBring, hasNotes, itemsSummary, nextActions, orderAge, primaryAction, queueTitle, type NextAction, type Urgency } from '@/lib/orderQueue'
 
 interface Order { id: string; number: number; customer_name: string; customer_phone: string; fulfillment: string; address: Record<string, string> | null
   subtotal: number; discount: number; delivery_fee: number; total: number; payment_method: string; payment_status: string; change_for: number | null
   status: string; notes: string | null; created_at: string; coupon_code: string | null; whatsapp_opened_at: string | null; source: string
   order_items: { id: string; name: string; quantity: number; total: number; addons: { id?: string; name: string }[]; notes: string | null }[] }
 
-const NEXT: Record<string, { to: string; label: string }[]> = {
-  pending: [{ to: 'confirmed', label: 'Confirmar pedido' }],
-  confirmed: [{ to: 'preparing', label: 'Iniciar preparo' }, { to: 'ready', label: 'Marcar pronto' }],
-  preparing: [{ to: 'ready', label: 'Marcar pronto' }],
-  ready: [{ to: 'out_for_delivery', label: 'Saiu para entrega' }, { to: 'delivered', label: 'Concluir' }],
-  out_for_delivery: [{ to: 'delivered', label: 'Entregue' }],
-}
+const OPEN = ['pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery']
+const DONE = ['delivered', 'cancelled']
+const FULFILLMENT_ICON: Record<string, typeof Bike> = { delivery: Bike, pickup: ShoppingBag, dine_in: Utensils }
+const URGENCY_CARD: Record<Urgency, string> = { normal: 'border-l-stone-200', attention: 'border-l-amber-400', late: 'border-l-red-500' }
+const URGENCY_TEXT: Record<Urgency, string> = { normal: 'text-stone-500', attention: 'text-amber-700', late: 'font-semibold text-red-700' }
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+const addonIds = (o: Order) => o.order_items.flatMap((i) => (i.addons ?? []).map((a) => a.id ?? ''))
 
 export default function Orders() {
   return <FeatureGate feature="order_management" permission="orders.view"><OrdersInner /></FeatureGate>
@@ -30,115 +31,195 @@ export default function Orders() {
 function OrdersInner() {
   const t = useTenant()
   const run = useAction()
+  const toast = useToast()
+  const tid = t.tenant.tenant_id
   const [tab, setTab] = useState<'open' | 'done'>('open')
-  const [sel, setSel] = useState<Order | null>(null)
+  const [selId, setSelId] = useState<string | null>(null)
+  const [snap, setSnap] = useState<Order | null>(null)
   const [cancelling, setCancelling] = useState<Order | null>(null)
   const [reason, setReason] = useState('')
   const [manual, setManual] = useState(false)
-  const print = usePrintSettings(t.tenant.tenant_id)
-  const [printed, setPrinted] = useState<string[]>(() => printedIds(t.tenant.tenant_id))
-  const statuses = tab === 'open' ? ['pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery'] : ['delivered', 'cancelled']
+  const [busy, setBusy] = useState<string | null>(null)        // `${id}:${ação}` em andamento: evita clique duplo
+  const [now, setNow] = useState(() => Date.now())
+  const print = usePrintSettings(tid)
+  const [printed, setPrinted] = useState<string[]>(() => printedIds(tid))
+  const [lastPrint, setLastPrint] = useState<Record<string, string>>({})
+  const statuses = tab === 'open' ? OPEN : DONE
   const { data, loading, reload } = useData<Order[]>(() => supabase.from('orders')
-    .select('*, order_items(id, name, quantity, total, addons, notes)').eq('tenant_id', t.tenant.tenant_id)
+    .select('*, order_items(id, name, quantity, total, addons, notes)').eq('tenant_id', tid)
     .in('status', statuses).order('created_at', { ascending: tab === 'open' }).limit(tab === 'open' ? 200 : 100),
-    [t.tenant.tenant_id, tab])
+    [tid, tab])
+  // a janela acompanha o pedido atualizado em tempo real; se ele saiu desta aba, mantém a última versão
+  const sel = (selId && data?.find((o) => o.id === selId)) || (snap?.id === selId ? snap : null)
+  const open = (o: Order) => { setSnap(o); setSelId(o.id) }
+  const close = () => { setSelId(null); setSnap(null) }
+  const can = (p: string) => t.hasPermission(p)
 
   // Realtime: RLS garante que só chegam eventos do próprio estabelecimento
   useEffect(() => {
-    const ch = supabase.channel(`orders-${t.tenant.tenant_id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `tenant_id=eq.${t.tenant.tenant_id}` }, (p) => {
+    const ch = supabase.channel(`orders-${tid}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `tenant_id=eq.${tid}` }, (p) => {
         if (p.eventType === 'INSERT') { try { new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAAAAAP8A').play() } catch { /* sem áudio */ } }
         reload()
       }).subscribe()
     return () => { supabase.removeChannel(ch) }
-  }, [t.tenant.tenant_id, reload])
+  }, [tid, reload])
+
+  // relógio da fila (tempo de espera nos cartões)
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(i) }, [])
 
   const grouped = useMemo(() => statuses.map((s) => ({ s, items: (data ?? []).filter((o) => o.status === s) })), [data, statuses])
+  const pendingCount = tab === 'open' ? (data ?? []).filter((o) => o.status === 'pending').length : null
+  useEffect(() => {
+    if (pendingCount !== null) document.title = queueTitle(pendingCount)
+  }, [pendingCount])
+  useEffect(() => () => { document.title = 'ORDENA' }, [])
+  const visible = grouped.filter((g) => tab === 'done' || g.items.length > 0 || g.s === 'pending')
 
   /** Imprime a comanda. O iframe é criado já no clique (gesto do usuário); os nomes dos grupos de adicionais
    *  são buscados em paralelo e a caixa de impressão abre em seguida. */
-  async function printOrder(o: Order, frame = preparePrintFrame(), groups = loadAddonGroups(t.tenant.tenant_id, o.order_items.flatMap((i) => (i.addons ?? []).map((a) => a.id ?? '')))) {
-    const reprint = printed.includes(o.id)
-    const html = ticketHtml(o, { storeName: t.tenant.name, paper: print.settings.paper, copies: print.settings.copies, reprint, addonGroups: await groups })
-    if (printHtml(html, { kind: 'order', number: o.number, paper: print.settings.paper, copies: print.settings.copies, reprint }, frame)) {
-      markPrinted(t.tenant.tenant_id, o.id); setPrinted(printedIds(t.tenant.tenant_id))
-    }
+  async function printOrder(o: Order, opt: { frame?: HTMLIFrameElement; groups?: Promise<Record<string, string>>; silent?: boolean } = {}) {
+    const frame = opt.frame ?? preparePrintFrame()
+    const groups = opt.groups ?? loadAddonGroups(tid, addonIds(o))
+    setBusy(`${o.id}:print`)
+    try {
+      const reprint = printed.includes(o.id)
+      const { paper, copies } = print.settings
+      const html = ticketHtml(o, { storeName: t.tenant.name, paper, copies, reprint, addonGroups: await groups })
+      const ok = printHtml(html, { kind: 'order', number: o.number, paper, copies, reprint }, frame)
+      if (ok) {
+        markPrinted(tid, o.id); setPrinted(printedIds(tid)); setLastPrint((x) => ({ ...x, [o.id]: new Date().toISOString() }))
+        if (!opt.silent) toast(`Comanda #${o.number} ${reprint ? 'reenviada' : 'enviada'} para a impressora`)
+      } else if (!opt.silent) toast('A impressão não abriu. Tente de novo pelo botão "Imprimir".', 'error')
+      return ok
+    } finally { setBusy(null) }
   }
 
   async function move(o: Order, to: string, note?: string) {
+    if (busy) return
     // impressão automática na confirmação: prepara no clique e imprime só depois que o servidor confirmar
     const auto = shouldAutoPrint(print.settings, o.status, to)
     const frame = auto ? preparePrintFrame() : null
-    const groups = auto ? loadAddonGroups(t.tenant.tenant_id, o.order_items.flatMap((i) => (i.addons ?? []).map((a) => a.id ?? ''))) : null
-    const ok = await run(() => supabase.rpc('update_order_status', { p_order: o.id, p_status: to, p_note: note ?? null }),
-      auto ? 'Pedido confirmado. Comanda enviada para impressão.' : 'Status atualizado')
+    const groups = auto ? loadAddonGroups(tid, addonIds(o)) : null
+    setBusy(`${o.id}:${to}`)
+    let ok: unknown
+    try {
+      ok = await run(() => supabase.rpc('update_order_status', { p_order: o.id, p_status: to, p_note: note ?? null }), auto ? undefined : 'Status atualizado')
+    } finally { setBusy(null) }
     if (ok !== undefined) {
-      if (frame && groups) await printOrder({ ...o, status: to }, frame, groups)
-      setSel(null); reload()
+      if (frame && groups) {
+        const printedOk = await printOrder({ ...o, status: to }, { frame, groups, silent: true })
+        if (printedOk) toast('Pedido confirmado. Comanda enviada para impressão.')
+        else toast('Pedido confirmado, mas a impressão não abriu. Use "Imprimir".', 'error')
+      }
+      close(); reload()
     } else frame?.remove()
   }
   async function pay(o: Order, status: 'paid' | 'refunded') {
-    await run(() => supabase.rpc('set_order_payment', { p_order: o.id, p_status: status }), status === 'paid' ? 'Pagamento confirmado' : 'Estorno registrado')
-    setSel(null); reload()
+    if (busy) return
+    setBusy(`${o.id}:pay`)
+    try { await run(() => supabase.rpc('set_order_payment', { p_order: o.id, p_status: status }), status === 'paid' ? 'Pagamento confirmado' : 'Estorno registrado') }
+    finally { setBusy(null) }
+    close(); reload()
   }
+
+  const isBusy = (o: Order, what: string) => busy === `${o.id}:${what}`
+  // até as preferências de impressão chegarem, imprimir/confirmar esperam (papel e automático corretos)
+  const printReady = !print.loading
+  const autoHint = `Ao confirmar, a comanda é impressa automaticamente (${PAPERS.find((p) => p.value === print.settings.paper)?.label.replace(' (padrão)', '')}).`
 
   return (
     <div>
-      <PageHeader title="Pedidos" subtitle="Atualiza em tempo real"
+      <PageHeader title="Pedidos" subtitle={tab === 'open' && pendingCount
+        ? <span className="font-medium text-amber-800">{pendingCount === 1 ? '1 pedido aguardando confirmação' : `${pendingCount} pedidos aguardando confirmação`}</span>
+        : 'Atualiza em tempo real'}
         actions={<>
-          <div className="inline-flex rounded-lg border border-stone-300 bg-white p-1 text-sm">
-            {(['open', 'done'] as const).map((k) => <button key={k} onClick={() => setTab(k)} className={cn('rounded-md px-3 py-1', tab === k ? 'bg-stone-900 text-white' : '')}>{k === 'open' ? 'Em andamento' : 'Finalizados'}</button>)}
+          <div className="inline-flex rounded-lg border border-stone-300 bg-white p-1 text-sm" role="group" aria-label="Lista de pedidos">
+            {(['open', 'done'] as const).map((k) => <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k}
+              className={cn('rounded-md px-3 py-1', tab === k ? 'bg-stone-900 text-white' : '')}>{k === 'open' ? 'Em andamento' : 'Finalizados'}</button>)}
           </div>
           {t.can('orders.create') && <Button onClick={() => setManual(true)}>Novo pedido</Button>}
         </>} />
-      {loading ? <Spinner /> : (data?.length ?? 0) === 0 ? <Empty title="Nenhum pedido aqui">Pedidos feitos na sua loja aparecem automaticamente.</Empty> : (
-        <div className={cn('grid gap-4', tab === 'open' ? 'lg:grid-cols-3 xl:grid-cols-5' : '')}>
-          {grouped.filter((g) => tab === 'done' || g.items.length > 0 || g.s === 'pending').map((g) => (
-            <section key={g.s} aria-label={ORDER_STATUS[g.s].label}>
-              <h2 className="mb-2 flex items-center justify-between text-sm font-semibold text-stone-700">{ORDER_STATUS[g.s].label}<Badge>{g.items.length}</Badge></h2>
+      {loading ? <Spinner /> : (data?.length ?? 0) === 0 ? <Empty title="Nenhum pedido aqui">Pedidos feitos na sua loja aparecem automaticamente.</Empty> : (<>
+        {tab === 'open' && visible.length > 1 && (
+          <nav aria-label="Etapas da fila" className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
+            {visible.map((g) => (
+              <button key={g.s} type="button" onClick={() => document.getElementById(`fila-${g.s}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className={cn('flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm',
+                  g.s === 'pending' && g.items.length ? 'border-amber-300 bg-amber-50 font-medium text-amber-900' : 'border-stone-300 bg-white text-stone-700')}>
+                {ORDER_STATUS[g.s].label}<span className="tabular rounded-full bg-white/80 px-1.5 text-xs font-semibold">{g.items.length}</span></button>
+            ))}
+          </nav>
+        )}
+        <div className={cn('grid gap-4', tab === 'open' ? 'sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]' : '')}>
+          {visible.map((g) => (
+            <section key={g.s} id={`fila-${g.s}`} aria-label={ORDER_STATUS[g.s].label} className="scroll-mt-20">
+              <h2 className="mb-2 flex items-center justify-between text-sm font-semibold text-stone-700">{ORDER_STATUS[g.s].label}<Badge tone={g.s === 'pending' && g.items.length ? 'amber' : 'stone'}>{g.items.length}</Badge></h2>
+              {g.items.length === 0 && g.s === 'pending' && <p className="rounded-xl border border-dashed border-stone-300 p-3 text-center text-xs text-stone-500">Nenhum pedido esperando. Os novos chegam aqui com aviso sonoro.</p>}
               <ul className="space-y-2">
-                {g.items.map((o) => (
-                  <li key={o.id}>
-                    <button onClick={() => setSel(o)} className="w-full rounded-xl border border-stone-200 bg-white p-3 text-left hover:border-stone-400">
-                      <div className="flex items-center justify-between"><span className="font-semibold">#{o.number}</span><span className="tabular text-sm">{money(o.total)}</span></div>
-                      <p className="truncate text-sm text-stone-600">{o.customer_name}</p>
-                      <div className="mt-1 flex flex-wrap gap-1"><Badge>{FULFILLMENT[o.fulfillment]}</Badge>
-                        {o.payment_status === 'paid' ? <Badge tone="green">pago</Badge> : <Badge tone="amber">a receber</Badge>}</div>
-                      <p className="mt-1 text-xs text-stone-500">{dateTime(o.created_at)}</p>
-                    </button>
-                  </li>
-                ))}
+                {g.items.map((o) => <OrderCard key={o.id} o={o} now={now} printed={printed.includes(o.id)} action={tab === 'open' ? primaryAction(o, can) : null}
+                  autoPrint={o.status === 'pending' && print.settings.auto_print_on_confirm} printReady={printReady} busy={busy?.startsWith(`${o.id}:`) ? busy.split(':')[1] : null} locked={!!busy}
+                  onOpen={() => open(o)} onAction={(a) => move(o, a.to)} onPrint={() => void printOrder(o)} />)}
               </ul>
             </section>
           ))}
         </div>
-      )}
+      </>)}
 
-      {sel && (
-        <Modal open onClose={() => setSel(null)} title={`Pedido #${sel.number}`} wide
+      {sel && (() => {
+        const age = orderAge(sel.created_at, now, sel.status)
+        const change = changeToBring(sel)
+        const FIcon = FULFILLMENT_ICON[sel.fulfillment] ?? ShoppingBag
+        const addr = addressLine(sel.address)
+        return (
+        <Modal open onClose={close} title={`Pedido #${sel.number}`} wide
           footer={<>
-            <Button variant="secondary" className="mr-auto" onClick={() => void printOrder(sel)}>
-              <Printer className="size-4" aria-hidden />{printed.includes(sel.id) ? 'Reimprimir' : 'Imprimir'}</Button>
-            {!['delivered', 'cancelled'].includes(sel.status) && t.hasPermission('orders.cancel') &&
-              <Button variant="danger" onClick={() => { setCancelling(sel); setSel(null) }}>Cancelar</Button>}
+            <Button variant="secondary" className="mr-auto" loading={isBusy(sel, 'print')} disabled={!printReady} onClick={() => void printOrder(sel)}>
+              {!isBusy(sel, 'print') && <Printer className="size-4" aria-hidden />}{printed.includes(sel.id) ? 'Reimprimir' : 'Imprimir'}</Button>
+            {!DONE.includes(sel.status) && t.hasPermission('orders.cancel') &&
+              <Button variant="danger" disabled={!!busy} onClick={() => { setCancelling(sel); close() }}>Cancelar</Button>}
             {sel.payment_status !== 'paid' && sel.status !== 'cancelled' && t.hasPermission('orders.confirm') &&
-              <Button variant="secondary" onClick={() => pay(sel, 'paid')}>Confirmar pagamento</Button>}
+              <Button variant="secondary" loading={isBusy(sel, 'pay')} disabled={!!busy} onClick={() => pay(sel, 'paid')}>Confirmar pagamento</Button>}
             {sel.payment_status === 'paid' && t.hasPermission('orders.cancel') &&
-              <Button variant="secondary" onClick={() => pay(sel, 'refunded')}>Registrar estorno</Button>}
-            {(NEXT[sel.status] ?? []).filter((n) => n.to !== 'out_for_delivery' || sel.fulfillment === 'delivery')
-              .filter((n) => !(n.to === 'delivered' && sel.status === 'ready' && sel.fulfillment === 'delivery'))
-              .map((n) => <Button key={n.to} onClick={() => move(sel, n.to)}>{n.label}</Button>)}
+              <Button variant="secondary" loading={isBusy(sel, 'pay')} disabled={!!busy} onClick={() => pay(sel, 'refunded')}>Registrar estorno</Button>}
+            {nextActions(sel, can).map((n) => <Button key={n.to} className="grow sm:grow-0" loading={isBusy(sel, n.to)} disabled={!!busy || (n.to === 'confirmed' && !printReady)} onClick={() => move(sel, n.to)}>{n.label}</Button>)}
           </>}>
-          <div className="flex flex-wrap gap-2"><Badge tone={ORDER_STATUS[sel.status].tone}>{ORDER_STATUS[sel.status].label}</Badge>
+          <div className="flex flex-wrap items-center gap-2"><Badge tone={ORDER_STATUS[sel.status].tone}>{ORDER_STATUS[sel.status].label}</Badge>
             <Badge>{FULFILLMENT[sel.fulfillment]}</Badge>{sel.source === 'manual' && <Badge>lançado no balcão</Badge>}
             {sel.whatsapp_opened_at && <Badge tone="green">cliente abriu o WhatsApp</Badge>}
-            {printed.includes(sel.id) && <Badge>comanda impressa</Badge>}</div>
+            {printed.includes(sel.id) && <Badge><Printer className="size-3" aria-hidden />comanda impressa{lastPrint[sel.id] ? ` às ${hhmm(lastPrint[sel.id])}` : ''}</Badge>}
+            <span className={cn('ml-auto flex items-center gap-1 text-xs', URGENCY_TEXT[age.urgency])}><Clock className="size-3.5" aria-hidden />
+              Feito às {hhmm(sel.created_at)} ({age.label}){age.urgency === 'late' ? ' · atrasado' : ''}</span></div>
           {sel.status === 'pending' && (
             <p className="flex items-center gap-1.5 text-xs text-stone-600"><Printer className="size-3.5 shrink-0" aria-hidden />
-              {print.settings.auto_print_on_confirm
-                ? `Ao confirmar, a comanda é impressa automaticamente (${PAPERS.find((p) => p.value === print.settings.paper)?.label.replace(' (padrão)', '')}).`
-                : 'Impressão automática desligada: use "Imprimir" quando quiser.'}</p>
+              {print.settings.auto_print_on_confirm ? autoHint : 'Impressão automática desligada: use "Imprimir" quando quiser.'}</p>
           )}
+          {sel.notes?.trim() && (
+            <p className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-950">
+              <MessageSquareText className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden /><span><span className="font-semibold">Observação do pedido:</span> {sel.notes}</span></p>
+          )}
+          <div className="grid gap-3 text-sm sm:grid-cols-3">
+            <div className="rounded-lg border border-stone-200 p-2.5">
+              <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Cliente</p>
+              <p className="font-medium">{sel.customer_name}</p>
+              {sel.customer_phone && (isValidWhatsapp(sel.customer_phone)
+                ? <a className="text-stone-600 underline" href={whatsappUrl(sel.customer_phone, '')} target="_blank" rel="noopener noreferrer">{fmtPhone(sel.customer_phone)}</a>
+                : <span className="text-stone-600">{fmtPhone(sel.customer_phone)}</span>)}
+            </div>
+            <div className="rounded-lg border border-stone-200 p-2.5">
+              <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Recebimento</p>
+              <p className="flex items-center gap-1.5 font-medium"><FIcon className="size-4 text-stone-500" aria-hidden />{FULFILLMENT[sel.fulfillment] ?? sel.fulfillment}</p>
+              {sel.fulfillment === 'delivery' ? (addr ? <p className="text-stone-700">{addr}</p> : <p className="text-amber-800">Sem endereço informado</p>)
+                : <p className="text-stone-600">{sel.fulfillment === 'dine_in' ? 'Consumo no local' : 'Cliente retira no balcão'}</p>}
+              {sel.address?.reference && <p className="text-xs text-stone-500">Ref.: {sel.address.reference}</p>}
+            </div>
+            <div className="rounded-lg border border-stone-200 p-2.5">
+              <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Pagamento</p>
+              <p className="font-medium">{PAYMENT_METHODS[sel.payment_method] ?? sel.payment_method}</p>
+              {sel.payment_status === 'paid' ? <Badge tone="green">pago</Badge> : sel.payment_status === 'refunded' ? <Badge tone="red">estornado</Badge> : <Badge tone="amber">a receber</Badge>}
+              {sel.change_for ? <p className="tabular mt-1 text-stone-700">Troco para {money(sel.change_for)}{change ? <> · <strong>levar {money(change)}</strong></> : ' · sem troco'}</p> : null}
+            </div>
+          </div>
           {sel.status !== 'cancelled' && isValidWhatsapp(sel.customer_phone) && (
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2">
               <p className="mb-1.5 flex items-center gap-1 text-xs font-medium text-emerald-800"><MessageCircle className="size-3.5" aria-hidden />Avisar o cliente no WhatsApp</p>
@@ -150,46 +231,83 @@ function OrdersInner() {
               </div>
             </div>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="text-sm">
-              <p className="font-medium">{sel.customer_name}</p>
-              {sel.customer_phone && (isValidWhatsapp(sel.customer_phone)
-                ? <a className="text-stone-600 underline" href={whatsappUrl(sel.customer_phone, '')} target="_blank" rel="noopener noreferrer">+{whatsappDigits(sel.customer_phone)}</a>
-                : <span className="text-stone-600">+{sel.customer_phone}</span>)}
-              {sel.address && <p className="mt-2 text-stone-700">{[sel.address.street, sel.address.number, sel.address.complement, sel.address.neighborhood].filter(Boolean).join(', ')}
-                {sel.address.reference && <span className="block text-xs text-stone-500">Ref.: {sel.address.reference}</span>}</p>}
-              <p className="mt-2">Pagamento: {PAYMENT_METHODS[sel.payment_method] ?? sel.payment_method}{sel.change_for ? ` (troco p/ ${money(sel.change_for)})` : ''}</p>
-              {sel.notes && <p className="mt-2 rounded bg-amber-50 p-2">Obs.: {sel.notes}</p>}
-            </div>
-            <div>
-              <ul className="divide-y divide-stone-100 text-sm">
-                {sel.order_items.map((i) => (
-                  <li key={i.id} className="flex justify-between py-1.5"><span>{i.quantity}x {i.name}
-                    {i.addons?.length > 0 && <span className="block text-xs text-stone-500">+ {i.addons.map((a) => a.name).join(', ')}</span>}
-                    {i.notes && <span className="block text-xs text-stone-500">Obs.: {i.notes}</span>}</span>
-                    <span className="tabular">{money(i.total)}</span></li>
-                ))}
-              </ul>
-              <dl className="tabular mt-2 space-y-0.5 border-t border-stone-200 pt-2 text-sm">
-                <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(sel.subtotal)}</dd></div>
-                {Number(sel.discount) > 0 && <div className="flex justify-between"><dt>Desconto {sel.coupon_code && `(${sel.coupon_code})`}</dt><dd>- {money(sel.discount)}</dd></div>}
-                {sel.fulfillment === 'delivery' && <div className="flex justify-between"><dt>Entrega</dt><dd>{money(sel.delivery_fee)}</dd></div>}
-                <div className="flex justify-between font-semibold"><dt>Total</dt><dd>{money(sel.total)}</dd></div>
-              </dl>
-            </div>
+          <div>
+            <ul className="divide-y divide-stone-100 text-sm" aria-label="Itens do pedido">
+              {sel.order_items.map((i) => (
+                <li key={i.id} className="flex justify-between gap-3 py-2"><span><span className="tabular font-semibold">{i.quantity}x</span> {i.name}
+                  {i.addons?.length > 0 && <span className="block text-xs text-stone-500">+ {i.addons.map((a) => a.name).join(', ')}</span>}
+                  {i.notes && <span className="block text-xs font-medium text-amber-800">Obs.: {i.notes}</span>}</span>
+                  <span className="tabular shrink-0">{money(i.total)}</span></li>
+              ))}
+            </ul>
+            <dl className="tabular mt-2 space-y-0.5 border-t border-stone-200 pt-2 text-sm">
+              <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(sel.subtotal)}</dd></div>
+              {Number(sel.discount) > 0 && <div className="flex justify-between"><dt>Desconto {sel.coupon_code && `(${sel.coupon_code})`}</dt><dd>- {money(sel.discount)}</dd></div>}
+              {sel.fulfillment === 'delivery' && <div className="flex justify-between"><dt>Entrega</dt><dd>{money(sel.delivery_fee)}</dd></div>}
+              <div className="flex justify-between text-base font-semibold"><dt>Total</dt><dd>{money(sel.total)}</dd></div>
+            </dl>
           </div>
         </Modal>
-      )}
+        )
+      })()}
 
       {cancelling && (
         <Modal open onClose={() => setCancelling(null)} title={`Cancelar pedido #${cancelling.number}?`}
           footer={<><Button variant="secondary" onClick={() => setCancelling(null)}>Voltar</Button>
-            <Button variant="danger" disabled={reason.trim().length < 3} onClick={async () => { await move(cancelling, 'cancelled', reason); setCancelling(null); setReason('') }}>Cancelar pedido</Button></>}>
+            <Button variant="danger" loading={isBusy(cancelling, 'cancelled')} disabled={reason.trim().length < 3} onClick={async () => { await move(cancelling, 'cancelled', reason); setCancelling(null); setReason('') }}>Cancelar pedido</Button></>}>
           <Field label="Motivo do cancelamento"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         </Modal>
       )}
       {manual && <ManualOrder onClose={() => setManual(false)} onDone={() => { setManual(false); reload() }} />}
     </div>
+  )
+}
+
+/** Cartão da fila: leitura rápida (número, espera, modalidade, cliente, itens, pagamento) e a próxima ação a um toque. */
+function OrderCard({ o, now, printed, action, autoPrint, printReady, busy, locked, onOpen, onAction, onPrint }: {
+  o: Order; now: number; printed: boolean; action: NextAction | null; autoPrint: boolean; printReady: boolean; busy: string | null; locked: boolean
+  onOpen: () => void; onAction: (a: NextAction) => void; onPrint: () => void }) {
+  const age = orderAge(o.created_at, now, o.status)
+  const items = itemsSummary(o.order_items)
+  const change = changeToBring(o)
+  const FIcon = FULFILLMENT_ICON[o.fulfillment] ?? ShoppingBag
+  const finished = DONE.includes(o.status)
+  return (
+    <li className={cn('overflow-hidden rounded-xl border border-l-4 border-stone-200 bg-white transition-shadow hover:shadow-sm', URGENCY_CARD[age.urgency])}>
+      <button type="button" onClick={onOpen} className="block w-full p-3 text-left">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-base font-bold tracking-tight">#{o.number}</span>
+          <span className={cn('flex items-center gap-1 text-xs', finished ? 'text-stone-500' : URGENCY_TEXT[age.urgency])}>
+            {finished ? dateTime(o.created_at) : <><Clock className="size-3" aria-hidden />{age.label}{age.urgency === 'late' ? ' · atrasado' : ''}</>}</span>
+        </div>
+        <div className="mt-0.5 flex items-center justify-between gap-2 text-sm">
+          <span className="flex min-w-0 items-center gap-1.5 font-medium text-stone-800"><FIcon className="size-4 shrink-0 text-stone-500" aria-hidden />
+            <span className="shrink-0">{FULFILLMENT[o.fulfillment] ?? o.fulfillment}</span>
+            {o.fulfillment === 'delivery' && o.address?.neighborhood && <span className="truncate font-normal text-stone-500">· {o.address.neighborhood}</span>}</span>
+          <span className="tabular shrink-0 font-semibold">{money(o.total)}</span>
+        </div>
+        <p className="truncate text-sm text-stone-600">{o.customer_name}</p>
+        {items.text && <p className="mt-1 line-clamp-2 text-xs text-stone-500">{items.text}</p>}
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          {finished && <Badge tone={ORDER_STATUS[o.status].tone}>{ORDER_STATUS[o.status].label}</Badge>}
+          {o.payment_status === 'paid' ? <Badge tone="green">pago</Badge> : <Badge tone="amber">a receber</Badge>}
+          <Badge>{PAYMENT_METHODS[o.payment_method] ?? o.payment_method}</Badge>
+          {change && <Badge tone="orange">levar troco {money(change)}</Badge>}
+          {hasNotes(o) && <Badge tone="violet"><MessageSquareText className="size-3" aria-hidden />obs.</Badge>}
+          {printed && <Badge tone="stone"><Printer className="size-3" aria-hidden />impressa</Badge>}
+        </div>
+      </button>
+      {action && (
+        <div className="flex gap-2 border-t border-stone-100 bg-stone-50/60 px-3 py-2">
+          <Button className="min-w-0 grow px-3 py-1.5" loading={busy === action.to} disabled={locked || (action.to === 'confirmed' && !printReady)} onClick={() => onAction(action)}
+            title={autoPrint ? 'Confirma e imprime a comanda' : undefined}>
+            {autoPrint && busy !== action.to && <Printer className="size-3.5" aria-hidden />}{action.short}</Button>
+          <Button variant="secondary" className="shrink-0 px-2.5 py-1.5" loading={busy === 'print'} disabled={(locked && busy !== 'print') || !printReady} onClick={onPrint}
+            aria-label={printed ? 'Reimprimir comanda' : 'Imprimir comanda'} title={printed ? 'Reimprimir comanda' : 'Imprimir comanda'}>
+            {busy !== 'print' && <Printer className="size-4" aria-hidden />}</Button>
+        </div>
+      )}
+    </li>
   )
 }
 
