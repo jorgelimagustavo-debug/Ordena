@@ -34,7 +34,7 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
   )
 }
 
-const inputCls = 'w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm placeholder:text-stone-400 focus:border-stone-500 focus:outline-none disabled:bg-stone-100'
+const inputCls = 'w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-sm placeholder:text-stone-400 focus:border-ink focus-visible:outline-offset-0 disabled:border-stone-300 disabled:bg-stone-100'
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cn(inputCls, p.className)} />
 export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea rows={3} {...p} className={cn(inputCls, p.className)} />
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cn(inputCls, p.className)} />

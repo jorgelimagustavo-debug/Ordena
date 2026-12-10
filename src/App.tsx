@@ -42,6 +42,7 @@ const SettingsPage = lazy(() => import('@/pages/app/Settings'))
 const Divulgacao = lazy(() => import('@/pages/app/Divulgacao'))
 const Wizard = lazy(() => import('@/pages/app/Wizard'))
 const Subscription = lazy(() => import('@/pages/app/Subscription'))
+const DesignSystem = lazy(() => import('@/pages/app/DesignSystem'))
 
 const MasterShell = lazy(() => import('@/pages/master/MasterShell'))
 const MasterDashboard = lazy(() => import('@/pages/master/MasterDashboard'))
@@ -143,6 +144,8 @@ export default function App() {
                   <Route path="configurar" element={<Wizard />} />
                   <Route path="configuracoes" element={<SettingsPage />} />
                   <Route path="assinatura" element={<Subscription />} />
+                  {/* referência interna do design system: fora do menu, sem dados */}
+                  <Route path="design-system" element={<DesignSystem />} />
                 </Route>
               </Route>
               <Route path="/master" element={<RequireAuth><RequirePlatform><MasterShell /></RequirePlatform></RequireAuth>}>
