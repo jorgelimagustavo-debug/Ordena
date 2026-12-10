@@ -271,3 +271,29 @@ conteúdo real da comanda, 80/58 mm/A4, 2 vias, reimpressão, automático deslig
 prévia do link 21/21. Lojas `qa-impressao-*` e 3 contas `qa.impressao.*` removidas após backup fora do repositório; 0
 resíduos. `morge`: mesmos hashes (configurações, loja, produtos), 3 pedidos e 0 escritas; sem registro de impressão, ou
 seja, usa o padrão (automático ligado) e pode desligar em Configurações.
+
+**10/12/2026 — Ciclo 4: fila de pedidos mais rápida de ler e de operar (commit `8eaecc8`, sem alteração no banco).**
+Cartões de Pedidos com número em destaque, tempo de espera ("agora", "há 7 min") que fica âmbar/vermelho quando o pedido
+demora (pendente: 5/10 min; em andamento: 40/60 min; borda lateral na mesma cor), ícone da modalidade com o bairro da
+entrega, total, cliente, resumo dos itens ("2x Pizza, 1x Refri +1"), pagamento (pago/a receber e forma), "levar troco
+R$ X", sinal de observação e selo "impressa". A próxima etapa fica no próprio cartão ("Confirmar", "Iniciar preparo",
+"Pronto", "Saiu p/ entrega", "Concluir", "Entregue"), com as mesmas regras do servidor (`nextActions` em
+`src/lib/orderQueue.ts`, puro e testado) e só para quem tem a permissão do papel; ao lado, imprimir/reimprimir a
+comanda. Botões com carregamento e bloqueio de clique duplo (uma chamada só); confirmar e imprimir esperam as
+preferências de impressão carregarem (evita papel errado logo ao abrir a tela). Retorno de impressão: "Comanda #N
+enviada/reenviada para a impressora", erro claro se a caixa de impressão não abrir (inclusive na confirmação: "Pedido
+confirmado, mas a impressão não abriu"), selo "comanda impressa às HH:MM". Janela do pedido em blocos Cliente
+(telefone formatado), Recebimento (endereço em uma linha e referência; retirada/consumo no local) e Pagamento (troco
+para X · levar Y), observação do pedido em destaque no topo e do item em âmbar, hora do pedido e espera; a janela
+acompanha o pedido em tempo real. Título da aba do navegador com os pendentes ("(2) Pedidos · ORDENA") e aviso no
+cabeçalho; no celular, atalhos das etapas com contagem e ação principal larga; no computador, colunas com largura
+mínima (antes os cartões ficavam espremidos em 5 colunas). Rótulos da janela ("Confirmar pedido", "Imprimir",
+"Reimprimir", "Marcar pronto"…) e avisos existentes preservados. Bundle: tela de Pedidos 4,3 → 7,3 kB gzip (carregada
+só no painel); principal +0,03 kB; sem dependências novas. Testes: vitest 177 (15 novos da fila), typecheck,
+`test:db` 606, `test:billing` 90/90, `test:ai`, `npm audit` 0, build; novo `scripts/e2e-orders.mjs` 34/34 e
+`scripts/e2e-print.mjs` 32/32 no build local e em ordenaapp.com.br (lojas de QA basic/pro; confirmação pelo cartão com
+impressão automática, clique duplo, reimpressão, detalhes, fluxo entrega e retirada até concluir, finalizados, pedido
+novo em tempo real, celular); prévia do link 21/21. Lojas `qa-fila-l/p/o` e 3 contas `qa.fila.*` removidas após backup
+fora do repositório; 0 resíduos. `morge`: configurações, loja, produtos e arquivos com os mesmos hashes e 3 pedidos;
+durante o ciclo o próprio proprietário marcou o pedido #3 como pronto e confirmou o pagamento do #2 pelo painel
+(10/12 01:15–01:16 UTC, conta membro da loja), por isso o hash dos pedidos mudou; nenhuma escrita de QA na morge.
