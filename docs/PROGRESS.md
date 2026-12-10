@@ -248,3 +248,26 @@ do WhatsApp conferidos em produção com número fictício na loja de QA; prévi
 200 e tipo correto. Lojas `qa-vitrine-c3l`/`qa-vitrine-c3p` e 2 contas `qa.c3.*` removidas após backup fora do
 repositório; 0 resíduos (nenhum objeto vazio ou órfão no storage). `morge` com os mesmos hashes do início do ciclo, 3
 pedidos e 0 escritas.
+
+**10/12/2026 — impressão de pedidos (comanda) no ar (commit `a3584c0`, migrations `0027` e `0028`).** Disponível em todas
+as lojas, em qualquer plano (sem trava de recurso). Ao clicar em "Confirmar pedido", a comanda é preparada num iframe
+oculto ainda no gesto do clique (sem janela pop-up, nada a bloquear) e a caixa de impressão do navegador abre assim que o
+servidor confirma; se a confirmação falhar, nada é impresso. Todo pedido tem o botão "Imprimir" / "Reimprimir" (a
+reimpressão sai marcada "*** REIMPRESSÃO ***"; o histórico de impressão fica só no aparelho, sem alterar a tabela de
+pedidos). Em Configurações, o cartão "Impressão de pedidos" liga/desliga o automático, escolhe o papel (bobina térmica
+80 mm padrão, 58 mm ou A4) e o número de vias (1 a 3), e imprime uma página de teste sem inventar pedido. A comanda
+(`src/lib/ticket.ts`, puro e testado) traz loja, número, data/hora, modalidade em destaque (ENTREGA, RETIRADA,
+BALCÃO / RETIRADA para pedido lançado no painel, BALCÃO / MESA), cliente, telefone, endereço e referência, itens com
+quantidade, tamanho e adicionais agrupados pelo nome do grupo, observações do item e do pedido, subtotal, desconto, taxa,
+total, pagamento (pago/a receber) e troco a levar; todo texto do cliente é escapado. Banco: tabela nova
+`tenant_print_settings` (nenhuma linha existente alterada; loja sem registro usa o padrão: automático ligado, 80 mm, 1
+via), RLS com leitura por membro ativo e gravação só com `settings.edit` em loja não cancelada, autor carimbado pelo
+servidor, sem exclusão pela API e nada para visitante. Bundle: novo bloco de 3,6 kB gzip carregado só em Pedidos e
+Configurações; principal +0,05 kB; sem dependências novas. Testes: vitest 162 (16 da comanda), typecheck, `test:db` 606
+(18 de impressão: isolamento entre lojas, atendente sem `settings.edit`, visitante, loja cancelada, plano basic,
+privilégios mínimos e configurações das lojas existentes intactas), `test:billing` 90/90, `test:ai`, `npm audit` 0,
+build; `scripts/e2e-print.mjs` 32/32 no build local e em ordenaapp.com.br (lojas de QA no plano basic, conferindo o
+conteúdo real da comanda, 80/58 mm/A4, 2 vias, reimpressão, automático desligado, celular e isolamento com outra conta);
+prévia do link 21/21. Lojas `qa-impressao-*` e 3 contas `qa.impressao.*` removidas após backup fora do repositório; 0
+resíduos. `morge`: mesmos hashes (configurações, loja, produtos), 3 pedidos e 0 escritas; sem registro de impressão, ou
+seja, usa o padrão (automático ligado) e pode desligar em Configurações.
