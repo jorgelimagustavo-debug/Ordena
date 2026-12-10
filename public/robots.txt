@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /master
+Disallow: /admin
+Disallow: /api/
+Disallow: /pedido/
+Disallow: /onboarding
+Disallow: /entrar
+Disallow: /cadastro
+Disallow: /recuperar-senha
+Disallow: /redefinir-senha
+
+Sitemap: https://ordenaapp.com.br/sitemap.xml

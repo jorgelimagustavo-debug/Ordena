@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Check, ChevronDown, Clock, ImageOff, MapPin, MessageCircle, Minus, Plus, Search, Share2, ShoppingBag, Store as StoreIcon, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Bike, Check, ChevronDown, Clock, ImageOff, MapPin, MessageCircle, Minus, Plus, Search, Share2, ShoppingBag, Store as StoreIcon, Trash2, X } from 'lucide-react'
 import { publicAssetUrl, supabase } from '@/lib/supabase'
 import { errorMessage } from '@/lib/errors'
 import { FULFILLMENT, money, PAYMENT_METHODS, phoneMask } from '@/lib/format'
 import { isValidBrWhatsapp, whatsappUrl } from '@/lib/whatsapp'
+import { changeIssue, parseMoney, phoneIssue } from '@/lib/checkout'
 import { describeHours, type OpeningHours } from '@/lib/welcome'
 import { bestSellers, displayPrice, etaLabel, hasPromo, matches, onColor, optionPrice, todayHours, type SfGroup, type SfProduct } from '@/lib/storefront'
 import { Button, cn, Field, Input, Modal, Select, Textarea } from '@/components/ui'
@@ -548,6 +549,7 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
   const [fulfillment, setFulfillment] = useState<'delivery' | 'pickup'>(s.accepts_delivery ? 'delivery' : 'pickup')
   const [name, setName] = useState(() => localStorage.getItem('ordena:name') ?? '')
   const [phone, setPhone] = useState(() => localStorage.getItem('ordena:phone') ?? '')
+  const [phoneTouched, setPhoneTouched] = useState(false)
   const [address, setAddress] = useState({ street: '', number: '', complement: '', neighborhood: '', reference: '' })
   const [zone, setZone] = useState('')
   const [payment, setPayment] = useState(s.payment_methods[0] ?? 'pix')
@@ -556,34 +558,52 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
   const [appliedCoupon, setAppliedCoupon] = useState('')
   const [notes, setNotes] = useState('')
   const [quote, setQuote] = useState<Quote | null>(null)
+  const [quoting, setQuoting] = useState(false)
   const [quoteError, setQuoteError] = useState('')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
-  const [done, setDone] = useState<{ number: number; token: string; url: string | null } | null>(null)
+  const [done, setDone] = useState<{ number: number; token: string; url: string | null; total: number; fulfillment: string; payment: string } | null>(null)
 
   const items = cart.map((l) => ({ product_id: l.product_id, combo_id: l.combo_id, quantity: l.quantity, addon_ids: l.addon_ids, notes: l.notes }))
   const itemsKey = JSON.stringify(items)
+  const count = cart.reduce((n, l) => n + l.quantity, 0)
 
   useEffect(() => {
     if (cart.length === 0) return
+    setQuoting(true)
     const t = setTimeout(async () => {
       const { data, error } = await supabase.rpc('quote_order', { p_slug: store.tenant.slug, p_items: items, p_fulfillment: fulfillment,
         p_zone_id: zone || null, p_coupon_code: appliedCoupon || null })
       if (error) { setQuote(null); setQuoteError(errorMessage(error)) } else { setQuote(data as Quote); setQuoteError('') }
+      setQuoting(false)
     }, 250)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemsKey, fulfillment, zone, appliedCoupon, store.tenant.slug])
 
+  const pIssue = phoneTouched ? phoneIssue(phone) : null
+  const cIssue = payment === 'cash' ? changeIssue(changeFor, quote?.total, money) : null
+  const couponFailed = !!appliedCoupon && quote === null && !!quoteError
+  const blockedBy = !store.is_open ? 'A loja está fechada no momento.'
+    : store.preview && !store.published ? 'Prévia: publique a loja para receber pedidos.'
+    : quoteError ? 'Confira o aviso no resumo do pedido.'
+    : cIssue ? 'Confira o valor do troco.' : null
+  const zoneFee = (fee: number) => fee > 0 ? money(fee) : 'grátis'
+  const eta = etaLabel(s.estimated_minutes)
+
+  function setQty(key: string, q: number) { setCart(cart.map((x) => x.key === key ? { ...x, quantity: Math.min(99, Math.max(1, q)) } : x)) }
+
   async function submit(e: FormEvent) {
     e.preventDefault(); setError('')
     if (store.preview && !store.published) return setError('Prévia: publique a loja para receber pedidos.')
+    if (phoneIssue(phone)) { setPhoneTouched(true); return setError('Confira o telefone com DDD.') }
+    if (cIssue) return setError(cIssue)
     setSending(true)
     localStorage.setItem('ordena:name', name); localStorage.setItem('ordena:phone', phone)
     const { data, error } = await supabase.rpc('place_order', {
       p_slug: store.tenant.slug, p_customer_name: name, p_customer_phone: phone, p_fulfillment: fulfillment, p_payment_method: payment,
       p_items: items, p_address: fulfillment === 'delivery' ? address : null, p_zone_id: zone || null,
-      p_change_for: payment === 'cash' && changeFor ? Number(changeFor.replace(',', '.')) : null, p_notes: notes || null,
+      p_change_for: payment === 'cash' ? parseMoney(changeFor) : null, p_notes: notes || null,
       p_coupon_code: appliedCoupon || null,
     })
     setSending(false)
@@ -593,104 +613,179 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
     const url = r.whatsapp_number && r.whatsapp_message && isValidBrWhatsapp(r.whatsapp_number)
       ? whatsappUrl(r.whatsapp_number, r.whatsapp_message) : null
     setCart([])
-    setDone({ number: r.number, token: r.public_token, url })
+    setDone({ number: r.number, token: r.public_token, url, total: quote?.total ?? 0, fulfillment, payment })
   }
 
   if (done) return (
     <Modal open onClose={onClose} title={`Pedido #${done.number} registrado`}>
-      <p className="text-sm text-stone-700">Seu pedido foi registrado e está <strong>aguardando confirmação</strong> do estabelecimento.</p>
-      {done.url && <>
+      <div className="flex flex-col items-center gap-2 text-center">
+        <span className="flex size-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><Check className="size-7" strokeWidth={3} aria-hidden /></span>
+        <p className="text-lg font-semibold text-stone-900">Pedido feito!</p>
+        <p className="text-sm text-stone-700">Seu pedido foi registrado e está <strong>aguardando confirmação</strong> do estabelecimento.</p>
+      </div>
+      <dl className="tabular grid grid-cols-3 gap-2 rounded-xl bg-stone-50 p-3 text-center text-sm">
+        <div><dt className="text-xs text-stone-500">Valor</dt><dd className="font-semibold">{money(done.total)}</dd></div>
+        <div><dt className="text-xs text-stone-500">Recebimento</dt><dd className="font-semibold">{FULFILLMENT[done.fulfillment]}</dd></div>
+        <div><dt className="text-xs text-stone-500">Pagamento</dt><dd className="font-semibold">{PAYMENT_METHODS[done.payment] ?? done.payment}</dd></div>
+      </dl>
+      {done.url && <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+        <p className="text-sm font-medium text-emerald-900">Último passo: mande o resumo para a loja no WhatsApp e agilize a confirmação.</p>
         <a href={done.url} target="_blank" rel="noopener noreferrer"
           onClick={() => { void supabase.rpc('mark_whatsapp_opened', { p_token: done.token }) }}
-          className="flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 text-center font-medium text-white hover:bg-emerald-700">
+          className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-center font-semibold text-white hover:bg-emerald-700">
           <MessageCircle className="size-5" aria-hidden />Enviar pedido no WhatsApp da loja
         </a>
-        <p className="text-center text-xs text-stone-500">Abre o WhatsApp com o resumo do pedido pronto para enviar.</p>
-      </>}
-      <Link to={`/pedido/${done.token}`} className="block text-center text-sm underline">Acompanhar pedido</Link>
+        <p className="text-center text-xs text-emerald-900">Abre o WhatsApp com o resumo pronto. É só tocar em enviar.</p>
+      </div>}
+      <div className="grid gap-2">
+        <Link to={`/pedido/${done.token}`} className={cn('flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold',
+          done.url ? 'border border-stone-300 text-stone-800' : 'bg-stone-900 text-white')}>Acompanhar pedido</Link>
+        <button type="button" onClick={onClose} className="min-h-11 rounded-xl text-sm font-medium text-stone-600 underline-offset-2 hover:underline">Voltar ao cardápio</button>
+      </div>
     </Modal>
   )
 
+  const sectionTitle = 'text-sm font-semibold uppercase tracking-wide text-stone-500'
   return (
-    <Modal open onClose={onClose} title="Seu carrinho" wide>
+    <Modal open onClose={onClose} title="Seu carrinho" wide footer={cart.length > 0 ? (
+      <div className="w-full space-y-2 pb-[env(safe-area-inset-bottom)]">
+        {error && <p role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-800"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{error}</p>}
+        {!error && blockedBy && <p className="text-center text-sm font-medium text-amber-800">{blockedBy}</p>}
+        <Button type="submit" form="checkout-form" loading={sending} disabled={!store.is_open || !quote || (store.preview && !store.published)}
+          className="min-h-12 w-full justify-between! rounded-xl! px-5 text-base">
+          <span>{sending ? 'Registrando…' : 'Registrar pedido'}</span>
+          {quote && !sending && <span className="tabular">{money(quote.total)}</span>}
+        </Button>
+      </div>) : undefined}>
+      {cart.length > 0 && <div className="flex items-center justify-between">
+        <h3 className={sectionTitle}>{count} {count === 1 ? 'item' : 'itens'}</h3>
+        <button type="button" onClick={onClose} className="text-sm font-medium text-stone-700 underline underline-offset-2">Adicionar mais itens</button>
+      </div>}
       <ul className="divide-y divide-stone-100">
         {cart.map((l) => (
-          <li key={l.key} className="flex items-start gap-3 py-2.5 text-sm">
-            <div className="flex-1">
-              <p className="font-medium">{l.quantity}x {l.name}</p>
-              {l.addon_names.length > 0 && <p className="text-xs text-stone-500">+ {l.addon_names.join(', ')}</p>}
-              {l.notes && <p className="text-xs text-stone-500">Obs: {l.notes}</p>}
+          <li key={l.key} className="py-3 text-sm">
+            <div className="flex items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="break-words font-medium text-stone-900">{l.quantity}x {l.name}</p>
+                {l.addon_names.length > 0 && <p className="text-xs text-stone-600">+ {l.addon_names.join(', ')}</p>}
+                {l.notes && <p className="text-xs text-stone-600">Obs: {l.notes}</p>}
+              </div>
+              <span className="tabular font-semibold text-stone-900">{money(l.unit * l.quantity)}</span>
             </div>
-            <div className="flex items-center gap-1">
-              <button aria-label="Diminuir" className="flex size-8 items-center justify-center rounded-full border border-stone-300 active:bg-stone-100" onClick={() => setCart(cart.map((x) => x.key === l.key ? { ...x, quantity: Math.max(1, x.quantity - 1) } : x))}><Minus className="size-3" /></button>
-              <button aria-label="Aumentar" className="flex size-8 items-center justify-center rounded-full border border-stone-300 active:bg-stone-100" onClick={() => setCart(cart.map((x) => x.key === l.key ? { ...x, quantity: Math.min(99, x.quantity + 1) } : x))}><Plus className="size-3" /></button>
-              <button aria-label="Remover" className="flex size-8 items-center justify-center rounded-full text-red-700 active:bg-red-50" onClick={() => setCart(cart.filter((x) => x.key !== l.key))}><Trash2 className="size-4" /></button>
+            <div className="mt-2 flex items-center justify-between">
+              <div className="flex items-center rounded-full border border-stone-300">
+                <button type="button" aria-label={`Diminuir ${l.name}`} disabled={l.quantity <= 1} onClick={() => setQty(l.key, l.quantity - 1)}
+                  className="flex size-9 items-center justify-center rounded-full active:bg-stone-100 disabled:text-stone-300"><Minus className="size-4" /></button>
+                <span className="tabular w-7 text-center font-semibold"><span className="sr-only">Quantidade: </span>{l.quantity}</span>
+                <button type="button" aria-label={`Aumentar ${l.name}`} disabled={l.quantity >= 99} onClick={() => setQty(l.key, l.quantity + 1)}
+                  className="flex size-9 items-center justify-center rounded-full active:bg-stone-100 disabled:text-stone-300"><Plus className="size-4" /></button>
+              </div>
+              <button type="button" aria-label={`Remover ${l.name}`} onClick={() => setCart(cart.filter((x) => x.key !== l.key))}
+                className="flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-red-700 active:bg-red-50"><Trash2 className="size-4" aria-hidden />Remover</button>
             </div>
-            <span className="tabular w-20 text-right">{money(l.unit * l.quantity)}</span>
           </li>
         ))}
       </ul>
-      {cart.length === 0 ? <p className="py-6 text-center text-sm text-stone-500">Seu carrinho está vazio. Escolha os produtos no cardápio.</p> : (
-        <form onSubmit={submit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de entrega">
-            {(['delivery', 'pickup'] as const).filter((f) => (f === 'delivery' ? s.accepts_delivery : s.accepts_pickup)).map((f) => (
-              <button type="button" key={f} role="radio" aria-checked={fulfillment === f} onClick={() => setFulfillment(f)}
-                className={cn('rounded-lg border px-3 py-2 text-sm font-medium', fulfillment === f ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300')}>
-                {FULFILLMENT[f]}
-              </button>
-            ))}
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Seu nome"><Input required minLength={2} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-            <Field label="WhatsApp"><Input required inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(phoneMask(e.target.value))} placeholder="(00) 00000-0000" /></Field>
-          </div>
-          {fulfillment === 'delivery' && (
-            <div className="grid gap-3 sm:grid-cols-6">
-              {store.delivery_zones.length > 0 && (
-                <div className="sm:col-span-6"><Field label="Região de entrega">
-                  <Select required value={zone} onChange={(e) => setZone(e.target.value)}>
-                    <option value="">Selecione…</option>
-                    {store.delivery_zones.map((z) => <option key={z.id} value={z.id}>{z.name} — {money(z.fee)}</option>)}
-                  </Select></Field></div>
-              )}
-              <div className="sm:col-span-4"><Field label="Rua"><Input required autoComplete="address-line1" value={address.street} onChange={(e) => setAddress({ ...address, street: e.target.value })} /></Field></div>
-              <div className="sm:col-span-2"><Field label="Número"><Input value={address.number} onChange={(e) => setAddress({ ...address, number: e.target.value })} /></Field></div>
-              <div className="sm:col-span-3"><Field label="Bairro"><Input value={address.neighborhood} onChange={(e) => setAddress({ ...address, neighborhood: e.target.value })} /></Field></div>
-              <div className="sm:col-span-3"><Field label="Complemento"><Input value={address.complement} onChange={(e) => setAddress({ ...address, complement: e.target.value })} /></Field></div>
-              <div className="sm:col-span-6"><Field label="Ponto de referência"><Input value={address.reference} onChange={(e) => setAddress({ ...address, reference: e.target.value })} /></Field></div>
+      {cart.length === 0 ? (
+        <div className="space-y-3 py-6 text-center">
+          <ShoppingBag className="mx-auto size-10 text-stone-300" aria-hidden />
+          <p className="text-sm text-stone-600">Seu carrinho está vazio. Escolha os produtos no cardápio.</p>
+          <Button type="button" variant="secondary" onClick={onClose}>Ver cardápio</Button>
+        </div>
+      ) : (
+        <form id="checkout-form" onSubmit={submit} className="space-y-5 border-t border-stone-200 pt-4">
+          <section className="space-y-2">
+            <h3 className={sectionTitle}>Como você quer receber?</h3>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de entrega">
+              {(['delivery', 'pickup'] as const).filter((f) => (f === 'delivery' ? s.accepts_delivery : s.accepts_pickup)).map((f) => {
+                const on = fulfillment === f
+                const Icon = f === 'delivery' ? Bike : StoreIcon
+                const sub = f === 'delivery'
+                  ? [store.delivery_zones.length > 0 ? 'Taxa por região' : `Taxa ${zoneFee(s.default_delivery_fee)}`, eta].filter(Boolean).join(' · ')
+                  : 'No balcão, sem taxa'
+                return (
+                  <button type="button" key={f} role="radio" aria-checked={on} onClick={() => setFulfillment(f)}
+                    className={cn('flex min-h-16 items-start gap-2 rounded-xl border-2 p-3 text-left transition-colors', on ? 'border-stone-900 bg-stone-50' : 'border-stone-200')}>
+                    <Icon className={cn('mt-0.5 size-5 shrink-0', on ? 'text-stone-900' : 'text-stone-500')} aria-hidden />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-stone-900">{FULFILLMENT[f]}</span>
+                      <span className="block text-xs text-stone-600">{sub}</span>
+                    </span>
+                  </button>
+                )
+              })}
             </div>
-          )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Pagamento na entrega/retirada">
-              <Select value={payment} onChange={(e) => setPayment(e.target.value)}>
-                {s.payment_methods.map((m) => <option key={m} value={m}>{PAYMENT_METHODS[m] ?? m}</option>)}
-              </Select>
-            </Field>
-            {payment === 'cash' && <Field label="Troco para"><Input inputMode="decimal" value={changeFor} onChange={(e) => setChangeFor(e.target.value)} placeholder="Ex.: 100" /></Field>}
-          </div>
-          {store.features.coupons && (
-            <div className="flex items-end gap-2">
-              <div className="flex-1"><Field label="Cupom"><Input value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} /></Field></div>
-              <Button type="button" variant="secondary" onClick={() => setAppliedCoupon(coupon.trim())}>Aplicar</Button>
-            </div>
-          )}
-          <Field label="Observações do pedido"><Textarea maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+          </section>
 
-          <dl className="tabular space-y-1 rounded-lg bg-stone-50 p-3 text-sm">
-            {quote ? <>
-              <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(quote.subtotal)}</dd></div>
-              {quote.discount > 0 && <div className="flex justify-between text-emerald-700"><dt>Desconto</dt><dd>- {money(quote.discount)}</dd></div>}
-              {fulfillment === 'delivery' && <div className="flex justify-between"><dt>Entrega</dt><dd>{money(quote.delivery_fee)}</dd></div>}
-              <div className="flex justify-between text-base font-semibold"><dt>Total</dt><dd>{money(quote.total)}</dd></div>
-            </> : <p className="text-stone-500">{quoteError || 'Calculando…'}</p>}
-          </dl>
-          {quoteError && quote === null && appliedCoupon && <button type="button" className="text-xs underline" onClick={() => { setAppliedCoupon(''); setCoupon('') }}>Remover cupom</button>}
-          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-          {!store.is_open && <p className="text-sm text-red-600">A loja está fechada no momento.</p>}
-          {store.preview && !store.published && <p className="text-sm text-amber-800">Prévia: publique a loja para receber pedidos.</p>}
-          <Button type="submit" loading={sending} disabled={!store.is_open || !quote || (store.preview && !store.published)} className="w-full py-3">
-            Registrar pedido
-          </Button>
+          <section className="space-y-3">
+            <h3 className={sectionTitle}>Seus dados</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Seu nome"><Input required minLength={2} autoComplete="name" enterKeyHint="next" value={name} onChange={(e) => setName(e.target.value)} /></Field>
+              <Field label="WhatsApp" hint="Usado pela loja para falar com você sobre o pedido." error={pIssue ?? undefined}>
+                <Input required inputMode="tel" autoComplete="tel" enterKeyHint="next" value={phone} aria-invalid={!!pIssue}
+                  onBlur={() => setPhoneTouched(true)} onChange={(e) => setPhone(phoneMask(e.target.value))} placeholder="(00) 00000-0000"
+                  className={pIssue ? 'border-red-400!' : undefined} /></Field>
+            </div>
+          </section>
+
+          {fulfillment === 'delivery' && (
+            <section className="space-y-3">
+              <h3 className={sectionTitle}>Endereço de entrega</h3>
+              <div className="grid grid-cols-6 gap-3">
+                {store.delivery_zones.length > 0 && (
+                  <div className="col-span-6"><Field label="Região de entrega">
+                    <Select required value={zone} onChange={(e) => setZone(e.target.value)}>
+                      <option value="">Selecione…</option>
+                      {store.delivery_zones.map((z) => <option key={z.id} value={z.id}>{z.name} — {money(z.fee)}</option>)}
+                    </Select></Field></div>
+                )}
+                <div className="col-span-6 sm:col-span-4"><Field label="Rua"><Input required autoComplete="address-line1" value={address.street} onChange={(e) => setAddress({ ...address, street: e.target.value })} /></Field></div>
+                <div className="col-span-2"><Field label="Número"><Input inputMode="text" placeholder="123 ou s/n" value={address.number} onChange={(e) => setAddress({ ...address, number: e.target.value })} /></Field></div>
+                <div className="col-span-4 sm:col-span-3"><Field label="Bairro"><Input autoComplete="address-level3" value={address.neighborhood} onChange={(e) => setAddress({ ...address, neighborhood: e.target.value })} /></Field></div>
+                <div className="col-span-6 sm:col-span-3"><Field label="Complemento"><Input autoComplete="address-line2" placeholder="Apto, bloco, casa" value={address.complement} onChange={(e) => setAddress({ ...address, complement: e.target.value })} /></Field></div>
+                <div className="col-span-6"><Field label="Ponto de referência"><Input placeholder="Ex.: em frente à padaria" value={address.reference} onChange={(e) => setAddress({ ...address, reference: e.target.value })} /></Field></div>
+              </div>
+            </section>
+          )}
+
+          <section className="space-y-3">
+            <h3 className={sectionTitle}>Pagamento</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={`Pagamento na ${fulfillment === 'delivery' ? 'entrega' : 'retirada'}`} hint="Você paga direto para a loja; nada é cobrado agora.">
+                <Select value={payment} onChange={(e) => setPayment(e.target.value)}>
+                  {s.payment_methods.map((m) => <option key={m} value={m}>{PAYMENT_METHODS[m] ?? m}</option>)}
+                </Select>
+              </Field>
+              {payment === 'cash' && <Field label="Troco para" hint="Deixe em branco se não precisar de troco." error={cIssue ?? undefined}>
+                <Input inputMode="decimal" value={changeFor} aria-invalid={!!cIssue} onChange={(e) => setChangeFor(e.target.value)} placeholder="Ex.: 100"
+                  className={cIssue ? 'border-red-400!' : undefined} /></Field>}
+            </div>
+            {store.features.coupons && (
+              <div className="flex items-end gap-2">
+                <div className="flex-1"><Field label="Cupom"><Input autoCapitalize="characters" value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} /></Field></div>
+                <Button type="button" variant="secondary" className="min-h-10" disabled={!coupon.trim()} onClick={() => setAppliedCoupon(coupon.trim())}>Aplicar</Button>
+              </div>
+            )}
+            {appliedCoupon && quote && quote.discount > 0 && <p className="text-sm font-medium text-emerald-700">Cupom {appliedCoupon} aplicado: −{money(quote.discount)}</p>}
+          </section>
+
+          <Field label="Observações do pedido"><Textarea maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ex.: interfone quebrado, ligar ao chegar" /></Field>
+
+          <section className="space-y-2">
+            <h3 className={sectionTitle}>Resumo</h3>
+            <dl aria-busy={quoting} className={cn('tabular space-y-1 rounded-xl bg-stone-50 p-3 text-sm transition-opacity', quoting && quote && 'opacity-60')}>
+              {quote ? <>
+                <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(quote.subtotal)}</dd></div>
+                {quote.discount > 0 && <div className="flex justify-between text-emerald-700"><dt>Desconto</dt><dd>- {money(quote.discount)}</dd></div>}
+                {fulfillment === 'delivery' && <div className="flex justify-between"><dt>Entrega</dt><dd>{quote.delivery_fee > 0 ? money(quote.delivery_fee) : 'Grátis'}</dd></div>}
+                <div className="flex justify-between border-t border-stone-200 pt-1.5 text-base font-semibold"><dt>Total</dt><dd>{money(quote.total)}</dd></div>
+              </> : quoteError ? (
+                <p className="flex items-start gap-2 font-medium text-amber-900"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{quoteError}</p>
+              ) : <p className="text-stone-500">Calculando o total…</p>}
+            </dl>
+            {couponFailed && <button type="button" className="text-sm font-medium underline" onClick={() => { setAppliedCoupon(''); setCoupon('') }}>Remover cupom</button>}
+            {quoteError && /mínimo/i.test(quoteError) && <button type="button" className="text-sm font-medium underline" onClick={onClose}>Adicionar mais itens</button>}
+          </section>
           <p className="text-center text-xs text-stone-500">Seu nome, WhatsApp e endereço são usados pelo estabelecimento apenas para preparar e entregar este pedido. Ao registrar, você concorda com os <a href="/termos" target="_blank" rel="noopener" className="underline">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener" className="underline">Política de Privacidade</a>.</p>
         </form>
       )}
