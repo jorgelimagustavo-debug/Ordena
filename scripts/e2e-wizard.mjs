@@ -150,6 +150,7 @@ await prev.getByRole('radio', { name: 'Retirada' }).click()
 await prev.getByText('Prévia: publique a loja para receber pedidos.').waitFor()
 await prev.getByRole('dialog').getByText('Total', { exact: true }).waitFor({ timeout: 15000 })
 await prev.getByRole('dialog').locator('dl[aria-busy="false"]').waitFor({ timeout: 15000 }) // cotação da retirada concluída
+await prev.getByRole('dialog').locator('dl').filter({ hasText: /Total\s*R\$\s42,00/ }).waitFor({ timeout: 10000 }).catch(() => {}) // a troca para retirada pode chegar depois da 1ª cotação
 ok('na prévia o servidor calcula o total (R$ 42,00)', /Total\s*R\$\s42,00/.test(await prev.getByRole('dialog').locator('dl').innerText()), await prev.getByRole('dialog').locator('dl').innerText())
 ok('na prévia o botão de pedido fica desativado', await prev.getByRole('button', { name: 'Registrar pedido' }).isDisabled())
 await prev.screenshot({ path: `${OUT}/06-previa-equipe.png` })
