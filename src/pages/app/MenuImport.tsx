@@ -365,7 +365,7 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
         })}
       </ul>
 
-      <div className="sticky bottom-3 z-20 space-y-2 rounded-2xl border border-stone-200 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur">
+      <div className="sticky bottom-[calc(var(--panel-bottom,0px)+0.75rem)] z-20 space-y-2 rounded-2xl border border-stone-200 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur">
         <Checkbox label={<>Mostrar os novos produtos na loja agora{preparing && <span className="text-stone-500"> (a loja ainda está em preparação)</span>}</>} checked={activate} onChange={setActivate} />
         {blockers.length > 0 && (
           <p className="flex items-start gap-1.5 text-xs font-medium text-amber-900">

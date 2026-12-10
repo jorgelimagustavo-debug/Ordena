@@ -32,6 +32,8 @@ await page.route(`${SB}/**`, async (route) => {
   if (p.endsWith('/rpc/get_my_context')) return json({ user_id: 'u1', platform_role: null, memberships: [{ tenant_id: TID, slug: 'qa-pizzaria', name: 'QA Pizzaria', tenant_status: 'active', is_test: true, role_key: 'owner', role_name: 'Proprietário', base_role: 'owner', member_id: 'm1' }] })
   if (p.endsWith('/rpc/get_my_entitlements')) return json([])
   if (p.endsWith('/rpc/get_my_permissions')) return json(['settings.view', 'settings.edit', 'dashboard.view'])
+  // prévia completa só para a equipe da loja; aqui a sessão simulada não é da equipe
+  if (p.endsWith('/rpc/get_storefront_preview')) return json(null)
   if (p.endsWith('/rpc/get_storefront')) return json({ preparing: true, tenant: { slug: 'qa-nova', name: 'Loja Nova QA', is_test: true } })
   if (p.endsWith('/feature_catalog') || p.endsWith('/permissions')) return json([])
   if (p.endsWith('/tenants')) return json({ name: 'Pizzaria do João' })
@@ -98,8 +100,9 @@ await page.getByRole('button', { name: 'Cancelar' }).click()
 // restaurar padrão
 settings = { ...settings, welcome_message: 'Texto meu' , welcome_message_hash: 'v1:00000000' }
 await page.reload(); await page.getByText('Personalizada', { exact: true }).waitFor()
-page.once('dialog', (d) => d.accept())
 await page.getByRole('button', { name: 'Restaurar padrão' }).click()
+// confirmação própria (Fase C) no lugar do window.confirm
+await page.getByRole('alertdialog').getByRole('button', { name: 'Restaurar padrão' }).click()
 await page.getByText('Automática', { exact: true }).waitFor()
 ok('restaurar padrão', updates.at(-1)?.body.welcome_message === null)
 

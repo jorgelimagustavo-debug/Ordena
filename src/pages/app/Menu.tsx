@@ -262,7 +262,7 @@ function MenuInner() {
         )
       })}
       {canEdit && sel.size > 0 && (
-        <div role="toolbar" aria-label="Ações em massa" className="sticky bottom-3 z-20 rounded-2xl border border-stone-200 bg-white p-3 shadow-lg">
+        <div role="toolbar" aria-label="Ações em massa" className="sticky bottom-[calc(var(--panel-bottom,0px)+0.75rem)] z-20 rounded-2xl border border-stone-200 bg-white p-3 shadow-lg">
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="text-sm font-semibold" aria-live="polite">{sel.size} selecionado(s)</p>
             <button type="button" className="-my-2 flex min-h-10 items-center gap-1 text-sm text-stone-600 hover:text-stone-900" onClick={() => setSel(new Set())}>

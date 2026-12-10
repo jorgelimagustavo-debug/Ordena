@@ -229,6 +229,25 @@ export function Modal({ open, onClose, title, children, footer, wide }:
   )
 }
 
+/** Gaveta lateral (menu no celular/tablet): mesmo comportamento do Modal — foco preso, Esc, foco devolvido. */
+export function Drawer({ open, onClose, title, children, closeLabel = 'Fechar', className }:
+  { open: boolean; onClose: () => void; title: string; children: ReactNode; closeLabel?: string; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const closeRef = useDialog(open, ref, onClose)
+  if (!open) return null
+  return (
+    <div className="ui-overlay fixed inset-0 z-50 bg-black/40" onMouseDown={(e) => { if (e.target === e.currentTarget) closeRef.current() }}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal aria-label={title} onMouseDown={(e) => e.stopPropagation()}
+        className={cn('ui-drawer relative flex h-full w-[min(20rem,86vw)] flex-col shadow-e3 outline-none', className ?? 'bg-white')}>
+        <button type="button" onClick={() => closeRef.current()} aria-label={closeLabel}
+          className="absolute right-2 top-[max(0.5rem,env(safe-area-inset-top))] z-10 grid size-11 place-items-center rounded-control text-current opacity-70 hover:bg-black/5 hover:opacity-100">
+          <X className="size-5" aria-hidden /></button>
+        {children}
+      </div>
+    </div>
+  )
+}
+
 // ---- Confirmação própria (substitui window.confirm) --------------------------
 export interface ConfirmOptions {
   message: ReactNode

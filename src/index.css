@@ -109,4 +109,6 @@ html {
 .ui-skeleton { animation: ui-shimmer 1.4s ease-in-out infinite }
 @keyframes ui-dialog-in { from { transform: scale(0.97); opacity: 0 } }
 @media (min-width: 40rem) { .ui-sheet { animation-name: ui-dialog-in } }
-@media (prefers-reduced-motion: reduce) { .ui-overlay, .ui-sheet, .ui-pop, .ui-skeleton { animation: none } }
+@keyframes ui-drawer-in { from { transform: translateX(-100%) } }
+.ui-drawer { animation: ui-drawer-in var(--duration-base) var(--ease-ordena) }
+@media (prefers-reduced-motion: reduce) { .ui-overlay, .ui-sheet, .ui-pop, .ui-skeleton, .ui-drawer { animation: none } }

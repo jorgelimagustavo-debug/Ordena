@@ -1,10 +1,12 @@
-import { NavLink, Outlet, Link } from 'react-router-dom'
-import { Building2, FlaskConical, Gauge, Layers, ScrollText, Settings } from 'lucide-react'
+import { Outlet, Link } from 'react-router-dom'
+import { Building2, FlaskConical, Gauge, Layers, LogOut, ScrollText, Settings, Store } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { ActionProvider } from '@/components/gates'
-import { cn } from '@/components/ui'
-import { Logo } from '@/components/Logo'
+import { Logo, LogoMark } from '@/components/Logo'
+import { PanelShell } from '@/components/PanelShell'
 
+// Mesma estrutura do painel do estabelecimento (Fase D): barra lateral no desktop, trilho no tablet,
+// atalhos + gaveta no celular. Tom escuro para distinguir o ambiente da plataforma.
 const ITEMS = [
   { to: '/master', label: 'Indicadores', icon: Gauge, end: true },
   { to: '/master/estabelecimentos', label: 'Estabelecimentos', icon: Building2 },
@@ -15,21 +17,25 @@ const ITEMS = [
 ]
 
 export default function MasterShell() {
-  const { ctx, signOut } = useAuth()
+  const { ctx, session, signOut } = useAuth()
+  const role = ctx?.platform_role === 'platform_owner' ? 'Platform Owner' : 'Platform Admin'
+  const badge = <span className="rounded bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold tracking-[0.2em] text-white">MASTER</span>
   return (
-    <div className="min-h-dvh bg-stone-50">
-      <header className="border-b border-stone-800 bg-stone-900 text-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link to="/master" className="inline-flex items-center gap-2"><Logo tone="dark" size="sm" /><span className="rounded bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold tracking-[0.2em] text-white">MASTER</span></Link>
-          <nav aria-label="Menu MASTER" className="flex flex-1 flex-wrap gap-1 text-sm">
-            {ITEMS.map((i) => <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => cn('flex items-center gap-1.5 rounded-md px-2.5 py-1.5', isActive ? 'bg-white/15' : 'text-stone-300 hover:text-white')}><i.icon className="size-4" />{i.label}</NavLink>)}
-          </nav>
-          <span className="text-xs text-stone-400">{ctx?.platform_role === 'platform_owner' ? 'Platform Owner' : 'Platform Admin'}</span>
-          <Link to="/app" className="text-xs text-stone-300 hover:text-white">Estabelecimentos</Link>
-          <button onClick={signOut} className="text-xs text-stone-300 hover:text-white">Sair</button>
-        </div>
-      </header>
-      <main className="mx-auto max-w-7xl p-4 sm:p-6"><ActionProvider><Outlet /></ActionProvider></main>
-    </div>
+    <PanelShell tone="dark" navLabel="Menu MASTER" title="Painel MASTER" subtitle={role}
+      groups={[{ label: 'Plataforma', items: ITEMS }]}
+      shortcuts={ITEMS.slice(0, 4)}
+      brand={
+        <div className="px-4 py-4">
+          <Link to="/master" className="-my-2 inline-flex min-h-11 items-center gap-2"><Logo tone="dark" size="sm" />{badge}</Link>
+          <p className="mt-1 text-xs text-stone-400">{role}</p>
+          {session?.user.email && <p className="truncate text-xs text-stone-500" title={session.user.email}>{session.user.email}</p>}
+        </div>}
+      brandCompact={<Link to="/master" aria-label="Painel MASTER" className="grid size-11 place-items-center"><LogoMark tone="dark" className="h-6" /></Link>}
+      footer={[
+        { label: 'Estabelecimentos (painel)', icon: Store, to: '/app' },
+        { label: 'Sair', icon: LogOut, onClick: signOut },
+      ]}>
+      <ActionProvider><Outlet /></ActionProvider>
+    </PanelShell>
   )
 }
