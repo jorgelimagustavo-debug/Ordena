@@ -69,7 +69,11 @@ function Inner() {
     const ch = supabase.channel(`resumo-${tid}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `tenant_id=eq.${tid}` }, () => {
         clearTimeout(timer); timer = setTimeout(() => reloadRef.current(), 800)
-      }).subscribe()
+      })
+      // a escuta só vale depois do "Subscribed to PostgreSQL": recarrega uma vez nesse momento para não perder
+      // mudanças feitas entre a primeira leitura e a assinatura ficar ativa
+      .on('system', {}, (p: { extension?: string; status?: string }) => { if (p?.extension === 'postgres_changes' && p.status === 'ok') reloadRef.current() })
+      .subscribe()
     return () => { clearTimeout(timer); supabase.removeChannel(ch) }
   }, [tid])
 

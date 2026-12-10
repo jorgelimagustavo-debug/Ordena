@@ -61,6 +61,8 @@ function MenuInner() {
   const [cat, setCat] = useState<Partial<Category> | null>(null)
   const [prod, setProd] = useState<Partial<Product> | null>(null)
   const [groups, setGroups] = useState<Group[]>([])
+  // adicionais do produto aberto: enquanto não chegam do servidor, nada de editar ou salvar (salvar substitui o conjunto)
+  const [groupsState, setGroupsState] = useState<'loading' | 'ready' | 'error'>('ready')
   const [uploading, setUploading] = useState(false)
   // identifica o formulário aberto: um envio que termina depois de fechar/trocar de produto é ignorado
   const formSeq = useRef(0)
@@ -137,20 +139,24 @@ function MenuInner() {
     if (r) { setCat(null); cats.reload(); t.reload() }
   }
   async function delCat(c: Category) {
-    if (!confirmAction(`Excluir a categoria "${c.name}"? Os produtos ficarão sem categoria.`)) return
+    if (!(await confirmAction({ title: `Excluir a categoria "${c.name}"?`, message: 'Os produtos ficarão sem categoria.', confirmLabel: 'Excluir categoria', tone: 'danger' }))) return
     await run(() => supabase.from('categories').delete().eq('id', c.id), 'Categoria excluída'); cats.reload(); prods.reload(); t.reload()
   }
   async function openProduct(p: Partial<Product>) {
     const seq = ++formSeq.current
-    setProd(p); setUploading(false); setGroupError(null)
+    setProd(p); setUploading(false); setGroupError(null); setGroups([])
     if (p.id) {
-      const { data } = await supabase.from('product_addon_groups').select('id, name, min_select, max_select, product_addons(id, name, price, is_active)').eq('product_id', p.id).order('sort_order')
-      if (seq === formSeq.current) setGroups(withKeys((data ?? []) as Group[]))
-    } else setGroups([])
+      setGroupsState('loading')
+      const { data, error } = await supabase.from('product_addon_groups').select('id, name, min_select, max_select, product_addons(id, name, price, is_active)').eq('product_id', p.id).order('sort_order')
+      if (seq !== formSeq.current) return
+      if (error) { setGroupsState('error'); return }
+      setGroups(withKeys((data ?? []) as Group[])); setGroupsState('ready')
+    } else setGroupsState('ready')
   }
   function closeProduct() { formSeq.current++; setProd(null); setUploading(false) }
   async function saveProduct() {
     if (!prod?.name) return
+    if (groupsState !== 'ready') return toast('Aguarde: os adicionais deste produto ainda não foram carregados.', 'error')
     const problem = groupProblem(groups)
     setGroupError(problem)
     if (problem) return toast(problem, 'error')
@@ -176,7 +182,7 @@ function MenuInner() {
     toast('Produto salvo'); closeProduct(); prods.reload(); t.reload()
   }
   async function delProduct(p: Product) {
-    if (!confirmAction(`Excluir "${p.name}" de vez? Pedidos antigos continuam com o histórico.\n\nPara só tirar da loja (e poder voltar depois), cancele e use "Desativar".`)) return
+    if (!(await confirmAction({ title: `Excluir "${p.name}" de vez?`, message: 'Pedidos antigos continuam com o histórico.\n\nPara só tirar da loja (e poder voltar depois), cancele e use "Desativar".', confirmLabel: 'Excluir produto', tone: 'danger' }))) return
     await run(() => supabase.from('products').delete().eq('id', p.id), 'Produto excluído'); toggle([p.id], false); prods.reload(); t.reload()
   }
   async function onImage(input: HTMLInputElement) {
@@ -284,7 +290,7 @@ function MenuInner() {
         </Modal>
       )}
       {prod && (
-        <Modal open wide onClose={closeProduct} title={prod.id ? 'Editar produto' : 'Novo produto'} footer={<Button onClick={saveProduct} disabled={uploading}>Salvar</Button>}>
+        <Modal open wide onClose={closeProduct} title={prod.id ? 'Editar produto' : 'Novo produto'} footer={<Button onClick={saveProduct} disabled={uploading || groupsState !== 'ready'}>Salvar</Button>}>
           <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
             <div className="space-y-3">
               <Field label="Nome"><Input value={prod.name ?? ''} onChange={(e) => setProd((cur) => ({ ...cur, name: e.target.value }))} /></Field>
@@ -309,12 +315,14 @@ function MenuInner() {
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Adicionais e tamanhos</h3>
               <span className="flex gap-1">
-                <Button variant="ghost" disabled={groups.some((g) => g.name.trim().toLowerCase() === SIZE_PRESET.name.toLowerCase())}
+                <Button variant="ghost" disabled={groupsState !== 'ready' || groups.some((g) => g.name.trim().toLowerCase() === SIZE_PRESET.name.toLowerCase())}
                   onClick={() => setGroups((gs) => [{ key: newKey(), name: SIZE_PRESET.name, min_select: SIZE_PRESET.min_select, max_select: SIZE_PRESET.max_select,
                     product_addons: SIZE_PRESET.options.map((name) => ({ ...emptyAddon(), name })) }, ...gs])}><Ruler className="size-4" />Tamanhos</Button>
-                <Button variant="ghost" onClick={() => setGroups((gs) => [...gs, { key: newKey(), name: '', min_select: 0, max_select: 1, product_addons: [emptyAddon()] }])}><Plus className="size-4" />Grupo</Button>
+                <Button variant="ghost" disabled={groupsState !== 'ready'} onClick={() => setGroups((gs) => [...gs, { key: newKey(), name: '', min_select: 0, max_select: 1, product_addons: [emptyAddon()] }])}><Plus className="size-4" />Grupo</Button>
               </span></div>
             {groups.some((g) => g.name === SIZE_PRESET.name) && <p className="mt-1 text-xs text-stone-500">Tamanhos: o cliente escolhe 1. O preço de cada tamanho é somado ao preço do produto (ex.: produto R$ 30,00 e Grande + R$ 10,00 = R$ 40,00). Renomeie ou remova as opções como quiser.</p>}
+            {groupsState === 'loading' && <p role="status" className="mt-2 flex items-center gap-2 text-sm text-stone-500"><Loader2 className="size-4 animate-spin" />Carregando adicionais…</p>}
+            {groupsState === 'error' && <p role="alert" className="mt-2 rounded-lg bg-red-50 p-2 text-sm text-red-700">Não foi possível carregar os adicionais deste produto. Feche e abra de novo para editar.</p>}
             {groupError && <p role="alert" className="mt-2 rounded-lg bg-red-50 p-2 text-sm text-red-700">{groupError}</p>}
             {groups.map((g, gi) => (
               <div key={g.key ?? gi} className="mt-2 space-y-2 rounded-lg border border-stone-200 p-3">

@@ -80,7 +80,7 @@ function Inner() {
               <td className="px-3 py-2">{m.status === 'active' ? <Badge tone="green">ativo</Badge> : <Badge tone="red">revogado</Badge>}</td>
               <td className="px-3 py-2 text-xs">{dateTime(m.created_at)}</td>
               <td className="px-3 py-2 text-right">{canManage && !m.is_owner && (m.status === 'active'
-                ? <Button variant="ghost" onClick={async () => { if (confirmAction('Revogar o acesso deste funcionário? Ele perde o acesso imediatamente.')) { await run(() => supabase.rpc('update_member', { p_member: m.id, p_status: 'revoked' }), 'Acesso revogado'); members.reload(); t.reload() } }}>Revogar</Button>
+                ? <Button variant="ghost" onClick={async () => { if (await confirmAction({ title: 'Revogar acesso?', message: 'O funcionário perde o acesso ao painel imediatamente.', confirmLabel: 'Revogar acesso', tone: 'danger' })) { await run(() => supabase.rpc('update_member', { p_member: m.id, p_status: 'revoked' }), 'Acesso revogado'); members.reload(); t.reload() } }}>Revogar</Button>
                 : <Button variant="ghost" onClick={async () => { await run(() => supabase.rpc('update_member', { p_member: m.id, p_status: 'active' }), 'Acesso reativado'); members.reload(); t.reload() }}>Reativar</Button>)}</td>
             </tr>
           ))}

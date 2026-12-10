@@ -250,7 +250,7 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
     if (r) { setResult(r); t.reload() } else { loadSummary(); items.reload() }
   }
   async function cancel() {
-    if (!confirmAction('Cancelar esta importação? Nada será adicionado ao cardápio.')) return
+    if (!(await confirmAction({ title: 'Cancelar esta importação?', message: 'Nada será adicionado ao cardápio.', confirmLabel: 'Cancelar importação', cancelLabel: 'Voltar', tone: 'danger' }))) return
     const r = await run(() => supabase.rpc('cancel_menu_import', { p_import: importId }), 'Importação cancelada')
     if (r) onClose()
   }

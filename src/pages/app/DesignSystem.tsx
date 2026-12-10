@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Check, Info, XCircle } from 'lucide-react'
-import { Badge, Button, Card, Checkbox, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Stat, Table, Textarea, cn, useToast } from '@/components/ui'
+import { AlertTriangle, Check, Copy, Info, Pencil, Plus, Printer, Search, Trash2, XCircle } from 'lucide-react'
+import { Alert, Badge, Button, ButtonLink, Card, Checkbox, confirmAction, Empty, Field, IconButton, Input, Menu, Modal, PageHeader,
+  SegmentedControl, Select, Skeleton, SkeletonList, Spinner, Stat, Table, Textarea, cn, useToast } from '@/components/ui'
 import { Logo, LogoMark } from '@/components/Logo'
 
 /*
@@ -65,6 +66,9 @@ export default function DesignSystem() {
   const toast = useToast()
   const [modal, setModal] = useState(false)
   const [check, setCheck] = useState(true)
+  const [seg, setSeg] = useState<'dia' | 'turno'>('dia')
+  const [alertOpen, setAlertOpen] = useState(true)
+  const [answer, setAnswer] = useState('—')
   useEffect(() => { document.title = 'Design System · ORDENA' }, [])
 
   return (
@@ -169,6 +173,18 @@ export default function DesignSystem() {
           <Button disabled>Desabilitado</Button>
           <button type="button" className="rounded-control bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700">CTA público</button>
         </div>
+        <div className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-surface p-4">
+          <IconButton label="Imprimir (exemplo)" icon={Printer} variant="secondary" />
+          <IconButton label="Editar (exemplo)" icon={Pencil} />
+          <ButtonLink to="." variant="secondary">Link com cara de botão</ButtonLink>
+          <SegmentedControl label="Período (exemplo)" value={seg} onChange={setSeg} options={[{ value: 'dia', label: 'Dia inteiro' }, { value: 'turno', label: 'Turno' }]} />
+          <Menu label="Mais ações (exemplo)" items={[
+            { label: 'Duplicar', icon: Copy, onSelect: () => toast('Duplicar (exemplo)', 'info') },
+            { label: 'Editar', icon: Pencil, onSelect: () => toast('Editar (exemplo)', 'info') },
+            { label: 'Excluir', icon: Trash2, danger: true, onSelect: () => toast('Excluir (exemplo)', 'warning') },
+          ]} />
+          <Menu label="Ações (exemplo)" trigger={<>Ações</>} align="start" items={[{ label: 'Opção A', onSelect: () => {} }, { label: 'Opção indisponível', disabled: true, onSelect: () => {} }]} />
+        </div>
       </Section>
 
       <Section title="Selos, cartões e números">
@@ -178,25 +194,52 @@ export default function DesignSystem() {
           <Card title="Cartão com título" actions={<Button variant="ghost" className="px-2 py-1">Ação</Button>}>
             <p className="text-sm text-muted">Conteúdo do cartão.</p>
           </Card>
-          <Empty title="Nada por aqui ainda">Estado vazio de exemplo.</Empty>
+          <Empty title="Nada por aqui ainda" icon={Search} action={<Button variant="secondary"><Plus className="size-4" />Criar o primeiro</Button>}>Explique o que aparece aqui e como começar.</Empty>
         </div>
         <Table head={['Coluna', 'Coluna', 'Valor']}>
           <tr><td className="px-3 py-2">Linha de exemplo</td><td className="px-3 py-2">—</td><td className="tabular px-3 py-2">—</td></tr>
         </Table>
       </Section>
 
-      <Section title="Retorno ao usuário">
+      <Section title="Avisos" note="Dentro da página. Com fechamento, o botão “Fechar aviso” fica sempre visível.">
+        <div className="space-y-2">
+          {alertOpen
+            ? <Alert tone="warning" title="Aviso de exemplo" onClose={() => setAlertOpen(false)}>Este aviso pode ser fechado.</Alert>
+            : <Button variant="ghost" onClick={() => setAlertOpen(true)}>Mostrar o aviso de novo</Button>}
+          <Alert tone="success">Tudo certo (exemplo).</Alert>
+          <Alert tone="info" title="Informação">Texto de apoio (exemplo).</Alert>
+          <Alert tone="danger" title="Algo deu errado">Mensagem de erro de exemplo.</Alert>
+        </div>
+      </Section>
+
+      <Section title="Retorno ao usuário" note="Toasts com botão de fechar; diálogos prendem o foco (Tab), fecham com Esc e devolvem o foco a quem abriu.">
         <div className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-surface p-4">
-          <Button variant="secondary" onClick={() => toast('Aviso de sucesso de exemplo')}>Mostrar toast</Button>
+          <Button variant="secondary" onClick={() => toast('Aviso de sucesso de exemplo')}>Toast de sucesso</Button>
+          <Button variant="secondary" onClick={() => toast('Aviso de atenção de exemplo', 'warning')}>Toast de atenção</Button>
           <Button variant="secondary" onClick={() => toast('Aviso de erro de exemplo', 'error')}>Toast de erro</Button>
           <Button variant="secondary" onClick={() => setModal(true)}>Abrir modal</Button>
-          <Spinner label="Carregando (exemplo)" />
+          <Button variant="secondary" onClick={async () => setAnswer(await confirmAction({ title: 'Confirmar exemplo?', message: 'Nada é salvo.', confirmLabel: 'Confirmar' }) ? 'confirmado' : 'cancelado')}>Confirmar</Button>
+          <Button variant="danger" onClick={async () => setAnswer(await confirmAction({ title: 'Excluir exemplo?', message: 'Ação destrutiva de exemplo: o foco começa em “Cancelar”.', confirmLabel: 'Excluir', tone: 'danger' }) ? 'confirmado' : 'cancelado')}>Excluir</Button>
+          <span className="text-sm text-muted" aria-live="polite">Resposta: <strong data-testid="ds-answer">{answer}</strong></span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-2 rounded-card border border-line bg-surface p-4">
+            <p className="text-caption text-muted">Esqueleto (lista carregando)</p>
+            <SkeletonList rows={3} label="Carregando exemplo" />
+          </div>
+          <div className="space-y-3 rounded-card border border-line bg-surface p-4">
+            <p className="text-caption text-muted">Esqueleto (números) e spinner</p>
+            <div className="grid grid-cols-2 gap-2"><Skeleton className="h-16" /><Skeleton className="h-16" /></div>
+            <Spinner label="Carregando (exemplo)" />
+            <Button loading>Salvando</Button>
+          </div>
         </div>
       </Section>
 
       <Modal open={modal} onClose={() => setModal(false)} title="Modal de exemplo"
         footer={<><Button variant="secondary" onClick={() => setModal(false)}>Cancelar</Button><Button onClick={() => setModal(false)}>Confirmar</Button></>}>
         <p className="text-sm text-muted">Conteúdo ilustrativo. Nada é salvo.</p>
+        <Field label="Campo dentro do modal"><Input placeholder="Tab circula dentro do diálogo" /></Field>
       </Modal>
     </div>
   )

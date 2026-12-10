@@ -45,7 +45,7 @@ function Inner() {
               <td className="tabular px-3 py-2">{money(c.price)}</td><td className="px-3 py-2">{c.is_active ? <Badge tone="green">ativo</Badge> : <Badge>inativo</Badge>}</td>
               <td className="px-3 py-2 text-right">{t.can('combos.manage') && <>
                 <Button variant="ghost" onClick={() => { setEdit(c); setItems(c.combo_items) }}>Editar</Button>
-                <Button variant="ghost" aria-label="Excluir" onClick={async () => { if (confirmAction('Excluir combo?')) { await run(() => supabase.from('combos').delete().eq('id', c.id), 'Excluído'); combos.reload() } }}><Trash2 className="size-4" /></Button></>}</td></tr>
+                <Button variant="ghost" aria-label="Excluir" onClick={async () => { if (await confirmAction({ title: 'Excluir combo?', message: 'O combo sai da loja. Pedidos antigos continuam com o histórico.', confirmLabel: 'Excluir', tone: 'danger' })) { await run(() => supabase.from('combos').delete().eq('id', c.id), 'Excluído'); combos.reload() } }}><Trash2 className="size-4" /></Button></>}</td></tr>
           ))}
         </Table>
       )}

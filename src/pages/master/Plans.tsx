@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useData } from '@/lib/useData'
 import { dateTime, money } from '@/lib/format'
-import { Badge, Button, Card, Checkbox, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, useToast } from '@/components/ui'
+import { Badge, Button, Card, Checkbox, confirmAction, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, useToast } from '@/components/ui'
 import { useAction } from '@/components/gates'
 import { errorMessage } from '@/lib/errors'
 
@@ -168,13 +168,13 @@ function VersionEditor({ plan, version, catalog, ents, subscribers, onChanged, o
     } catch (e) { toast(errorMessage(e), 'error') } finally { setSaving(false) }
   }
   async function publish() {
-    if (!window.confirm(`Publicar ${plan.name} v${version.version}? Depois de publicada a versão não pode ser alterada, e ela passa a ser a versão vendida para novos clientes. Assinantes atuais continuam na versão deles.`)) return
+    if (!(await confirmAction({ title: `Publicar ${plan.name} v${version.version}?`, message: 'Depois de publicada a versão não pode ser alterada, e ela passa a ser a versão vendida para novos clientes. Assinantes atuais continuam na versão deles.', confirmLabel: 'Publicar versão' }))) return
     await save()
     const r = await run(() => supabase.rpc('admin_publish_plan_version', { p_version: version.id }), 'Versão publicada')
     if (r !== undefined) onChanged()
   }
   async function discard() {
-    if (!window.confirm('Excluir este rascunho?')) return
+    if (!(await confirmAction({ title: 'Excluir este rascunho?', message: 'O rascunho desta versão será apagado. Versões publicadas não são afetadas.', confirmLabel: 'Excluir rascunho', tone: 'danger' }))) return
     const r = await run(() => supabase.from('plan_versions').delete().eq('id', version.id), 'Rascunho excluído')
     if (r !== undefined) onChanged()
   }
@@ -201,7 +201,7 @@ function VersionEditor({ plan, version, catalog, ents, subscribers, onChanged, o
                 <input type="checkbox" className="accent-stone-900" checked={r.enabled} onChange={(e) => set({ enabled: e.target.checked })} aria-label={f.name} />
                 <span className="flex-1" title={f.description ?? f.key}>{f.name} <span className="text-xs text-stone-400">{f.key}</span></span>
                 {f.kind === 'limit' && <Input className="w-24" type="number" min={0} placeholder="∞" value={r.limit} onChange={(e) => set({ limit: e.target.value })} disabled={!r.enabled || !draft} aria-label={`Limite ${f.name}`} />}
-                {f.kind === 'feature' && (r.config || draft) && <Input className="w-36 text-xs" placeholder='config {"level":…}' value={r.config} onChange={(e) => set({ config: e.target.value })} aria-label={`Config ${f.name}`} />}
+                {f.kind === 'feature' && (r.config || draft) && <Input className="w-36 sm:text-xs" placeholder='config {"level":…}' value={r.config} onChange={(e) => set({ config: e.target.value })} aria-label={`Config ${f.name}`} />}
               </div>
             ) })}
         </div>

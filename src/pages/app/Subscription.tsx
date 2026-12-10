@@ -192,7 +192,7 @@ function Inner() {
       {cancelOpen && (
         <Modal open onClose={() => setCancelOpen(false)} title="Cancelar assinatura"
           footer={<><Button variant="secondary" onClick={() => setCancelOpen(false)}>Manter assinatura</Button>
-            <Button variant="danger" onClick={async () => { if (!confirmAction('Confirmar cancelamento?')) return; await run(() => supabase.rpc('cancel_subscription', { p_tenant: tid, p_reason: reason }), 'Cancelamento registrado'); setCancelOpen(false); refreshRef.current() }}>Cancelar assinatura</Button></>}>
+            <Button variant="danger" onClick={async () => { if (!(await confirmAction({ title: 'Cancelar a assinatura?', message: 'O cancelamento será registrado agora.', confirmLabel: 'Cancelar assinatura', cancelLabel: 'Voltar', tone: 'danger' }))) return; await run(() => supabase.rpc('cancel_subscription', { p_tenant: tid, p_reason: reason }), 'Cancelamento registrado'); setCancelOpen(false); refreshRef.current() }}>Cancelar assinatura</Button></>}>
           <p className="text-sm">Em assinaturas pagas, o acesso continua até o fim do período já pago. Em teste, o cancelamento é imediato. Seus dados não são apagados.</p>
           <Textarea placeholder="Conte o motivo (opcional)" value={reason} onChange={(e) => setReason(e.target.value)} />
         </Modal>

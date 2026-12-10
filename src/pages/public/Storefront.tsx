@@ -568,16 +568,22 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
   const itemsKey = JSON.stringify(items)
   const count = cart.reduce((n, l) => n + l.quantity, 0)
 
+  // entrega com regiões cadastradas exige a região: sem ela o servidor sempre recusa a cotação,
+  // então mostramos o mesmo aviso sem fazer a chamada (antes gerava um 400 a cada abertura do checkout)
+  const needsZone = fulfillment === 'delivery' && store.delivery_zones.length > 0 && !zone
   useEffect(() => {
     if (cart.length === 0) return
+    if (needsZone) { setQuote(null); setQuoteError('Selecione a região de entrega'); setQuoting(false); return }
     setQuoting(true)
+    let current = true // resposta de uma cotação antiga (ex.: entrega → retirada) nunca sobrescreve a nova
     const t = setTimeout(async () => {
       const { data, error } = await supabase.rpc('quote_order', { p_slug: store.tenant.slug, p_items: items, p_fulfillment: fulfillment,
         p_zone_id: zone || null, p_coupon_code: appliedCoupon || null })
+      if (!current) return
       if (error) { setQuote(null); setQuoteError(errorMessage(error)) } else { setQuote(data as Quote); setQuoteError('') }
       setQuoting(false)
     }, 250)
-    return () => clearTimeout(t)
+    return () => { current = false; clearTimeout(t) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemsKey, fulfillment, zone, appliedCoupon, store.tenant.slug])
 

@@ -156,8 +156,8 @@ function Inner() {
               {canEdit && <Button variant="secondary" onClick={() => setEditing(current)}><Pencil className="size-4" />Editar</Button>}
               <Button onClick={() => copy(current, 'Mensagem')}><Copy className="size-4" />Copiar</Button>
               {canEdit && custom !== null && (
-                <Button variant="secondary" disabled={saving} onClick={() => {
-                  if (confirmAction('Descartar sua edição e voltar à mensagem gerada com os dados da loja?')) void save(null, null).then((ok) => ok && toast('Modelo padrão restaurado'))
+                <Button variant="secondary" disabled={saving} onClick={async () => {
+                  if (await confirmAction({ title: 'Restaurar o modelo padrão?', message: 'Sua edição será descartada e a mensagem volta a ser gerada com os dados da loja.', confirmLabel: 'Restaurar padrão' })) void save(null, null).then((ok) => ok && toast('Modelo padrão restaurado'))
                 }}><RotateCcw className="size-4" />Restaurar padrão</Button>
               )}
             </div>

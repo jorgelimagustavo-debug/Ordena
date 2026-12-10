@@ -78,7 +78,7 @@ function Inner() {
               <td className="whitespace-nowrap px-3 py-2 text-right">{!x.order_id && <>
                 {x.status === 'pending' && t.can('financial.confirm') && <Button variant="ghost" onClick={async () => { await run(() => supabase.rpc('confirm_financial_transaction', { p_id: x.id }), 'Confirmado'); refresh() }}>Confirmar</Button>}
                 {t.can('financial.edit') && <Button variant="ghost" onClick={() => setEdit(x)}>Editar</Button>}
-                {t.can('financial.delete') && <Button variant="ghost" onClick={async () => { if (confirmAction('Excluir lançamento?')) { await run(() => supabase.from('financial_transactions').delete().eq('id', x.id), 'Excluído'); refresh() } }}>Excluir</Button>}</>}</td></tr>)}
+                {t.can('financial.delete') && <Button variant="ghost" onClick={async () => { if (await confirmAction({ title: 'Excluir lançamento?', message: 'O lançamento sai do financeiro e dos totais do período.', confirmLabel: 'Excluir', tone: 'danger' })) { await run(() => supabase.from('financial_transactions').delete().eq('id', x.id), 'Excluído'); refresh() } }}>Excluir</Button>}</>}</td></tr>)}
           </Table>
         )}
       </Card>

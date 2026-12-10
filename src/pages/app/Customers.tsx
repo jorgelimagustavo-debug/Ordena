@@ -84,7 +84,7 @@ function Inner() {
             {c.tags.map((tg) => <Badge key={tg}>{tg}</Badge>)}</td><td className="px-3 py-2">+{c.phone}</td><td className="tabular px-3 py-2">{c.orders_count}</td>
             <td className="tabular px-3 py-2">{money(c.total_spent)}</td><td className="px-3 py-2">{date(c.last_order_at)}</td>
             <td className="px-3 py-2 text-right">{t.can('customers.edit') && <Button variant="ghost" onClick={() => setEdit(c)}>Editar</Button>}
-              {t.can('customers.delete') && <Button variant="ghost" onClick={async () => { if (confirmAction(`Excluir os dados de ${c.name}? (direito de exclusão — LGPD)\n\nO cadastro, endereços e histórico de contato serão apagados. Nos pedidos, nome, telefone, endereço e observações serão anonimizados; valores e itens ficam para a contabilidade. Não é possível desfazer.`)) { await run(() => supabase.rpc('erase_customer', { p_customer: c.id }), 'Dados do cliente excluídos'); list.reload() } }}>Excluir</Button>}</td></tr>)}
+              {t.can('customers.delete') && <Button variant="ghost" onClick={async () => { if (await confirmAction({ title: `Excluir os dados de ${c.name}?`, message: 'Direito de exclusão (LGPD).\n\nO cadastro, endereços e histórico de contato serão apagados. Nos pedidos, nome, telefone, endereço e observações serão anonimizados; valores e itens ficam para a contabilidade. Não é possível desfazer.', confirmLabel: 'Excluir dados', tone: 'danger' })) { await run(() => supabase.rpc('erase_customer', { p_customer: c.id }), 'Dados do cliente excluídos'); list.reload() } }}>Excluir</Button>}</td></tr>)}
         </Table>
       )}
       {edit && (

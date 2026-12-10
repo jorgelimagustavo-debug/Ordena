@@ -234,10 +234,13 @@ console.log('# Isolamento: outra conta não vê nem mexe no rascunho')
   const r4 = await sb.from('menu_import_items').update({ price: 0.01 }).eq('id', itemId).select('id'); ok('nem o dono escreve direto na tabela (só pelas funções)', !!r4.error || r4.data.length === 0) }
 { const r = await anonSb.from('menu_imports').select('id').limit(1); ok('visitante sem login não lê importações', !!r.error || r.data.length === 0) }
 
-acceptDialogs = true
 await page.getByRole('button', { name: 'Cancelar importação' }).click()
+// confirmação própria (alertdialog) no lugar do window.confirm
+{ const conf = page.getByRole('alertdialog')
+  await conf.waitFor({ timeout: 5000 })
+  ok('confirmação própria explica que nada será adicionado', (await conf.innerText()).includes('Nada será adicionado ao cardápio') && dialogs.length === 0, await conf.innerText())
+  await conf.getByRole('button', { name: 'Cancelar importação' }).click() }
 await page.getByText('Importação cancelada').first().waitFor({ timeout: 15000 })
-acceptDialogs = false
 ok('servidor: cancelada e nada criado', must(await sb.from('menu_imports').select('status').eq('id', imp2.id).single(), 'status').status === 'cancelled'
   && (await allProducts()).length === 7 && must(await sb.from('categories').select('id').eq('tenant_id', tid), 'cat').length === 3)
 ok('sem rascunho pendente na tela', !(await page.getByText('Aguardando sua revisão').isVisible()))

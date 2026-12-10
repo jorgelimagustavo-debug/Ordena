@@ -97,3 +97,16 @@ html {
 .sf-bump { animation: sf-bump 0.35s ease-out }
 .sf-rise { animation: sf-rise 0.2s ease-out }
 @media (prefers-reduced-motion: reduce) { .sf-bump, .sf-rise { animation: none } }
+
+/* Peças comuns (Fase C): entrada de diálogos, menus/toasts e esqueleto de carregamento. */
+@keyframes ui-fade { from { opacity: 0 } }
+@keyframes ui-sheet-up { from { transform: translateY(24px); opacity: 0.6 } }
+@keyframes ui-pop { from { transform: translateY(-4px) scale(0.98); opacity: 0 } }
+@keyframes ui-shimmer { 50% { opacity: 0.45 } }
+.ui-overlay { animation: ui-fade var(--duration-base) var(--ease-ordena) }
+.ui-sheet { animation: ui-sheet-up var(--duration-base) var(--ease-ordena) }
+.ui-pop { animation: ui-pop var(--duration-fast) var(--ease-ordena) }
+.ui-skeleton { animation: ui-shimmer 1.4s ease-in-out infinite }
+@keyframes ui-dialog-in { from { transform: scale(0.97); opacity: 0 } }
+@media (min-width: 40rem) { .ui-sheet { animation-name: ui-dialog-in } }
+@media (prefers-reduced-motion: reduce) { .ui-overlay, .ui-sheet, .ui-pop, .ui-skeleton { animation: none } }

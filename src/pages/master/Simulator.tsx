@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { useData } from '@/lib/useData'
 import { date, dateTime, money, SUB_STATUS } from '@/lib/format'
-import { Badge, Button, Card, Field, Input, PageHeader, Select, Spinner, Table, useToast } from '@/components/ui'
+import { Badge, Button, Card, confirmAction, Field, Input, PageHeader, Select, Spinner, Table, useToast } from '@/components/ui'
 import { useAction } from '@/components/gates'
 import type { TenantRow } from './Tenants'
 
@@ -80,7 +80,7 @@ function SimTenant({ tenantId, plans, onChanged, toast }: { tenantId: string; pl
     if (r) { note(`Produtos criados: ${r.created}${r.blocked ? ` · bloqueado pelo limite: ${r.message}` : ''}`); reload() }
   }
   async function reset() {
-    if (!window.confirm('Apagar pedidos, produtos, categorias, clientes, cupons e lançamentos deste estabelecimento de TESTE?')) return
+    if (!(await confirmAction({ title: 'Apagar dados de teste?', message: 'Apagar pedidos, produtos, categorias, clientes, cupons e lançamentos deste estabelecimento de TESTE?', confirmLabel: 'Apagar dados de teste', tone: 'danger' }))) return
     const r = await run(() => supabase.rpc('sim_reset_tenant', { p_tenant: tenantId }), 'Dados de teste apagados')
     if (r !== undefined) { note('Dados de teste apagados'); reload() }
   }
