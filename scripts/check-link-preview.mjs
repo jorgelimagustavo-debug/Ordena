@@ -28,7 +28,7 @@ const b = await chromium.launch(); const c = await b.newContext({ ...devices['iP
 const errs = []; p.on('pageerror', (e) => errs.push(e.message))
 const writes = []; p.on('request', (q) => { if (!['GET', 'OPTIONS'].includes(q.method()) && !/rpc\/(get_storefront|quote_order)/.test(q.url())) writes.push(q.url()) })
 await p.goto(BASE + '/morge'); await p.getByPlaceholder('O que você está procurando?').waitFor({ timeout: 20000 })
-ok('vitrine da morge abre no navegador', (await p.locator('header').innerText()).includes('Taxa de entrega R$'))
+ok('vitrine da morge abre no navegador', /Taxa de entrega (a partir de )?R\$/.test(await p.locator('header').innerText()))
 await p.goto(BASE + '/entrar'); await p.getByLabel('E-mail').waitFor({ timeout: 20000 }); ok('tela de login abre', true)
 ok('sem erros de JS e sem escritas', errs.length === 0 && writes.length === 0, errs.concat(writes).join(' | '))
 await b.close()

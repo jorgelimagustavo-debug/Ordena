@@ -354,3 +354,42 @@ Testes:
   referência ausente do menu.
 Lojas `qa-ds-a…f` e 6 contas `qa.ds.*` removidas após backup fora do repositório; 0 resíduos. `morge` com os mesmos
 hashes (configurações, loja, produtos, 3 pedidos, arquivos) e 0 escritas.
+
+**10/12/2026 — Design System, Fase C (peças comuns) (commit `b7eed73`, sem alteração no banco, RLS ou impressão).**
+Peças em `src/components/ui.tsx`, sobre os tokens da Fase B, com as mesmas exportações de antes:
+- campos com 16 px no celular (o iPhone não dá zoom ao tocar) e 14 px a partir de `sm`; foco laranja visível e borda
+  `line-strong`; erro em `danger`;
+- `Modal` acessível: foco preso (Tab/Shift+Tab), ESC fecha só o diálogo do topo, foco volta para quem abriu, rolagem
+  do fundo travada, animação que respeita "reduzir movimento";
+- `confirmAction`: confirmação própria (`alertdialog`) no lugar do `window.confirm`. As 11 confirmações nativas
+  (simulador, planos, equipe, assinatura, divulgação, financeiro, importação, categorias, produtos, combos, LGPD)
+  foram trocadas; em ações destrutivas o foco começa em "Cancelar". ESC ou clique fora = cancelar;
+- `Menu` (setas, Home/End, ESC), `SegmentedControl` (`aria-pressed`), `IconButton` (≥ 40 px, com nome),
+  `ButtonLink`, `Alert` com botão "Fechar aviso", `Skeleton`/`SkeletonList`, `Empty` com ícone, orientação e ação;
+- avisos (toasts) com botão de fechar, região "Notificações", erros anunciados de imediato e mantidos por 7 s.
+A página `/app/<loja>/design-system` mostra todas as peças, sem dados reais.
+Correções encontradas durante os testes (registradas com honestidade):
+- Cardápio: ao abrir um produto, os adicionais chegam do servidor depois. Se a pessoa clicasse em "Tamanhos"/"Grupo"
+  ou em Salvar antes disso, a resposta apagava o que foi adicionado, e um Salvar rápido podia apagar os adicionais
+  existentes (salvar substitui o conjunto). Agora a edição e o Salvar ficam bloqueados até a leitura terminar
+  ("Carregando adicionais…"); se a leitura falhar, nada é salvo;
+- Vitrine: sem região escolhida, o checkout não envia mais uma cotação de entrega que sempre voltava 400 (a mensagem
+  na tela é a mesma), e uma cotação antiga (ex.: entrega → retirada) não sobrescreve mais a nova;
+- Resumo do dia: recarrega uma vez quando a escuta em tempo real fica ativa. É uma medida defensiva: houve uma falha
+  intermitente local no "pago reflete no resumo", mas a causa não foi comprovada.
+E2E: novo `scripts/e2e-ui.mjs` (iPhone e desktop, sem escrita no banco); `e2e-menu`/`e2e-import` passaram a usar a
+confirmação própria (e checam o foco em "Cancelar"); `e2e-wizard` espera a cotação terminar antes de ler o total;
+`check-link-preview` aceita "Taxa de entrega a partir de R$" (a morge passou a ter regiões de entrega).
+Bundle principal 157,9 kB gzip (+2,7 kB) e CSS +0,6 kB gzip.
+Testes:
+- vitest 194, typecheck, `test:db` 606, `test:billing` 90/90, `test:ai`, `npm audit` 0, build;
+- E2E local: ui 70/70, shift 32/32, print 32/32, orders 34/34, import 62/62, storefront 57/57, menu 38/38 e wizard
+  29/29. Antes das correções acima, menu (36/38) e wizard (28/29) falhavam; storefront também falhou uma vez (56/57,
+  pelo 400) e shift (31/32);
+- E2E em ordenaapp.com.br: ui 70/70, shift 30/30, print 27/27, orders 34/34, storefront 57/57, menu 38/38,
+  import 62/62, wizard 30/30, prévia do link 21/21.
+Morge: entre 03:12 e 03:18 UTC a própria dona usou a loja (pedidos atualizados, 2 imagens, regiões de entrega e
+configurações; todas as ações auditadas foram feitas por uma conta membro, nenhuma por QA). Os novos hashes ficaram
+iguais antes e depois da limpeza, sem nenhuma escrita dos testes; `morge-check`: cardápio visível, 0 escritas.
+22 lojas de QA e 22 contas `qa.dsc.*` foram removidas após backup fora do repositório, com 0 resíduos. Backup do
+código anterior: `pre-fase-c-3afe788.bundle`.
