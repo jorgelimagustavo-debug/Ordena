@@ -393,3 +393,51 @@ configurações; todas as ações auditadas foram feitas por uma conta membro, n
 iguais antes e depois da limpeza, sem nenhuma escrita dos testes; `morge-check`: cardápio visível, 0 escritas.
 22 lojas de QA e 22 contas `qa.dsc.*` foram removidas após backup fora do repositório, com 0 resíduos. Backup do
 código anterior: `pre-fase-c-3afe788.bundle`.
+
+**10/12/2026 — Design System, Fase D (estrutura e navegação) (commit `97aa3fa`, sem alteração no banco, RLS ou impressão).**
+`src/components/PanelShell.tsx` é a estrutura comum ao painel do estabelecimento e ao MASTER, com uma única lista
+de navegação que muda conforme a largura:
+- **celular (< 768 px):** barra superior com o nome da loja e o perfil, mais uma barra de atalhos fixa embaixo
+  (até 4 itens + "Menu"). Prioridade: Início, Pedidos, Cardápio, Resumo; a Cozinha e as Minhas entregas entram para
+  quem não tem os anteriores. Itens bloqueados pelo plano não viram atalho. "Menu" abre a gaveta com o menu completo;
+- **tablet (768–1023 px, ex.: iPad em retrato):** trilho de ícones de 72 px. O nome continua sendo o nome do link
+  (leitores de tela) e aparece como dica. "Abrir menu completo" abre a gaveta. Antes, abaixo de 1024 px a navegação
+  sumia e só restava a gaveta;
+- **desktop (≥ 1024 px):** barra lateral completa. A página atual é rolada para dentro da lista, que é longa;
+- **gaveta (`Drawer` em `ui.tsx`):** usa o mesmo `useDialog` da Fase C (foco preso, Esc, foco devolvido, rolagem do
+  fundo travada). O "Fechar menu" tem 44 px e fica dentro do painel; antes o X ficava fora. Navegar fecha a gaveta;
+- **alvos de toque:** 44 px no celular, no tablet e na gaveta.
+Menu do estabelecimento nos 5 grupos aprovados na Fase A. Cada grupo é uma lista com nome acessível:
+- Operação: Pedidos, Resumo do dia, Cozinha, Entregas, Minhas entregas;
+- Cardápio: Cardápio, Combos, Estoque;
+- Vendas & Clientes: Promoções, Cupons, Clientes, CRM, WhatsApp e divulgação;
+- Financeiro & Relatórios: Financeiro, Relatórios, Análises;
+- Loja & Equipe: Configurar loja, Configurações, Equipe, Plano e assinatura.
+"Início" fica no topo, fora dos grupos. Rótulos, rotas, permissões, cadeado de plano e o nome "Menu do
+estabelecimento" são os mesmos de antes (contrato do `e2e-shift`).
+Correções:
+- Fundo da barra lateral: a coluna branca tinha a altura da janela e acabava ao rolar. Medido na página de
+  referência (1280×860): 860 px de coluna numa página de 3.473 px. Agora a coluna estica até o fim da página
+  (3.473/3.473) e o conteúdo dela fica preso no topo da tela;
+- MASTER: mesmo padrão em tom escuro, com a mesma largura do painel (`max-w-6xl`). Antes era uma barra superior sem
+  versão para celular;
+- as barras fixas do Cardápio (ações em massa) e da Importação usam `--panel-bottom` para ficar acima da barra de
+  atalhos do celular;
+- logotipo da gaveta com alvo de 44 px.
+E2E:
+- novo `scripts/e2e-nav.mjs`, 180 verificações em 5 tamanhos: iPhone 13, iPad Mini e iPad Pro 11 em retrato, iPad
+  Mini em paisagem e 1280×860. Cobre os grupos, o trilho, a gaveta (Tab, Esc, foco, 44 px), os atalhos, o
+  `aria-current`, o fundo da coluna, o conteúdo acima da barra de atalhos, a falta de rolagem lateral e a ausência de
+  escritas no banco. O MASTER roda com o Supabase simulado no navegador: nenhuma chamada real e nenhum acesso de
+  administrador concedido;
+- `scripts/ui-mock/divulgacao.mjs` estava desatualizado desde a Fase C: ainda aceitava o `window.confirm` e não
+  simulava a prévia da equipe. Falhava também contra a produção da Fase C. Foi corrigido e voltou a 21/21.
+Bundle principal 159,4 kB gzip (+1,5 kB) e CSS 11,9 kB gzip (+0,4 kB).
+Testes:
+- vitest 194, typecheck, `test:db` 606, `test:billing` 90/90, `test:ai`, `npm audit` 0, build;
+- E2E local e em ordenaapp.com.br, com os mesmos resultados nos dois: nav 180/180, ui 70/70, shift 30/30,
+  print 27/27, orders 34/34, storefront 57/57, menu 38/38 e import 62/62. O wizard deu 29/29 no local e 30/30 em
+  produção. Prévia do link 21/21.
+12 lojas de QA e 12 contas `qa.dsd.*` foram removidas após backup fora do repositório, com 0 resíduos. A `morge`
+ficou com os mesmos hashes do fim da Fase C (configurações, loja, produtos, 3 pedidos, 5 arquivos) e 0 escritas.
+Backup do código anterior: `pre-fase-d-2e2a0c2.bundle`.
