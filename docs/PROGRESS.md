@@ -482,3 +482,12 @@ E2E:
   de rede é simulada só no navegador, para conferir que "Tentar de novo" recupera a tela;
 - `e2e-wizard` passou a esperar o total da retirada. No local, uma execução leu o total antes da troca de entrega para
   retirada (28/29); repetido, deu 29/29.
+Testes:
+- vitest 195 (+1 `telHref`), typecheck, `test:db` ALL OK, `test:billing` 90/90, `test:ai`, `npm audit` 0, build,
+  `ui-mock/divulgacao` 21/21;
+- E2E local: nav 180/180, ui 70/70, shift 32/32, print 32/32, orders 34/34, storefront 57/57, menu 38/38,
+  import 62/62, wizard 29/29, staff 49/49, owner vazia 53/53 e com dados 39/39;
+- E2E em ordenaapp.com.br (build `index-By1LaRPG.js`): os mesmos números, e o wizard 30/30. Prévia do link 21/21.
+Limpeza: 16 lojas e 18 contas `qa.dse.*` removidas após backup fora do repositório, com 0 lojas e 0 contas de QA
+restantes. A `morge` ficou com os mesmos hashes (configurações, loja, produtos, 3 pedidos, 5 arquivos) e 0 escritas.
+Backup do código anterior: `pre-fase-e-735de70.bundle`.
