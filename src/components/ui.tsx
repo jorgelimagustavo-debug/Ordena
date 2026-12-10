@@ -113,7 +113,7 @@ export function Modal({ open, onClose, title, children, footer, wide }:
           <button type="button" onClick={() => closeRef.current()} aria-label="Fechar" className="rounded p-1 hover:bg-stone-100"><X className="size-5" /></button>
         </header>
         <div className="space-y-4 p-5">{children}</div>
-        {footer && <footer className="sticky bottom-0 flex justify-end gap-2 border-t border-stone-100 bg-white px-5 py-3">{footer}</footer>}
+        {footer && <footer className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-stone-100 bg-white px-5 py-3">{footer}</footer>}
       </div>
     </div>
   )

@@ -6,12 +6,14 @@ import { dateTime, FULFILLMENT, money, ORDER_STATUS, PAYMENT_METHODS } from '@/l
 import { Badge, Button, cn, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 import { isValidWhatsapp, noticesFor, statusMessage, STATUS_NOTICES, whatsappDigits, whatsappUrl } from '@/lib/whatsapp'
-import { MessageCircle } from 'lucide-react'
+import { MessageCircle, Printer } from 'lucide-react'
+import { loadAddonGroups, markPrinted, preparePrintFrame, printedIds, printHtml, usePrintSettings } from '@/lib/printing'
+import { PAPERS, shouldAutoPrint, ticketHtml } from '@/lib/ticket'
 
 interface Order { id: string; number: number; customer_name: string; customer_phone: string; fulfillment: string; address: Record<string, string> | null
   subtotal: number; discount: number; delivery_fee: number; total: number; payment_method: string; payment_status: string; change_for: number | null
   status: string; notes: string | null; created_at: string; coupon_code: string | null; whatsapp_opened_at: string | null; source: string
-  order_items: { id: string; name: string; quantity: number; total: number; addons: { name: string }[]; notes: string | null }[] }
+  order_items: { id: string; name: string; quantity: number; total: number; addons: { id?: string; name: string }[]; notes: string | null }[] }
 
 const NEXT: Record<string, { to: string; label: string }[]> = {
   pending: [{ to: 'confirmed', label: 'Confirmar pedido' }],
@@ -33,6 +35,8 @@ function OrdersInner() {
   const [cancelling, setCancelling] = useState<Order | null>(null)
   const [reason, setReason] = useState('')
   const [manual, setManual] = useState(false)
+  const print = usePrintSettings(t.tenant.tenant_id)
+  const [printed, setPrinted] = useState<string[]>(() => printedIds(t.tenant.tenant_id))
   const statuses = tab === 'open' ? ['pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery'] : ['delivered', 'cancelled']
   const { data, loading, reload } = useData<Order[]>(() => supabase.from('orders')
     .select('*, order_items(id, name, quantity, total, addons, notes)').eq('tenant_id', t.tenant.tenant_id)
@@ -51,9 +55,27 @@ function OrdersInner() {
 
   const grouped = useMemo(() => statuses.map((s) => ({ s, items: (data ?? []).filter((o) => o.status === s) })), [data, statuses])
 
+  /** Imprime a comanda. O iframe é criado já no clique (gesto do usuário); os nomes dos grupos de adicionais
+   *  são buscados em paralelo e a caixa de impressão abre em seguida. */
+  async function printOrder(o: Order, frame = preparePrintFrame(), groups = loadAddonGroups(t.tenant.tenant_id, o.order_items.flatMap((i) => (i.addons ?? []).map((a) => a.id ?? '')))) {
+    const reprint = printed.includes(o.id)
+    const html = ticketHtml(o, { storeName: t.tenant.name, paper: print.settings.paper, copies: print.settings.copies, reprint, addonGroups: await groups })
+    if (printHtml(html, { kind: 'order', number: o.number, paper: print.settings.paper, copies: print.settings.copies, reprint }, frame)) {
+      markPrinted(t.tenant.tenant_id, o.id); setPrinted(printedIds(t.tenant.tenant_id))
+    }
+  }
+
   async function move(o: Order, to: string, note?: string) {
-    const ok = await run(() => supabase.rpc('update_order_status', { p_order: o.id, p_status: to, p_note: note ?? null }), 'Status atualizado')
-    if (ok !== undefined) { setSel(null); reload() }
+    // impressão automática na confirmação: prepara no clique e imprime só depois que o servidor confirmar
+    const auto = shouldAutoPrint(print.settings, o.status, to)
+    const frame = auto ? preparePrintFrame() : null
+    const groups = auto ? loadAddonGroups(t.tenant.tenant_id, o.order_items.flatMap((i) => (i.addons ?? []).map((a) => a.id ?? ''))) : null
+    const ok = await run(() => supabase.rpc('update_order_status', { p_order: o.id, p_status: to, p_note: note ?? null }),
+      auto ? 'Pedido confirmado. Comanda enviada para impressão.' : 'Status atualizado')
+    if (ok !== undefined) {
+      if (frame && groups) await printOrder({ ...o, status: to }, frame, groups)
+      setSel(null); reload()
+    } else frame?.remove()
   }
   async function pay(o: Order, status: 'paid' | 'refunded') {
     await run(() => supabase.rpc('set_order_payment', { p_order: o.id, p_status: status }), status === 'paid' ? 'Pagamento confirmado' : 'Estorno registrado')
@@ -95,6 +117,8 @@ function OrdersInner() {
       {sel && (
         <Modal open onClose={() => setSel(null)} title={`Pedido #${sel.number}`} wide
           footer={<>
+            <Button variant="secondary" className="mr-auto" onClick={() => void printOrder(sel)}>
+              <Printer className="size-4" aria-hidden />{printed.includes(sel.id) ? 'Reimprimir' : 'Imprimir'}</Button>
             {!['delivered', 'cancelled'].includes(sel.status) && t.hasPermission('orders.cancel') &&
               <Button variant="danger" onClick={() => { setCancelling(sel); setSel(null) }}>Cancelar</Button>}
             {sel.payment_status !== 'paid' && sel.status !== 'cancelled' && t.hasPermission('orders.confirm') &&
@@ -107,7 +131,14 @@ function OrdersInner() {
           </>}>
           <div className="flex flex-wrap gap-2"><Badge tone={ORDER_STATUS[sel.status].tone}>{ORDER_STATUS[sel.status].label}</Badge>
             <Badge>{FULFILLMENT[sel.fulfillment]}</Badge>{sel.source === 'manual' && <Badge>lançado no balcão</Badge>}
-            {sel.whatsapp_opened_at && <Badge tone="green">cliente abriu o WhatsApp</Badge>}</div>
+            {sel.whatsapp_opened_at && <Badge tone="green">cliente abriu o WhatsApp</Badge>}
+            {printed.includes(sel.id) && <Badge>comanda impressa</Badge>}</div>
+          {sel.status === 'pending' && (
+            <p className="flex items-center gap-1.5 text-xs text-stone-600"><Printer className="size-3.5 shrink-0" aria-hidden />
+              {print.settings.auto_print_on_confirm
+                ? `Ao confirmar, a comanda é impressa automaticamente (${PAPERS.find((p) => p.value === print.settings.paper)?.label.replace(' (padrão)', '')}).`
+                : 'Impressão automática desligada: use "Imprimir" quando quiser.'}</p>
+          )}
           {sel.status !== 'cancelled' && isValidWhatsapp(sel.customer_phone) && (
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2">
               <p className="mb-1.5 flex items-center gap-1 text-xs font-medium text-emerald-800"><MessageCircle className="size-3.5" aria-hidden />Avisar o cliente no WhatsApp</p>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { Printer, Trash2 } from 'lucide-react'
 import { publicAssetUrl, supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
@@ -8,6 +8,8 @@ import { Button, Card, Checkbox, Field, Input, PageHeader, Select, Spinner, Text
 import { FeatureGate, useAction } from '@/components/gates'
 import { uploadImage } from './Menu'
 import { SEGMENTS, type Segment } from '@/lib/welcome'
+import { preparePrintFrame, printHtml, usePrintSettings } from '@/lib/printing'
+import { PAPERS, testPageHtml, type Paper, type PrintSettings } from '@/lib/ticket'
 import { isValidBrWhatsapp, whatsappDigits, whatsappUrl, type WhatsappMode } from '@/lib/whatsapp'
 
 interface S { tenant_id: string; description: string | null; logo_path: string | null; cover_path: string | null; primary_color: string
@@ -172,7 +174,46 @@ function Inner() {
             </div>
           )}
         </Card>
+        <PrintCard tenantId={tid} storeName={t.tenant.name} canEdit={canEdit} />
       </fieldset>
     </div>
+  )
+}
+
+/** Impressão da comanda: vale para todas as lojas, em qualquer plano. Preferência salva por loja (RLS). */
+function PrintCard({ tenantId, storeName, canEdit }: { tenantId: string; storeName: string; canEdit: boolean }) {
+  const toast = useToast()
+  const p = usePrintSettings(tenantId)
+  const [form, setForm] = useState<PrintSettings | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (!p.loading) setForm((cur) => cur ?? p.settings) }, [p.loading, p.settings])
+  if (!form) return null
+  const dirty = form.auto_print_on_confirm !== p.settings.auto_print_on_confirm || form.paper !== p.settings.paper || form.copies !== p.settings.copies
+  async function save() {
+    if (!form) return
+    setBusy(true)
+    const r = await p.save(form)
+    setBusy(false)
+    toast(r.error ? 'Não foi possível salvar a impressão.' : 'Preferências de impressão salvas', r.error ? 'error' : undefined)
+  }
+  return (
+    <Card title={<span className="flex items-center gap-2"><Printer className="size-4" aria-hidden />Impressão de pedidos</span>}
+      actions={canEdit && <Button variant="secondary" loading={busy} disabled={!dirty} onClick={save}>Salvar impressão</Button>}>
+      <div className="space-y-3">
+        <Checkbox label="Imprimir a comanda automaticamente ao confirmar o pedido" checked={form.auto_print_on_confirm}
+          onChange={(v) => setForm({ ...form, auto_print_on_confirm: v })} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Papel da impressora"><Select value={form.paper} onChange={(e) => setForm({ ...form, paper: e.target.value as Paper })}>
+            {PAPERS.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}</Select></Field>
+          <Field label="Vias por pedido"><Select value={form.copies} onChange={(e) => setForm({ ...form, copies: Number(e.target.value) })}>
+            {[1, 2, 3].map((n) => <option key={n} value={n}>{n === 1 ? '1 via' : `${n} vias`}</option>)}</Select></Field>
+        </div>
+        <p className="text-xs text-stone-500">A comanda abre a janela de impressão do navegador: escolha a impressora térmica uma vez e marque-a como padrão.
+          Em qualquer pedido também há o botão Imprimir / Reimprimir.</p>
+        <Button type="button" variant="ghost" className="-ml-2"
+          onClick={() => printHtml(testPageHtml(storeName, form.paper), { kind: 'test', paper: form.paper, copies: 1 }, preparePrintFrame())}>
+          <Printer className="size-4" aria-hidden />Imprimir página de teste</Button>
+      </div>
+    </Card>
   )
 }
