@@ -32,7 +32,8 @@ export default function Dashboard() {
   const max = Math.max(1, ...data.last_7_days.map((d) => Number(d.sales)))
   return (
     <div className="space-y-5">
-      <PageHeader title="Início" subtitle={<span className="inline-flex items-center gap-2">Loja {data.is_open ? <Badge tone="green">aberta</Badge> : <Badge tone="red">fechada</Badge>}</span>} />
+      <PageHeader title="Início" subtitle={<span className="inline-flex items-center gap-2">Loja {data.is_open ? <Badge tone="green">aberta</Badge> : <Badge tone="red">fechada</Badge>}</span>}
+        actions={t.can('orders.view') && <Link to={`/app/${t.tenant.slug}/resumo`} className="inline-flex items-center rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium hover:bg-stone-100">Resumo do dia e fechamento</Link>} />
       <PreparingBanner />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Pedidos hoje" value={data.today_orders} />

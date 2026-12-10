@@ -24,7 +24,7 @@ export interface TicketOptions { storeName: string; paper: Paper; copies?: numbe
   /** id do adicional -> nome do grupo (ex.: "Tamanho"), quando conhecido */
   addonGroups?: Record<string, string>; timeZone?: string }
 
-const PAYMENT: Record<string, string> = { pix: 'Pix', cash: 'Dinheiro', credit_card: 'Cartão de crédito', debit_card: 'Cartão de débito', meal_voucher: 'Vale-refeição' }
+export const PAYMENT: Record<string, string> = { pix: 'Pix', cash: 'Dinheiro', credit_card: 'Cartão de crédito', debit_card: 'Cartão de débito', meal_voucher: 'Vale-refeição' }
 
 const num = (v: number | string | null | undefined) => Number(v ?? 0)
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -85,7 +85,7 @@ const CSS: Record<Paper, string> = {
 }
 export const paperCss = (p: Paper) => CSS[p] ?? CSS['80mm']
 
-const BASE_CSS = '*{box-sizing:border-box}html,body{margin:0;background:#fff;color:#000}' +
+export const BASE_CSS = '*{box-sizing:border-box}html,body{margin:0;background:#fff;color:#000}' +
   'body{font-family:ui-monospace,"DejaVu Sans Mono",Menlo,Consolas,monospace;line-height:1.35;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
   '.c{text-align:center}.b{font-weight:700}.xl{font-size:1.6em;font-weight:800;letter-spacing:.02em}.l{font-size:1.15em}' +
   '.hr{border-top:1px dashed #000;margin:2mm 0}.row{display:flex;justify-content:space-between;gap:2mm}.row>span:last-child{white-space:nowrap}' +

@@ -2,7 +2,7 @@ import { useState, type ComponentType } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { BarChart3, Bike, Boxes, ChefHat, ClipboardList, CreditCard, FlaskConical, Gift, HeartHandshake,
   LayoutDashboard, Lock, LogOut, Menu, MessageCircle, Package, Percent, Settings, ShieldCheck, Store, Tag, Rocket, TrendingUp, Users,
-  Wallet, X } from 'lucide-react'
+  Wallet, X, ClipboardCheck } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { useTenant } from '@/lib/tenant'
 import { cn } from './ui'
@@ -12,6 +12,7 @@ interface NavItem { to: string; label: string; icon: ComponentType<{ className?:
 export const NAV: NavItem[] = [
   { to: '', label: 'Início', icon: LayoutDashboard, perm: 'dashboard.view' },
   { to: 'pedidos', label: 'Pedidos', icon: ClipboardList, perm: 'orders.view', feature: 'order_management' },
+  { to: 'resumo', label: 'Resumo do dia', icon: ClipboardCheck, perm: 'orders.view', feature: 'order_management' },
   { to: 'cozinha', label: 'Cozinha', icon: ChefHat, perm: 'kitchen.view', feature: 'order_management' },
   { to: 'entregas', label: 'Entregas', icon: Bike, perm: 'deliveries.view', feature: 'delivery_management' },
   { to: 'minhas-entregas', label: 'Minhas entregas', icon: Bike, perm: 'deliveries.update_own', feature: 'delivery_management' },
