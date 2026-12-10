@@ -441,3 +441,44 @@ Testes:
 12 lojas de QA e 12 contas `qa.dsd.*` foram removidas após backup fora do repositório, com 0 resíduos. A `morge`
 ficou com os mesmos hashes do fim da Fase C (configurações, loja, produtos, 3 pedidos, 5 arquivos) e 0 escritas.
 Backup do código anterior: `pre-fase-d-2e2a0c2.bundle`.
+
+**10/12/2026 — Design System, Fase E (telas do proprietário, funcionários e entregadores) (commits `01db3eb` e `5e6e26d`, sem alteração no banco, RLS, planos ou impressão).**
+Cozinha (`Kitchen.tsx`):
+- corrigido: pedido na mesa (`dine_in`) aparecia como "retirada", porque tudo que não era entrega virava retirada. Agora
+  mostra "No local", "Retirada" ou "Entrega", com ícone Lucide;
+- o tempo de espera ("há X min") anda sozinho a cada 15 s, com o mesmo alerta de atraso da fila de Pedidos (borda
+  âmbar/vermelha). O tempo real e a consulta a cada 30 s continuam;
+- seções "A preparar", "Em preparo" e "Prontos" com contagem; botões de 44 px; carregamento, erro com "Tentar de novo"
+  e fila vazia com orientação. A cozinha continua sem ver telefone ou endereço do cliente.
+Entregador (`CourierPanel.tsx`):
+- cartão mobile-first: endereço numa linha, "Abrir no mapa", telefone formatado `(41) 98888-7777` com ligação
+  `tel:+55…` (novo `telHref`, com teste), e o que cobrar ("Já pago: não cobrar" ou "Cobrar R$ X · método", com o troco
+  a levar);
+- comandos principais de 48 px ("Peguei o pedido", "Entregue");
+- "Não entregue" pede confirmação própria (foco inicial em "Voltar", Esc cancela) antes de registrar;
+- "Recentes" em português (Atribuída, Em rota, Entregue, Não entregue, Cancelada), sem "failed" em inglês.
+Entregas do dono (`Deliveries.tsx`), dois problemas que já existiam:
+- o status da entrega nunca aparecia: a relação pedido→entrega é 1-para-1, o banco devolve um objeto e a tela lia
+  `[0]`. Agora mostra, por exemplo, "Não entregue · Entregador QA" ("Falhou" virou "Não entregue");
+- depois de um "Não entregue" a tela escondia o seletor e a loja não conseguia decidir. Agora aparece
+  "Reatribuir entregador…", usando a mesma função de servidor de antes, que já permitia isso.
+Telas do proprietário:
+- carregamento e erro: várias telas ficavam com o spinner para sempre se a consulta falhasse. Agora há `PageSkeleton`
+  (esqueleto com `role=status`) e `LoadError` ("Não foi possível carregar esta tela… Nada foi alterado." com "Tentar de
+  novo"). Cobre Início, Cardápio, Combos, Promoções, Cupons, Clientes, CRM, Análises, Financeiro, Relatórios, Equipe,
+  Configurações, Assinatura e Divulgação;
+- telas vazias com ícone e orientação, com ação quando cabe (Combos, Cupons, Promoções, Financeiro, Estoque, Clientes,
+  Entregas e entregadores);
+- Início: as barras do gráfico de 7 dias ficavam sempre com 2 px, mesmo com vendas, por um erro de layout. Agora têm
+  altura real. Sem vendas, o gráfico diz que ainda não há vendas, sem números inventados;
+- cores trocadas pelos tokens de estado (success/warning/danger/info), raios `control/card/sheet`, `border-line` e
+  `bg-ink`; setas ↑/↓ e ✓/✕ trocadas por ícones Lucide com rótulo acessível.
+A fila de Pedidos e o Resumo do dia não mudaram.
+Bundle principal 159,8 kB gzip (+0,4 kB).
+E2E:
+- novo `scripts/e2e-staff.mjs`, 49 verificações: papéis reais Cozinha e Entregador criados pelo dono, relógio do
+  navegador avançado para conferir o tempo de espera, confirmações conferidas no servidor;
+- novo `scripts/e2e-owner.mjs`: 16 telas do dono no iPhone e no desktop, loja vazia (53) e com dados (39). Uma falha
+  de rede é simulada só no navegador, para conferir que "Tentar de novo" recupera a tela;
+- `e2e-wizard` passou a esperar o total da retirada. No local, uma execução leu o total antes da troca de entrega para
+  retirada (28/29); repetido, deu 29/29.
