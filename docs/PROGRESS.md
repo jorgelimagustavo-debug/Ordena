@@ -324,3 +324,33 @@ vazio, turnos, celular sem rolagem lateral e isolamento com outra conta); regres
 `qa.resumo.*` removidas após backup fora do repositório; 0 resíduos (lojas, contas, preferências de impressão,
 lançamentos financeiros e storage). `morge`: configurações, loja, produtos, pedidos e arquivos com os mesmos hashes do
 fim do ciclo 4; 0 escritas.
+
+**10/12/2026 — Design System, Fase A (auditoria) e Fase B (base visual) (commit `1e6dda8`, sem alteração no banco).**
+Fase A: a auditoria visual completa foi feita sem alterar nada e aprovada junto com o plano B→G e três decisões:
+botão primário grafite no painel e laranja nos destaques públicos; menu do painel em grupos (Operação, Cardápio,
+Vendas & Clientes, Financeiro & Relatórios, Loja & Equipe), a fazer na Fase D; e uma página interna de referência sem
+link no menu. O relatório está em `docs/design-system/FASE-A-AUDITORIA.md`.
+Fase B: Manrope 400/500/600/700/800 passou a ser hospedada no próprio site (`@fontsource/manrope`, só o subconjunto
+latin, `font-display: swap`). Antes o código pedia a Inter, que nunca era carregada, e o texto caía na fonte do sistema
+de cada aparelho. A Plus Jakarta Sans 800 continua só no logotipo, conforme o manual da marca.
+Tokens novos no `@theme` (`src/index.css`):
+- cores oficiais `ink` #1C1917, `brand-600` #EA580C e `paper` #FAFAF9;
+- `surface`, `line`, `line-strong` e `muted`;
+- estados `success`, `warning`, `danger` e `info`, com os mesmos valores já usados nas telas;
+- escala tipográfica `display`/`h1`/`h2`/`h3`/`body`/`caption`;
+- raios `control`/`card`/`sheet`, elevação `e1`–`e3` e easing.
+O foco visível passou a usar o laranja oficial (3,6:1 sobre branco) e os campos deixaram de apagar o contorno
+(`outline-none`). A borda dos campos usa `line-strong` (3,3:1, WCAG 1.4.11). Página `/app/<loja>/design-system`:
+lazy, fora do menu, sem consultas ao banco e só com rótulos ilustrativos.
+As outras telas não mudaram de estrutura nem de texto. Bundle principal +0,11 kB gzip e CSS +0,9 kB gzip; as fontes
+são 5 arquivos woff2 de ~14 kB, baixados sob demanda.
+Testes:
+- vitest 194, typecheck, `test:db` 606, `test:billing` 90/90, `test:ai`, `npm audit` 0, build;
+- E2E local e em ordenaapp.com.br: `e2e-shift` 32/32, `e2e-print` 32/32 e `e2e-orders` 34/34. No local, a primeira
+  execução do `e2e-shift` deu 31/32: a atualização em tempo real do "Pago" não chegou em 15 s. Repetido numa loja
+  nova, deu 32/32, e passou em produção; a Fase B não altera lógica;
+- prévia do link 21/21;
+- capturas em iPhone e desktop: Manrope carregada nos 5 pesos, sem rolagem lateral, sem erros de JS, página de
+  referência ausente do menu.
+Lojas `qa-ds-a…f` e 6 contas `qa.ds.*` removidas após backup fora do repositório; 0 resíduos. `morge` com os mesmos
+hashes (configurações, loja, produtos, 3 pedidos, arquivos) e 0 escritas.
