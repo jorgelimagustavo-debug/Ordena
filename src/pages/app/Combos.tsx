@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { Gift, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { money } from '@/lib/format'
-import { Badge, Button, Checkbox, confirmAction, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Table, Textarea } from '@/components/ui'
+import { Badge, Button, Checkbox, confirmAction, Empty, Field, Input, LoadError, Modal, PageHeader, Select, SkeletonList, Table, Textarea } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 
 interface Combo { id: string; name: string; description: string | null; price: number; is_active: boolean; combo_items: { product_id: string; quantity: number }[] }
@@ -37,7 +37,8 @@ function Inner() {
   return (
     <div>
       <PageHeader title="Combos" actions={t.can('combos.manage') && <Button onClick={() => { setEdit({ is_active: true }); setItems([]) }}>Novo combo</Button>} />
-      {combos.loading ? <Spinner /> : !combos.data?.length ? <Empty title="Nenhum combo cadastrado" /> : (
+      {combos.error && !combos.data ? <LoadError message={combos.error} onRetry={combos.reload} /> : combos.loading && !combos.data ? <SkeletonList label="Carregando combos…" /> : !combos.data?.length ? <Empty icon={Gift} title="Nenhum combo cadastrado"
+        action={t.can('combos.manage') && <Button variant="secondary" onClick={() => { setEdit({ is_active: true }); setItems([]) }}>Criar o primeiro combo</Button>}>Junte produtos do cardápio num preço especial (ex.: pizza + refrigerante). O combo aparece na loja como um item.</Empty> : (
         <Table head={['Combo', 'Itens', 'Preço', 'Status', '']}>
           {combos.data.map((c) => (
             <tr key={c.id}><td className="px-3 py-2 font-medium">{c.name}</td>

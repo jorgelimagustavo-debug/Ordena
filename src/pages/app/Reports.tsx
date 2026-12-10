@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { FULFILLMENT, isoDate, money, PAYMENT_METHODS } from '@/lib/format'
-import { Card, Input, PageHeader, Spinner, Stat } from '@/components/ui'
+import { Card, Input, LoadError, PageHeader, SkeletonList, Stat } from '@/components/ui'
 import { FeatureGate, LockedFeature } from '@/components/gates'
 
 interface Rep { orders: number; cancelled: number; sales: number; avg_ticket: number; received: number; by_day: { day: string; orders: number; sales: number }[]
@@ -27,7 +27,7 @@ function Inner() {
   const today = new Date()
   const [from, setFrom] = useState(isoDate(new Date(today.getTime() - 29 * 86400000)))
   const [to, setTo] = useState(isoDate(today))
-  const { data, loading } = useData<Rep>(() => supabase.rpc('report_sales', { p_tenant: t.tenant.tenant_id, p_from: from, p_to: to }), [t.tenant.tenant_id, from, to])
+  const { data, loading, error, reload } = useData<Rep>(() => supabase.rpc('report_sales', { p_tenant: t.tenant.tenant_id, p_from: from, p_to: to }), [t.tenant.tenant_id, from, to])
   function csv() {
     if (!data) return
     const lines = ['dia;pedidos;vendas', ...data.by_day.map((d) => `${d.day};${d.orders};${String(d.sales).replace('.', ',')}`)]
@@ -39,8 +39,8 @@ function Inner() {
       <PageHeader title="Relatórios" actions={<>
         <Input aria-label="De" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" />
         <Input aria-label="Até" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" />
-        <button onClick={csv} className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm">Exportar CSV</button></>} />
-      {loading || !data ? <Spinner /> : <>
+        <button onClick={csv} className="rounded-control border border-stone-300 bg-white px-3 py-2 text-sm">Exportar CSV</button></>} />
+      {error && !data ? <LoadError message={error} onRetry={reload} /> : loading || !data ? <SkeletonList rows={4} label="Carregando relatório…" /> : <>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Stat label="Pedidos" value={data.orders} hint={`${data.cancelled} cancelados`} />
           <Stat label="Vendas" value={money(data.sales)} />

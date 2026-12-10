@@ -1,9 +1,10 @@
+import { Users } from 'lucide-react'
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { date, dateTime, money, ORDER_STATUS } from '@/lib/format'
-import { Badge, Button, Checkbox, confirmAction, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Table, Textarea } from '@/components/ui'
+import { Badge, Button, Checkbox, confirmAction, Empty, Field, Input, LoadError, Modal, PageHeader, Select, SkeletonList, Table, Textarea } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 
 interface Customer { id: string; name: string; phone: string; email: string | null; notes: string | null; tags: string[]; marketing_consent: boolean
@@ -78,7 +79,7 @@ function Inner() {
       <PageHeader title="Clientes" actions={<>
         <Input aria-label="Buscar cliente" placeholder="Buscar por nome ou telefone" value={q} onChange={(e) => setQ(e.target.value)} className="w-64" />
         {t.can('customers.create') && <Button onClick={() => setEdit({})}>Novo cliente</Button>}</>} />
-      {list.loading ? <Spinner /> : !list.data?.length ? <Empty title="Nenhum cliente ainda">Clientes são criados automaticamente a cada pedido.</Empty> : (
+      {list.error && !list.data ? <LoadError message={list.error} onRetry={list.reload} /> : list.loading && !list.data ? <SkeletonList label="Carregando clientes…" /> : !list.data?.length ? <Empty icon={Users} title="Nenhum cliente ainda">Clientes são criados automaticamente a cada pedido.</Empty> : (
         <Table head={['Nome', 'Telefone', 'Pedidos', 'Total', 'Último pedido', '']}>
           {list.data.map((c) => <tr key={c.id}><td className="px-3 py-2"><button className="font-medium underline-offset-2 hover:underline" onClick={() => setDetail(c.id)}>{c.name}</button>
             {c.tags.map((tg) => <Badge key={tg}>{tg}</Badge>)}</td><td className="px-3 py-2">+{c.phone}</td><td className="tabular px-3 py-2">{c.orders_count}</td>

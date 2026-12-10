@@ -2,7 +2,7 @@ import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { money } from '@/lib/format'
-import { Card, PageHeader, Spinner, Stat, Table } from '@/components/ui'
+import { Card, LoadError, PageHeader, PageSkeleton, Stat, Table } from '@/components/ui'
 import { FeatureGate } from '@/components/gates'
 
 interface A { customers_total: number; repeat_rate: number; avg_orders_per_customer: number; ltv: number
@@ -15,8 +15,9 @@ export default function Analytics() {
 
 function Inner() {
   const t = useTenant()
-  const { data, loading } = useData<A>(() => supabase.rpc('analytics_overview', { p_tenant: t.tenant.tenant_id }), [t.tenant.tenant_id])
-  if (loading || !data) return <Spinner />
+  const { data, loading, error, reload } = useData<A>(() => supabase.rpc('analytics_overview', { p_tenant: t.tenant.tenant_id }), [t.tenant.tenant_id])
+  if (error && !data) return <LoadError message={error} onRetry={reload} />
+  if (loading || !data) return <PageSkeleton label="Carregando análises…" stats={4} />
   const max = Math.max(1, ...data.heatmap.map((h) => h.orders))
   const hours = Array.from({ length: 24 }, (_, i) => i)
   return (

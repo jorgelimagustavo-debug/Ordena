@@ -1,9 +1,10 @@
+import { Tag } from 'lucide-react'
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { date, money } from '@/lib/format'
-import { Badge, Button, Checkbox, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Table } from '@/components/ui'
+import { Badge, Button, Checkbox, Empty, Field, Input, LoadError, Modal, PageHeader, Select, SkeletonList, Table } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 
 interface Coupon { id: string; code: string; description: string | null; discount_type: string; discount_value: number; min_order_value: number
@@ -31,7 +32,8 @@ function Inner() {
   return (
     <div>
       <PageHeader title="Cupons" actions={t.can('coupons.manage') && <Button onClick={() => setEdit({ discount_type: 'percent', is_active: true })}>Novo cupom</Button>} />
-      {list.loading ? <Spinner /> : !list.data?.length ? <Empty title="Nenhum cupom" /> : (
+      {list.error && !list.data ? <LoadError message={list.error} onRetry={list.reload} /> : list.loading && !list.data ? <SkeletonList label="Carregando cupons…" /> : !list.data?.length ? <Empty icon={Tag} title="Nenhum cupom"
+        action={t.can('coupons.manage') && <Button variant="secondary" onClick={() => setEdit({ discount_type: 'percent', is_active: true })}>Criar o primeiro cupom</Button>}>Crie um código que o cliente digita no carrinho para ganhar desconto ou entrega grátis.</Empty> : (
         <Table head={['Código', 'Desconto', 'Pedido mínimo', 'Usos', 'Validade', 'Status', '']}>
           {list.data.map((c) => <tr key={c.id}><td className="px-3 py-2 font-mono font-medium">{c.code}</td><td className="px-3 py-2">{label(c)}</td>
             <td className="tabular px-3 py-2">{money(c.min_order_value)}</td><td className="tabular px-3 py-2">{c.used_count}{c.max_uses ? ` / ${c.max_uses}` : ''}</td>

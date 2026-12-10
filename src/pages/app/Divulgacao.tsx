@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { buildWelcomeMessage, welcomeSourceHash, WELCOME_MAX, type OpeningHours, type Segment, type WelcomeSource } from '@/lib/welcome'
-import { Badge, Button, Card, confirmAction, PageHeader, Spinner, Textarea, useToast } from '@/components/ui'
+import { Badge, Button, Card, confirmAction, LoadError, PageHeader, PageSkeleton, Textarea, useToast } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 
 interface Row {
@@ -44,8 +44,8 @@ function WaPreview({ text }: { text: string }) {
     if (last < line.length) parts.push(line.slice(last))
   })
   return (
-    <div className="rounded-xl bg-[#e7f6e5] p-3">
-      <div className="max-w-md rounded-lg rounded-tl-none bg-white p-3 text-sm leading-relaxed text-stone-800 shadow-sm [overflow-wrap:anywhere]">{parts}</div>
+    <div className="rounded-card bg-[#e7f6e5] p-3">
+      <div className="max-w-md rounded-control rounded-tl-none bg-white p-3 text-sm leading-relaxed text-stone-800 shadow-sm [overflow-wrap:anywhere]">{parts}</div>
     </div>
   )
 }
@@ -76,8 +76,9 @@ function Inner() {
   }, [settings.data, tenant.data, zones.data, link])
 
   const loadError = settings.error ?? tenant.error ?? zones.error
-  if (loadError) return <p role="alert" className="p-6 text-sm text-red-600">{loadError}</p>
-  if (!source || !settings.data || zones.loading) return <Spinner />
+  if (loadError) return <p role="alert" className="p-6 text-sm text-danger-600">{loadError}</p>
+  if ((settings.error && !settings.data) || (tenant.error && !tenant.data)) return <LoadError message={settings.error ?? tenant.error} onRetry={() => { settings.reload(); tenant.reload(); zones.reload() }} />
+  if (!source || !settings.data || zones.loading) return <PageSkeleton label="Carregando divulgação…" rows={3} />
   const generated = buildWelcomeMessage(source)
   const hash = welcomeSourceHash(source)
   const custom = settings.data.welcome_message
@@ -109,7 +110,7 @@ function Inner() {
 
       <Card title={<span className="flex items-center gap-2"><Store className="size-4" />Sua loja pública</span>}>
         <div className="flex flex-wrap items-center gap-2">
-          <code className="w-full break-all rounded-lg bg-stone-100 px-3 py-2 text-sm sm:w-auto sm:min-w-0 sm:flex-1">{link}</code>
+          <code className="w-full break-all rounded-control bg-stone-100 px-3 py-2 text-sm sm:w-auto sm:min-w-0 sm:flex-1">{link}</code>
           <Button variant="secondary" onClick={() => copy(link, 'Link')}><Copy className="size-4" />Copiar link</Button>
           <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-2 text-sm text-stone-700 underline">
             Abrir <ExternalLink className="size-3.5" />
@@ -126,7 +127,7 @@ function Inner() {
         </p>
 
         {outdated && editing === null && (
-          <div role="status" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <div role="status" className="mb-3 rounded-control border border-warning-200 bg-warning-50 p-3 text-sm text-warning-800">
             Os dados da loja (horários, entrega, retirada ou link) mudaram depois da sua edição.
             {canEdit && (
               <div className="mt-2 flex flex-wrap gap-2">
@@ -164,7 +165,7 @@ function Inner() {
           </>
         )}
 
-        <div className="mt-4 rounded-lg bg-stone-50 p-3 text-xs text-stone-600">
+        <div className="mt-4 rounded-control bg-stone-50 p-3 text-xs text-stone-600">
           O ORDENA não envia mensagens automaticamente. Para que ela seja enviada sozinha a quem chamar sua loja, cole-a em
           <strong> WhatsApp Business → Ferramentas comerciais → Mensagem de saudação</strong> (recurso oficial e gratuito do WhatsApp).
         </div>

@@ -4,7 +4,7 @@ import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { parseEngineError } from '@/lib/errors'
 import { dateTime } from '@/lib/format'
-import { Badge, Button, Card, cn, confirmAction, Field, Input, Modal, PageHeader, Select, Spinner, Table, useToast } from '@/components/ui'
+import { Badge, Button, Card, cn, confirmAction, Field, Input, LoadError, Modal, PageHeader, PageSkeleton, Select, Table, useToast } from '@/components/ui'
 import { FeatureGate, LimitMeter, LockedFeature, useAction } from '@/components/gates'
 
 interface Member { id: string; user_id: string; role_id: string; status: string; display_name: string | null; is_owner: boolean; created_at: string }
@@ -61,13 +61,14 @@ function Inner() {
     if (ok !== undefined) { setEditRole(null); roles.reload(); rp.reload() }
   }
 
-  if (members.loading || roles.loading) return <Spinner />
+  if ((members.error && !members.data) || (roles.error && !roles.data)) return <LoadError message={members.error ?? roles.error} onRetry={() => { members.reload(); roles.reload() }} />
+  if (members.loading || roles.loading) return <PageSkeleton label="Carregando equipe…" rows={4} />
   return (
     <div className="space-y-5">
       <PageHeader title="Equipe" subtitle="Cada funcionário tem login próprio. O plano libera os módulos; o papel define o que cada um pode fazer."
         actions={<><LimitMeter limitKey="max_employees" />{canManage && <Button onClick={() => setInvite({ email: '', role_id: roles.data?.find((r) => r.key === 'attendant')?.id ?? '', name: '' })}>Adicionar funcionário</Button>}</>} />
-      <div className="inline-flex rounded-lg border border-stone-300 bg-white p-1 text-sm">
-        {(['members', 'roles'] as const).map((k) => <button key={k} onClick={() => setTab(k)} className={cn('rounded-md px-3 py-1', tab === k ? 'bg-stone-900 text-white' : '')}>{k === 'members' ? 'Funcionários' : 'Papéis e permissões'}</button>)}
+      <div className="inline-flex rounded-control border border-stone-300 bg-white p-1 text-sm">
+        {(['members', 'roles'] as const).map((k) => <button key={k} onClick={() => setTab(k)} className={cn('rounded-md px-3 py-1', tab === k ? 'bg-ink text-white' : '')}>{k === 'members' ? 'Funcionários' : 'Papéis e permissões'}</button>)}
       </div>
       {tab === 'members' ? (
         <Table head={['Nome', 'Papel', 'Status', 'Desde', '']}>
@@ -117,7 +118,7 @@ function Inner() {
           {!editRole.role.id && <Field label="Nome do papel"><Input value={editRole.role.name ?? ''} onChange={(e) => setEditRole({ ...editRole, role: { ...editRole.role, name: e.target.value } })} /></Field>}
           <div className="grid gap-4 sm:grid-cols-2">
             {modules.map((mod) => (
-              <fieldset key={mod} className="rounded-lg border border-stone-200 p-3">
+              <fieldset key={mod} className="rounded-control border border-line p-3">
                 <legend className="px-1 text-xs font-semibold uppercase text-stone-500">{mod}</legend>
                 {perms.data?.filter((p) => p.module === mod).map((p) => {
                   const planOk = !p.feature_key || t.hasFeature(p.feature_key)

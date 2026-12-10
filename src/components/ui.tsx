@@ -119,6 +119,27 @@ export function SkeletonList({ rows = 3, label = 'Carregando…' }: { rows?: num
   )
 }
 
+/** Esqueleto de página inteira (título, números e lista) enquanto a tela carrega pela primeira vez. */
+export function PageSkeleton({ label = 'Carregando…', stats = 0, rows = 3 }: { label?: string; stats?: number; rows?: number }) {
+  return (
+    <div role="status" aria-live="polite" className="space-y-5">
+      <span className="sr-only">{label}</span>
+      <div className="space-y-2"><Skeleton className="h-7 w-48" /><Skeleton className="h-4 w-72 max-w-full" /></div>
+      {stats > 0 && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{Array.from({ length: stats }, (_, i) => <Skeleton key={i} className="h-24 rounded-card" />)}</div>}
+      <div className="space-y-2">{Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-14 w-full rounded-card" />)}</div>
+    </div>
+  )
+}
+
+/** Falha ao carregar: explica e oferece tentar de novo (no lugar de um carregando que nunca termina). */
+export function LoadError({ title = 'Não foi possível carregar esta tela', message, onRetry }: { title?: string; message?: string | null; onRetry?: () => void }) {
+  return (
+    <Empty icon={AlertTriangle} title={title} action={onRetry && <Button variant="secondary" onClick={onRetry}>Tentar de novo</Button>}>
+      {message ? `${message} ` : ''}Verifique a conexão e tente de novo. Nada foi alterado.
+    </Empty>
+  )
+}
+
 /** Estado vazio com orientação: o que é esta área e o que fazer (ação opcional). */
 export function Empty({ title, children, icon: Icon = Inbox, action }:
   { title: string; children?: ReactNode; icon?: IconType; action?: ReactNode }) {

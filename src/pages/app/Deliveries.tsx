@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
-import { dateTime, money, ORDER_STATUS } from '@/lib/format'
-import { Badge, Button, Card, Checkbox, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Table } from '@/components/ui'
+import { dateTime, DELIVERY_STATUS, money, ORDER_STATUS } from '@/lib/format'
+import { Bike, UserRound } from 'lucide-react'
+import { fmtPhone } from '@/lib/ticket'
+import { Badge, Button, Card, Checkbox, Empty, Field, Input, Modal, PageHeader, Select, SkeletonList, Table } from '@/components/ui'
 import { FeatureGate, LimitMeter, useAction } from '@/components/gates'
 
 interface Courier { id: string; name: string; phone: string | null; vehicle: string | null; is_active: boolean; tenant_user_id: string | null }
+type DRow = { id: string; status: string; courier_id: string; assigned_at: string }
 interface DOrder { id: string; number: number; customer_name: string; address: Record<string, string> | null; total: number; status: string; created_at: string
-  deliveries: { id: string; status: string; courier_id: string; assigned_at: string }[] }
+  // 1-para-1 (order_id único): o PostgREST devolve objeto; aceita lista por segurança
+  deliveries: DRow | DRow[] | null }
 
-const DSTATUS: Record<string, string> = { assigned: 'Atribuída', picked_up: 'Em rota', delivered: 'Entregue', failed: 'Falhou', cancelled: 'Cancelada' }
 
 export default function Deliveries() {
   return <FeatureGate feature="delivery_management" permission="deliveries.view"><DeliveriesInner /></FeatureGate>
@@ -45,20 +48,20 @@ function DeliveriesInner() {
       <PageHeader title="Entregas" actions={<><LimitMeter limitKey="max_couriers" />
         {t.can('couriers.manage') && <Button onClick={() => setEdit({ is_active: true })}>Novo entregador</Button>}</>} />
       <Card title="Pedidos para entrega">
-        {orders.loading ? <Spinner /> : !orders.data?.length ? <Empty title="Nenhuma entrega pendente" /> : (
+        {orders.loading && !orders.data ? <SkeletonList rows={3} label="Carregando entregas…" /> : !orders.data?.length ? <Empty icon={Bike} title="Nenhuma entrega pendente">Pedidos de entrega confirmados aparecem aqui para você atribuir a um entregador.</Empty> : (
           <ul className="divide-y divide-stone-100">
             {orders.data.map((o) => {
-              const d = o.deliveries[0]
+              const d = Array.isArray(o.deliveries) ? o.deliveries[0] : o.deliveries
               return (
                 <li key={o.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                   <span className="w-14 font-semibold">#{o.number}</span>
                   <span className="min-w-40 flex-1">{o.customer_name}<span className="block text-xs text-stone-500">{[o.address?.street, o.address?.number, o.address?.neighborhood].filter(Boolean).join(', ')}</span></span>
                   <Badge tone={ORDER_STATUS[o.status].tone}>{ORDER_STATUS[o.status].label}</Badge>
-                  {d && <Badge tone="sky">{DSTATUS[d.status]} · {couriers.data?.find((c) => c.id === d.courier_id)?.name}</Badge>}
-                  {t.can('deliveries.manage') && o.status !== 'out_for_delivery' && (
-                    <Select aria-label={`Entregador do pedido ${o.number}`} className="w-48" value={d?.courier_id ?? ''}
+                  {d && <Badge tone={DELIVERY_STATUS[d.status]?.tone ?? 'sky'}>{DELIVERY_STATUS[d.status]?.label ?? d.status} · {couriers.data?.find((c) => c.id === d.courier_id)?.name}</Badge>}
+                  {t.can('deliveries.manage') && (o.status !== 'out_for_delivery' || d?.status === 'failed') && (
+                    <Select aria-label={`Entregador do pedido ${o.number}`} className="w-48" value={d?.status === 'failed' ? '' : d?.courier_id ?? ''}
                       onChange={async (e) => { if (e.target.value) { await run(() => supabase.rpc('assign_delivery', { p_order: o.id, p_courier: e.target.value }), 'Entrega atribuída'); orders.reload() } }}>
-                      <option value="">Atribuir entregador…</option>
+                      <option value="">{d?.status === 'failed' ? 'Reatribuir entregador…' : 'Atribuir entregador…'}</option>
                       {active.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </Select>
                   )}
@@ -70,10 +73,11 @@ function DeliveriesInner() {
         )}
       </Card>
       <Card title="Entregadores">
-        {!couriers.data?.length ? <Empty title="Nenhum entregador cadastrado" /> : (
+        {couriers.loading && !couriers.data ? <SkeletonList rows={2} label="Carregando entregadores…" /> : !couriers.data?.length ? <Empty icon={UserRound} title="Nenhum entregador cadastrado"
+          action={t.can('couriers.manage') ? <Button variant="secondary" onClick={() => setEdit({ is_active: true })}>Cadastrar entregador</Button> : undefined}>Cadastre quem faz as entregas. Com um login de Entregador, a pessoa vê só as próprias entregas no celular.</Empty> : (
           <Table head={['Nome', 'Telefone', 'Veículo', 'Login', 'Status', '']}>
             {couriers.data.map((c) => (
-              <tr key={c.id}><td className="px-3 py-2">{c.name}</td><td className="px-3 py-2">{c.phone ?? '—'}</td><td className="px-3 py-2">{c.vehicle ?? '—'}</td>
+              <tr key={c.id}><td className="px-3 py-2">{c.name}</td><td className="px-3 py-2 tabular">{c.phone ? fmtPhone(c.phone) : '—'}</td><td className="px-3 py-2">{c.vehicle ?? '—'}</td>
                 <td className="px-3 py-2">{c.tenant_user_id ? <Badge tone="green">com acesso</Badge> : <Badge>sem login</Badge>}</td>
                 <td className="px-3 py-2">{c.is_active ? <Badge tone="green">ativo</Badge> : <Badge>inativo</Badge>}</td>
                 <td className="px-3 py-2 text-right">{t.can('couriers.manage') && <Button variant="ghost" onClick={() => setEdit(c)}>Editar</Button>}</td></tr>
@@ -84,7 +88,7 @@ function DeliveriesInner() {
       {edit && (
         <Modal open onClose={() => setEdit(null)} title={edit.id ? 'Editar entregador' : 'Novo entregador'} footer={<Button onClick={saveCourier}>Salvar</Button>}>
           <Field label="Nome"><Input value={edit.name ?? ''} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
-          <Field label="Telefone"><Input value={edit.phone ?? ''} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></Field>
+          <Field label="Telefone"><Input inputMode="tel" autoComplete="tel" value={edit.phone ?? ''} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></Field>
           <Field label="Veículo"><Input value={edit.vehicle ?? ''} onChange={(e) => setEdit({ ...edit, vehicle: e.target.value })} /></Field>
           <Field label="Login do entregador" hint="Membro da equipe com papel Entregador. Ele verá somente as entregas atribuídas a ele.">
             <Select value={edit.tenant_user_id ?? ''} onChange={(e) => setEdit({ ...edit, tenant_user_id: e.target.value || null })}>

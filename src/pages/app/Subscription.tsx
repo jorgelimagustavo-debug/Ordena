@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
+import { Check, Loader2, Lock, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
@@ -11,7 +11,7 @@ import {
   breakdownLines, cardPrice, cheapestWith, daysUntil, fmtPct, KIND_LABEL, limitText, overLimits, PAYING_KINDS,
   quoteChanged, type Cycle, type Quote,
 } from '@/lib/pricing'
-import { Badge, Button, Card, cn, confirmAction, Modal, PageHeader, Spinner, Textarea, useToast } from '@/components/ui'
+import { Badge, Button, Card, cn, confirmAction, LoadError, Modal, PageHeader, PageSkeleton, Textarea, useToast } from '@/components/ui'
 import { FeatureGate, LimitMeter, useAction } from '@/components/gates'
 
 interface Overview {
@@ -75,7 +75,8 @@ function Inner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plans, ov.data, canManage])
 
-  if (ov.loading || !ov.data) return <Spinner />
+  if (ov.error && !ov.data) return <LoadError message={ov.error} onRetry={ov.reload} />
+  if (ov.loading || !ov.data) return <PageSkeleton label="Carregando plano e assinatura…" stats={3} />
   const st = sub ? SUB_STATUS[sub.status] : null
   const currentPlan = plans.find((p) => p.code === sub?.plan_code)
 
@@ -133,8 +134,8 @@ function Inner() {
               {sub.status === 'active' && sub.current_period_start && new Date(sub.current_period_start) > new Date() &&
                 <p>Assinatura paga começa em <strong>{date(sub.current_period_start)}</strong>, quando o teste grátis termina.</p>}
               {sub.current_period_end && sub.status === 'active' && <p>Período pago até <strong>{date(sub.current_period_end)}</strong>.</p>}
-              {sub.cancel_at_period_end && <p className="text-amber-800">Cancelamento agendado para {date(sub.current_period_end)}.</p>}
-              {sub.scheduled_plan_name && <p className="text-amber-800">Mudança para <strong>{sub.scheduled_plan_name}</strong> ({sub.scheduled_billing_cycle === 'yearly' ? 'anual' : 'mensal'}) em {date(sub.current_period_end)}.</p>}
+              {sub.cancel_at_period_end && <p className="text-warning-800">Cancelamento agendado para {date(sub.current_period_end)}.</p>}
+              {sub.scheduled_plan_name && <p className="text-warning-800">Mudança para <strong>{sub.scheduled_plan_name}</strong> ({sub.scheduled_billing_cycle === 'yearly' ? 'anual' : 'mensal'}) em {date(sub.current_period_end)}.</p>}
               {canManage && (
                 <div className="flex flex-wrap gap-2 pt-2">
                   {(sub.cancel_at_period_end || sub.scheduled_plan_version_id) && <Button variant="secondary" onClick={async () => { await run(() => supabase.rpc('undo_scheduled_change', { p_tenant: tid }), 'Alteração desfeita'); refreshRef.current() }}>Desfazer alteração agendada</Button>}
@@ -145,7 +146,7 @@ function Inner() {
             </div>
           )}
           {ov.data.pending_checkout && (
-            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+            <div className="mt-4 rounded-control border border-warning-200 bg-warning-50 p-3 text-sm">
               <p><strong>{KIND_LABEL[ov.data.pending_checkout.kind] ?? 'Cobrança'}</strong> aguardando pagamento de {money(ov.data.pending_checkout.amount)}. Os novos recursos são liberados quando o Mercado Pago confirmar o pagamento.</p>
               {canManage && <Button className="mt-2" onClick={() => pay(ov.data!.pending_checkout!.id, ov.data!.pending_checkout!.provider)}>Ir para pagamento</Button>}
             </div>
@@ -161,7 +162,7 @@ function Inner() {
       <Card title="Recursos do seu acesso">
         <ul className="grid gap-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {Object.values(t.catalog).filter((f) => f.kind === 'feature').map((f) => (
-            <li key={f.key} className="flex items-center gap-2">{t.hasFeature(f.key) ? <span className="text-emerald-600">✓</span> : <span className="text-stone-300">✕</span>}
+            <li key={f.key} className="flex items-center gap-2">{t.hasFeature(f.key) ? <Check className="size-4 shrink-0 text-success-600" aria-label="Incluído" /> : <X className="size-4 shrink-0 text-stone-400" aria-label="Não incluído" />}
               <span className={t.hasFeature(f.key) ? '' : 'text-stone-400'}>{f.name}</span>
               {t.entitlements[f.key]?.source === 'exception' && <Badge tone="violet">especial</Badge>}</li>))}
         </ul>
@@ -174,8 +175,8 @@ function Inner() {
               <h2 id="planos-titulo" className="font-semibold">{trialing ? 'Assinar um plano' : blocked ? 'Reativar com um plano' : 'Mudar de plano'}</h2>
               <p className="text-xs text-stone-500">Assinatura fixa, sem comissão sobre os seus pedidos. Você confere o valor final antes de confirmar.</p>
             </div>
-            <div className="inline-flex rounded-lg border border-stone-300 bg-white p-1 text-sm" role="group" aria-label="Periodicidade">
-              {(['monthly', 'yearly'] as const).map((c) => <button key={c} aria-pressed={cycle === c} onClick={() => setCycle(c)} className={cn('rounded-md px-3 py-1', cycle === c ? 'bg-stone-900 text-white' : '')}>{c === 'monthly' ? 'Mensal' : 'Anual'}</button>)}
+            <div className="inline-flex rounded-control border border-stone-300 bg-white p-1 text-sm" role="group" aria-label="Periodicidade">
+              {(['monthly', 'yearly'] as const).map((c) => <button key={c} aria-pressed={cycle === c} onClick={() => setCycle(c)} className={cn('rounded-md px-3 py-1', cycle === c ? 'bg-ink text-white' : '')}>{c === 'monthly' ? 'Mensal' : 'Anual'}</button>)}
             </div>
           </div>
           <div className="grid gap-4 md:grid-cols-3">
@@ -227,9 +228,9 @@ function StatusBanner({ sub, canManage, onSubscribe, onReactivate, onRenew }: {
 }
 
 function Banner({ tone, title, text, action }: { tone: 'blue' | 'amber' | 'red' | 'green'; title: string; text: string; action?: ReactNode }) {
-  const tones = { blue: 'border-sky-200 bg-sky-50', amber: 'border-amber-200 bg-amber-50', red: 'border-red-200 bg-red-50', green: 'border-emerald-200 bg-emerald-50' }
+  const tones = { blue: 'border-info-200 bg-info-50', amber: 'border-warning-200 bg-warning-50', red: 'border-danger-200 bg-danger-50', green: 'border-success-200 bg-success-50' }
   return (
-    <div role="status" className={cn('flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4', tones[tone])}>
+    <div role="status" className={cn('flex flex-wrap items-center justify-between gap-3 rounded-card border p-4', tones[tone])}>
       <div className="min-w-0"><p className="font-semibold text-stone-900">{title}</p><p className="text-sm text-stone-700">{text}</p></div>
       {action}
     </div>
@@ -247,18 +248,19 @@ function PlanCard({ plan, cycle, current, sub, onChoose }: {
   const sameCycle = (sub?.billing_cycle ?? 'monthly') === cycle
   const promo = Number(plan.version.promo_discount_pct)
   return (
-    <div className={cn('flex flex-col rounded-xl border bg-white p-4', current ? 'border-stone-900' : 'border-stone-200')}>
+    <div className={cn('flex flex-col rounded-card border bg-white p-4', current ? 'border-stone-900' : 'border-line')}>
       <p className="flex items-center gap-2 font-semibold">{plan.name} {current && <Badge>atual</Badge>} {plan.highlight && !current && <Badge tone="violet">{plan.highlight}</Badge>}</p>
       <div className="mt-1 min-h-14">
         {cp.saving > 0 && <p className="tabular text-xs text-stone-500 line-through">{money(cp.list)}</p>}
         <p className="tabular text-xl font-semibold">{money(cp.final)}<span className="text-xs font-normal text-stone-500">/{cycleWord(cycle)}</span></p>
-        {cycle === 'yearly' && cp.saving > 0 && <p className="text-xs text-emerald-700">Economize {money(cp.saving)} ({fmtPct(cp.savingPct)}) · ≈ {money(cp.monthlyEquivalent)}/mês</p>}
+        {cycle === 'yearly' && cp.saving > 0 && <p className="text-xs text-success-700">Economize {money(cp.saving)} ({fmtPct(cp.savingPct)}) · ≈ {money(cp.monthlyEquivalent)}/mês</p>}
         {promo > 0 && <Badge tone="green">Promoção −{fmtPct(promo)}</Badge>}
       </div>
       <p className="mt-1 text-xs text-stone-600">{plan.description}</p>
       <ul className="mt-2 space-y-0.5 text-xs text-stone-700">
         <li>{products?.enabled ? `Até ${limitText(products.limit_value)} produtos` : '—'}</li>
-        <li>{ent('crm')?.enabled ? '✓' : '✕'} CRM · {ent('coupons')?.enabled ? '✓' : '✕'} Cupons</li>
+        <li className="flex flex-wrap items-center gap-x-3">{[['crm', 'CRM'], ['coupons', 'Cupons']].map(([k, n]) => <span key={k} className="inline-flex items-center gap-1">{ent(k)?.enabled
+          ? <Check className="size-3.5 text-success-600" aria-label="Incluído:" /> : <X className="size-3.5 text-stone-400" aria-label="Não incluído:" />}{n}</span>)}</li>
       </ul>
       <div className="mt-auto space-y-2 pt-3">
         {trialing ? (<>
@@ -285,13 +287,13 @@ function ReviewModal({ pick, busy, onClose, onConfirm }: { pick: Pick; busy: boo
   return (
     <Modal open onClose={onClose} title={`${KIND_LABEL[q.kind] ?? 'Alteração'}: ${pick.plan.name} ${pick.cycle === 'yearly' ? 'anual' : 'mensal'}`}
       footer={<><Button variant="secondary" onClick={onClose}>Voltar</Button>{q.kind !== 'same' && <Button loading={busy} onClick={onConfirm}>{label}</Button>}</>}>
-      {pick.notice && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900">{pick.notice}</p>}
+      {pick.notice && <p role="alert" className="rounded-control border border-warning-200 bg-warning-50 p-2 text-sm text-warning-800">{pick.notice}</p>}
       {q.kind === 'same' && <p className="text-sm">Este já é o seu plano e periodicidade atuais.</p>}
       {q.kind === 'trial_change' && <p className="text-sm">Durante o teste a troca é imediata e sem cobrança. O teste termina em <strong>{dateTime(q.trial_ends_at)}</strong>; para não perder o acesso, use <strong>Assinar</strong>.</p>}
       {q.kind !== 'same' && q.kind !== 'trial_change' && (
         <dl className="tabular space-y-1 text-sm">
           {breakdownLines(q).map((l) => (
-            <div key={l.label} className={cn('flex justify-between gap-4', l.tone === 'discount' && 'text-emerald-700', l.tone === 'total' && 'border-t border-stone-200 pt-1 font-semibold', l.tone === 'muted' && 'text-stone-500')}>
+            <div key={l.label} className={cn('flex justify-between gap-4', l.tone === 'discount' && 'text-success-700', l.tone === 'total' && 'border-t border-line pt-1 font-semibold', l.tone === 'muted' && 'text-stone-500')}>
               <dt>{l.label}</dt><dd>{l.value}</dd></div>))}
         </dl>
       )}
@@ -306,15 +308,15 @@ function ReviewModal({ pick, busy, onClose, onConfirm }: { pick: Pick; busy: boo
       </div>
       {q.kind !== 'same' && (q.changes.gained.length > 0 || q.changes.lost.length > 0 || q.changes.limits.length > 0) && (
         <div className="grid gap-3 text-sm sm:grid-cols-2">
-          {q.changes.gained.length > 0 && <div><p className="font-medium text-emerald-800">Você ganha</p>
-            <ul className="text-stone-700">{q.changes.gained.map((g) => <li key={g.key}>✓ {g.name}</li>)}</ul></div>}
-          {q.changes.lost.length > 0 && <div><p className="font-medium text-amber-800">Fica bloqueado (dados guardados)</p>
-            <ul className="text-stone-700">{q.changes.lost.map((g) => <li key={g.key}>✕ {g.name}</li>)}</ul></div>}
+          {q.changes.gained.length > 0 && <div><p className="font-medium text-success-700">Você ganha</p>
+            <ul className="text-stone-700">{q.changes.gained.map((g) => <li key={g.key} className="flex items-center gap-1.5"><Check className="size-4 text-success-600" aria-hidden />{g.name}</li>)}</ul></div>}
+          {q.changes.lost.length > 0 && <div><p className="font-medium text-warning-800">Fica bloqueado (dados guardados)</p>
+            <ul className="text-stone-700">{q.changes.lost.map((g) => <li key={g.key} className="flex items-center gap-1.5"><Lock className="size-4 text-warning-800" aria-hidden />{g.name}</li>)}</ul></div>}
           {q.changes.limits.length > 0 && <div className="sm:col-span-2"><p className="font-medium">Limites</p>
             <ul className="text-stone-700">{q.changes.limits.map((l) => <li key={l.key}>{l.name}: {limitText(l.from)} → {limitText(l.to)} <span className="text-stone-500">(em uso: {l.used})</span></li>)}</ul></div>}
         </div>
       )}
-      {over.length > 0 && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Você já usa mais do que o novo limite em: {over.map((l) => l.name).join(', ')}. Nada é apagado, mas novos cadastros ficam bloqueados até você ficar dentro do limite.</p>}
+      {over.length > 0 && <p className="rounded-control bg-warning-50 p-2 text-xs text-warning-800">Você já usa mais do que o novo limite em: {over.map((l) => l.name).join(', ')}. Nada é apagado, mas novos cadastros ficam bloqueados até você ficar dentro do limite.</p>}
       {paying && <p className="text-xs text-stone-500">Assinatura fixa, sem comissão sobre pedidos. O valor cobrado é exatamente o total acima.</p>}
     </Modal>
   )
@@ -334,8 +336,8 @@ function PaymentReturn({ pending, active, planName, reload }: { pending: boolean
     return () => clearTimeout(id)
   }, [isReturn, pending, tries])
   if (!isReturn) return null
-  if (!pending && active) return <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">Pagamento confirmado. {planName ? `${planName} ativo` : 'Plano ativo'} e recursos liberados.</div>
-  if (!pending) return <div role="status" className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm text-stone-700">Não recebemos a confirmação de um pagamento aprovado. Se o pagamento foi recusado, escolha o plano de novo para gerar outro link.</div>
-  if (tries >= 24) return <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">O Mercado Pago ainda não confirmou o pagamento. Os recursos são liberados automaticamente quando a confirmação chegar; você pode sair desta página.</div>
-  return <div role="status" className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><Loader2 className="size-4 animate-spin" aria-hidden /> Confirmando o pagamento com o Mercado Pago…</div>
+  if (!pending && active) return <div role="status" className="rounded-control border border-success-200 bg-success-50 p-3 text-sm text-success-700">Pagamento confirmado. {planName ? `${planName} ativo` : 'Plano ativo'} e recursos liberados.</div>
+  if (!pending) return <div role="status" className="rounded-control border border-line bg-stone-50 p-3 text-sm text-stone-700">Não recebemos a confirmação de um pagamento aprovado. Se o pagamento foi recusado, escolha o plano de novo para gerar outro link.</div>
+  if (tries >= 24) return <div role="status" className="rounded-control border border-warning-200 bg-warning-50 p-3 text-sm text-warning-800">O Mercado Pago ainda não confirmou o pagamento. Os recursos são liberados automaticamente quando a confirmação chegar; você pode sair desta página.</div>
+  return <div role="status" className="flex items-center gap-2 rounded-control border border-warning-200 bg-warning-50 p-3 text-sm text-warning-800"><Loader2 className="size-4 animate-spin" aria-hidden /> Confirmando o pagamento com o Mercado Pago…</div>
 }

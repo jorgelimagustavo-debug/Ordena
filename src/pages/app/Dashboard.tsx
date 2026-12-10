@@ -1,9 +1,10 @@
+import { ClipboardCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { money } from '@/lib/format'
-import { Badge, Card, PageHeader, Spinner, Stat } from '@/components/ui'
+import { Badge, ButtonLink, Card, LoadError, PageHeader, PageSkeleton, Stat } from '@/components/ui'
 import { LimitMeter } from '@/components/gates'
 import { NAV } from '@/components/AppShell'
 import { PreparingBanner } from '@/components/PreparingBanner'
@@ -14,7 +15,7 @@ interface Summary { today_orders: number; today_sales: number; today_received: n
 export default function Dashboard() {
   const t = useTenant()
   const canDash = t.hasPermission('dashboard.view')
-  const { data, loading } = useData<Summary>(
+  const { data, loading, error, reload } = useData<Summary>(
     () => canDash ? supabase.rpc('dashboard_summary', { p_tenant: t.tenant.tenant_id }) : Promise.resolve({ data: null, error: null }),
     [t.tenant.tenant_id, canDash])
 
@@ -24,16 +25,17 @@ export default function Dashboard() {
     return (
       <div>
         <PageHeader title={`Olá!`} subtitle={`Você está em ${t.tenant.name} como ${t.tenant.role_name}.`} />
-        {first && <Link className="inline-flex rounded-lg bg-stone-900 px-4 py-2 text-sm text-white" to={`/app/${t.tenant.slug}/${first.to}`}>Ir para {first.label}</Link>}
+        {first && <ButtonLink to={`/app/${t.tenant.slug}/${first.to}`}>Ir para {first.label}</ButtonLink>}
       </div>
     )
   }
-  if (loading || !data) return <Spinner />
+  if (error && !data) return <LoadError message={error} onRetry={reload} />
+  if (loading || !data) return <PageSkeleton label="Carregando o início…" stats={4} rows={2} />
   const max = Math.max(1, ...data.last_7_days.map((d) => Number(d.sales)))
   return (
     <div className="space-y-5">
       <PageHeader title="Início" subtitle={<span className="inline-flex items-center gap-2">Loja {data.is_open ? <Badge tone="green">aberta</Badge> : <Badge tone="red">fechada</Badge>}</span>}
-        actions={t.can('orders.view') && <Link to={`/app/${t.tenant.slug}/resumo`} className="inline-flex items-center rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium hover:bg-stone-100">Resumo do dia e fechamento</Link>} />
+        actions={t.can('orders.view') && <ButtonLink variant="secondary" to={`/app/${t.tenant.slug}/resumo`}><ClipboardCheck className="size-4" aria-hidden />Resumo do dia e fechamento</ButtonLink>} />
       <PreparingBanner />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Pedidos hoje" value={data.today_orders} />
@@ -43,10 +45,14 @@ export default function Dashboard() {
       </div>
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Vendas nos últimos 7 dias" className="lg:col-span-2">
+          {data.last_7_days.every((d) => Number(d.sales) === 0) && <p className="mb-2 text-sm text-stone-500">Ainda não há vendas nesse período. Assim que os pedidos chegarem, o gráfico se preenche sozinho.</p>}
           <div className="flex h-40 items-end gap-2" role="img" aria-label="Gráfico de vendas dos últimos 7 dias">
             {data.last_7_days.map((d) => (
-              <div key={d.day} className="flex flex-1 flex-col items-center gap-1">
-                <div className="w-full rounded-t bg-brand-500" style={{ height: `${(Number(d.sales) / max) * 100}%`, minHeight: 2 }} title={`${money(d.sales)} · ${d.orders} pedidos`} />
+              <div key={d.day} className="flex h-full flex-1 flex-col items-center gap-1">
+                {/* a coluna tem altura definida: só assim a barra em % cresce (antes ficava sempre com 2 px) */}
+                <div className="flex w-full flex-1 items-end">
+                  <div className="w-full rounded-t bg-brand-500" style={{ height: `${(Number(d.sales) / max) * 100}%`, minHeight: 2 }} title={`${money(d.sales)} · ${d.orders} pedidos`} />
+                </div>
                 <span className="text-[10px] text-stone-500">{new Date(d.day + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'short' })}</span>
               </div>
             ))}

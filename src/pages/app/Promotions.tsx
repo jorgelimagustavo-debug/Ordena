@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { Percent, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { dateTime, money } from '@/lib/format'
-import { Badge, Button, Checkbox, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Table } from '@/components/ui'
+import { Badge, Button, Checkbox, Empty, Field, Input, LoadError, Modal, PageHeader, Select, SkeletonList, Table } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 
 interface Promo { id: string; name: string; product_id: string | null; category_id: string | null; discount_type: string; discount_value: number
@@ -36,7 +36,8 @@ function Inner() {
   return (
     <div>
       <PageHeader title="Promoções" subtitle="Descontos aplicados automaticamente no preço da loja" actions={t.can('promotions.manage') && <Button onClick={() => setEdit({ discount_type: 'percent', is_active: true })}>Nova promoção</Button>} />
-      {list.loading ? <Spinner /> : !list.data?.length ? <Empty title="Nenhuma promoção" /> : (
+      {list.error && !list.data ? <LoadError message={list.error} onRetry={list.reload} /> : list.loading && !list.data ? <SkeletonList label="Carregando promoções…" /> : !list.data?.length ? <Empty icon={Percent} title="Nenhuma promoção"
+        action={t.can('promotions.manage') && <Button variant="secondary" onClick={() => setEdit({ discount_type: 'percent', is_active: true })}>Criar a primeira promoção</Button>}>A promoção baixa o preço de produtos na loja automaticamente, sem o cliente digitar código.</Empty> : (
         <Table head={['Promoção', 'Aplica-se a', 'Desconto', 'Período', 'Status', '']}>
           {list.data.map((p) => {
             const live = p.is_active && new Date(p.starts_at).getTime() <= now && (!p.ends_at || new Date(p.ends_at).getTime() > now)

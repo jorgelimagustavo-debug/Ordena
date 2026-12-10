@@ -4,7 +4,7 @@ import { publicAssetUrl, supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { money, PAYMENT_METHODS, phoneMask } from '@/lib/format'
-import { Button, Card, Checkbox, Field, Input, PageHeader, Select, Spinner, Textarea, useToast } from '@/components/ui'
+import { Button, Card, Checkbox, Field, Input, LoadError, PageHeader, PageSkeleton, Select, Textarea, useToast } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 import { uploadImage } from './Menu'
 import { SEGMENTS, type Segment } from '@/lib/welcome'
@@ -42,7 +42,7 @@ function Inner() {
   useEffect(() => { if (tenant.data) setInfo({ name: tenant.data.name, whatsapp: tenant.data.whatsapp ?? '', email: tenant.data.email ?? '', phone: tenant.data.phone ?? '' }) }, [tenant.data])
   useEffect(() => { if (zones.data) setZs(zones.data) }, [zones.data])
 
-  if (!s) return <Spinner />
+  if (!s) return settings.error ? <LoadError message={settings.error} onRetry={settings.reload} /> : <PageSkeleton label="Carregando configurações…" rows={4} />
   async function save() {
     if (!s) return
     const wa = whatsappDigits(info.whatsapp)
@@ -110,17 +110,17 @@ function Inner() {
               </Select>
             </Field>
           </div>
-          {s.whatsapp_mode !== 'off' && !info.whatsapp.replace(/\D/g, '') && <p className="mt-2 text-xs text-amber-700">Sem número cadastrado o botão de WhatsApp não aparece para o cliente.</p>}
-          {!t.hasFeature('whatsapp_orders') && <p className="mt-2 text-xs text-amber-700">Seu plano atual não inclui pedidos pelo WhatsApp: o botão não aparece na loja.</p>}
+          {s.whatsapp_mode !== 'off' && !info.whatsapp.replace(/\D/g, '') && <p className="mt-2 text-xs text-warning-800">Sem número cadastrado o botão de WhatsApp não aparece para o cliente.</p>}
+          {!t.hasFeature('whatsapp_orders') && <p className="mt-2 text-xs text-warning-800">Seu plano atual não inclui pedidos pelo WhatsApp: o botão não aparece na loja.</p>}
           {isValidBrWhatsapp(info.whatsapp) && <a className="mt-2 inline-block text-sm underline" target="_blank" rel="noopener noreferrer"
             href={whatsappUrl(info.whatsapp, 'Teste do ORDENA: este é o WhatsApp que recebe os pedidos.')}>Testar o link no WhatsApp</a>}
         </Card>
         <Card title="Identidade visual">
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Cor principal"><Input type="color" value={s.primary_color} onChange={(e) => setS((cur) => cur && ({ ...cur, primary_color: e.target.value.toUpperCase() }))} className="h-10 p-1" /></Field>
-            <Field label="Logo">{s.logo_path && <img src={publicAssetUrl(s.logo_path)!} alt="Logo atual" className="mb-2 size-16 rounded-lg object-cover" />}
+            <Field label="Logo">{s.logo_path && <img src={publicAssetUrl(s.logo_path)!} alt="Logo atual" className="mb-2 size-16 rounded-control object-cover" />}
               <input type="file" accept="image/png,image/jpeg,image/webp" disabled={sending !== null} onChange={(e) => img('logo', e.currentTarget)} className="text-sm" />{sending === 'logo' && <span className="text-xs text-stone-500">Enviando…</span>}</Field>
-            <Field label="Capa">{s.cover_path && <img src={publicAssetUrl(s.cover_path)!} alt="Capa atual" className="mb-2 h-16 w-full rounded-lg object-cover" />}
+            <Field label="Capa">{s.cover_path && <img src={publicAssetUrl(s.cover_path)!} alt="Capa atual" className="mb-2 h-16 w-full rounded-control object-cover" />}
               <input type="file" accept="image/png,image/jpeg,image/webp" disabled={sending !== null} onChange={(e) => img('cover', e.currentTarget)} className="text-sm" />{sending === 'cover' && <span className="text-xs text-stone-500">Enviando…</span>}</Field>
           </div>
         </Card>

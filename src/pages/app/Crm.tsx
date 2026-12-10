@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { date, money } from '@/lib/format'
-import { Badge, cn, PageHeader, Spinner, Table } from '@/components/ui'
+import { Badge, cn, LoadError, PageHeader, PageSkeleton, Table } from '@/components/ui'
 import { FeatureGate } from '@/components/gates'
 import { CustomerDetailModal } from './Customers'
 import { whatsappUrl } from '@/lib/whatsapp'
@@ -25,10 +25,11 @@ export default function Crm() {
 
 function Inner() {
   const t = useTenant()
-  const { data, loading } = useData<Seg>(() => supabase.rpc('crm_segments', { p_tenant: t.tenant.tenant_id }), [t.tenant.tenant_id])
+  const { data, loading, error, reload } = useData<Seg>(() => supabase.rpc('crm_segments', { p_tenant: t.tenant.tenant_id }), [t.tenant.tenant_id])
   const [seg, setSeg] = useState<string | null>(null)
   const [detail, setDetail] = useState<string | null>(null)
-  if (loading || !data) return <Spinner />
+  if (error && !data) return <LoadError message={error} onRetry={reload} />
+  if (loading || !data) return <PageSkeleton label="Carregando segmentos de clientes…" stats={4} />
   const rows = data.customers.filter((c) => !seg || c.segment === seg)
   return (
     <div>
@@ -36,7 +37,7 @@ function Inner() {
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {Object.entries(SEG).map(([k, s]) => (
           <button key={k} onClick={() => setSeg(seg === k ? null : k)} aria-pressed={seg === k}
-            className={cn('rounded-xl border bg-white p-3 text-left', seg === k ? 'border-stone-900 ring-1 ring-stone-900' : 'border-stone-200')}>
+            className={cn('rounded-card border bg-white p-3 text-left', seg === k ? 'border-stone-900 ring-1 ring-stone-900' : 'border-line')}>
             <p className="text-xs text-stone-500">{s.label}</p><p className="tabular text-2xl font-semibold">{data.counts[k] ?? 0}</p><p className="text-[11px] text-stone-500">{s.hint}</p>
           </button>
         ))}

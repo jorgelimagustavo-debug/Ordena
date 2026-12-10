@@ -73,6 +73,13 @@ export function fmtPhone(phone: string | null | undefined): string {
   return d ? `+${d}` : ''
 }
 
+/** Link de ligação: número brasileiro sem DDI ganha +55; com DDI, só o "+". Vazio se não houver número. */
+export function telHref(phone: string | null | undefined): string {
+  const d = (phone ?? '').replace(/\D/g, '')
+  if (!d) return ''
+  return `tel:+${d.length === 10 || d.length === 11 ? '55' + d : d}`
+}
+
 export function fmtDateTime(iso: string, timeZone?: string): string {
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone })

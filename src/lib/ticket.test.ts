@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addonLines, addPrinted, changeDue, DEFAULT_PRINT, escapeHtml, fmtPhone, fulfillmentLabel, paperCss, shouldAutoPrint,
+import { addonLines, addPrinted, changeDue, DEFAULT_PRINT, escapeHtml, fmtPhone, telHref, fulfillmentLabel, paperCss, shouldAutoPrint,
   testPageHtml, ticketHtml, type TicketOrder } from './ticket'
 
 const order = (o: Partial<TicketOrder> = {}): TicketOrder => ({
@@ -50,6 +50,13 @@ describe('comanda: regras', () => {
     expect(fmtPhone('5541999990000')).toBe('(41) 99999-0000')
     expect(fmtPhone('4133334444')).toBe('(41) 3333-4444')
     expect(fmtPhone('')).toBe('')
+  })
+
+  it('link de ligação com DDI correto', () => {
+    expect(telHref('5541999990000')).toBe('tel:+5541999990000')
+    expect(telHref('(41) 99999-0000')).toBe('tel:+5541999990000')
+    expect(telHref('4133334444')).toBe('tel:+554133334444')
+    expect(telHref(null)).toBe('')
   })
   it('reimpressão: lista sem repetição e limitada', () => {
     expect(addPrinted(['a', 'b'], 'b')).toEqual(['b', 'a'])

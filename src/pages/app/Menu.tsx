@@ -5,7 +5,7 @@ import { publicAssetUrl, supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { money } from '@/lib/format'
-import { Badge, Button, Card, Checkbox, confirmAction, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, useToast } from '@/components/ui'
+import { Badge, Button, Card, Checkbox, confirmAction, Empty, Field, Input, LoadError, Modal, PageHeader, PageSkeleton, Select, Textarea, useToast } from '@/components/ui'
 import { FeatureGate, LimitMeter, useAction } from '@/components/gates'
 import { groupProblem, moveItem, PRICE_KINDS, priceParams, SIZE_PRESET, type PriceKind } from '@/lib/menuBulk'
 import { PreparingNote, useReadiness } from '@/components/PreparingBanner'
@@ -199,7 +199,8 @@ function MenuInner() {
     finally { if (seq === formSeq.current) setUploading(false) }
   }
 
-  if (cats.loading || prods.loading) return <Spinner />
+  if ((cats.error && !cats.data) || (prods.error && !prods.data)) return <LoadError message={cats.error ?? prods.error} onRetry={() => { cats.reload(); prods.reload() }} />
+  if (cats.loading || prods.loading) return <PageSkeleton label="Carregando cardápio…" rows={5} />
   const byCat = (id: string | null) => (prods.data ?? []).filter((p) => p.category_id === id)
   const realCats = cats.data ?? []
   const arrowCls = 'grid size-8 place-items-center rounded-md text-stone-500 hover:bg-stone-100 disabled:opacity-30 disabled:hover:bg-transparent'
@@ -208,7 +209,7 @@ function MenuInner() {
     <div className="space-y-6">
       <PageHeader title="Cardápio" actions={<>
         <div className="space-y-1"><LimitMeter limitKey="max_products" /><LimitMeter limitKey="max_categories" /></div>
-        {t.can('products.create') && <><Link to="importar" className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-800 hover:bg-stone-50"><FileSpreadsheet className="size-4" />Importar cardápio</Link>
+        {t.can('products.create') && <><Link to="importar" className="inline-flex items-center gap-2 rounded-control border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-800 hover:bg-stone-50"><FileSpreadsheet className="size-4" />Importar cardápio</Link>
           <Button variant="secondary" onClick={() => setCat({})}>Nova categoria</Button>
           <Button onClick={() => openProduct({ is_active: true, category_id: cats.data?.[0]?.id ?? null })}>Novo produto</Button></>}
       </>} />
@@ -237,11 +238,11 @@ function MenuInner() {
             {!items.length ? <p className="text-sm text-stone-500">Nenhum produto nesta categoria.</p> : (
               <ul className="divide-y divide-stone-100">
                 {items.map((p, i) => (
-                  <li key={p.id} className={`-mx-2 flex items-center gap-2 rounded-lg px-2 py-2.5 sm:gap-3 ${sel.has(p.id) ? 'bg-amber-50' : ''}`}>
+                  <li key={p.id} className={`-mx-2 flex items-center gap-2 rounded-control px-2 py-2.5 sm:gap-3 ${sel.has(p.id) ? 'bg-warning-50' : ''}`}>
                     {canEdit && <input type="checkbox" className="size-5 shrink-0 accent-stone-900" checked={sel.has(p.id)}
                       aria-label={`Selecionar ${p.name}`} onChange={(e) => toggle([p.id], e.target.checked)} />}
-                    {p.image_path ? <img src={publicAssetUrl(p.image_path)!} alt="" className={`hidden size-12 shrink-0 rounded-lg object-cover min-[400px]:block ${p.is_active ? '' : 'opacity-50 grayscale'}`} />
-                      : <div className="hidden size-12 shrink-0 rounded-lg bg-stone-100 min-[400px]:block" />}
+                    {p.image_path ? <img src={publicAssetUrl(p.image_path)!} alt="" className={`hidden size-12 shrink-0 rounded-control object-cover min-[400px]:block ${p.is_active ? '' : 'opacity-50 grayscale'}`} />
+                      : <div className="hidden size-12 shrink-0 rounded-control bg-stone-100 min-[400px]:block" />}
                     <div className="min-w-0 flex-1"><p className={`line-clamp-2 break-words font-medium leading-snug ${p.is_active ? 'text-stone-900' : 'text-stone-500'}`}>{p.name}</p>
                       <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-stone-500"><span className={`tabular text-sm font-medium sm:hidden ${p.is_active ? 'text-stone-800' : 'text-stone-500'}`}>{money(p.price)}</span>
                         {!p.is_active && <Badge>inativo</Badge>}{p.is_featured && <Badge tone="orange">destaque</Badge>}
@@ -262,7 +263,7 @@ function MenuInner() {
         )
       })}
       {canEdit && sel.size > 0 && (
-        <div role="toolbar" aria-label="Ações em massa" className="sticky bottom-[calc(var(--panel-bottom,0px)+0.75rem)] z-20 rounded-2xl border border-stone-200 bg-white p-3 shadow-lg">
+        <div role="toolbar" aria-label="Ações em massa" className="sticky bottom-[calc(var(--panel-bottom,0px)+0.75rem)] z-20 rounded-sheet border border-line bg-white p-3 shadow-lg">
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="text-sm font-semibold" aria-live="polite">{sel.size} selecionado(s)</p>
             <button type="button" className="-my-2 flex min-h-10 items-center gap-1 text-sm text-stone-600 hover:text-stone-900" onClick={() => setSel(new Set())}>
@@ -306,7 +307,7 @@ function MenuInner() {
                 {t.hasFeature('inventory_management') && <Checkbox label="Controlar estoque" checked={prod.track_stock ?? false} onChange={(v) => setProd((cur) => ({ ...cur, track_stock: v }))} />}
               </div>
             </div>
-            <label className="flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed border-stone-300 text-xs text-stone-500">
+            <label className="flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-card border border-dashed border-stone-300 text-xs text-stone-500">
               {uploading ? <><Loader2 className="size-6 animate-spin" />Enviando…</>
                 : prod.image_path ? <img src={publicAssetUrl(prod.image_path)!} alt="" className="size-full object-cover" /> : <><ImagePlus className="size-6" />Adicionar foto</>}
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={uploading} onChange={(e) => onImage(e.currentTarget)} />
@@ -322,10 +323,10 @@ function MenuInner() {
               </span></div>
             {groups.some((g) => g.name === SIZE_PRESET.name) && <p className="mt-1 text-xs text-stone-500">Tamanhos: o cliente escolhe 1. O preço de cada tamanho é somado ao preço do produto (ex.: produto R$ 30,00 e Grande + R$ 10,00 = R$ 40,00). Renomeie ou remova as opções como quiser.</p>}
             {groupsState === 'loading' && <p role="status" className="mt-2 flex items-center gap-2 text-sm text-stone-500"><Loader2 className="size-4 animate-spin" />Carregando adicionais…</p>}
-            {groupsState === 'error' && <p role="alert" className="mt-2 rounded-lg bg-red-50 p-2 text-sm text-red-700">Não foi possível carregar os adicionais deste produto. Feche e abra de novo para editar.</p>}
-            {groupError && <p role="alert" className="mt-2 rounded-lg bg-red-50 p-2 text-sm text-red-700">{groupError}</p>}
+            {groupsState === 'error' && <p role="alert" className="mt-2 rounded-control bg-danger-50 p-2 text-sm text-danger-700">Não foi possível carregar os adicionais deste produto. Feche e abra de novo para editar.</p>}
+            {groupError && <p role="alert" className="mt-2 rounded-control bg-danger-50 p-2 text-sm text-danger-700">{groupError}</p>}
             {groups.map((g, gi) => (
-              <div key={g.key ?? gi} className="mt-2 space-y-2 rounded-lg border border-stone-200 p-3">
+              <div key={g.key ?? gi} className="mt-2 space-y-2 rounded-control border border-line p-3">
                 <div className="grid grid-cols-[1fr_80px_80px_auto] items-end gap-2">
                   <Field label="Grupo"><Input value={g.name} placeholder="Ex.: Borda" onChange={(e) => setGroups((gs) => gs.map((x, i) => i === gi ? { ...x, name: e.target.value } : x))} /></Field>
                   <Field label="Mín."><Input type="number" min={0} value={g.min_select} onChange={(e) => setGroups((gs) => gs.map((x, i) => i === gi ? { ...x, min_select: Number(e.target.value) } : x))} /></Field>
@@ -364,13 +365,13 @@ function MenuInner() {
               <Input inputMode="decimal" value={priceVal} onChange={(e) => { setPriceVal(e.target.value); setPreview(null) }} /></Field>
           </div>
           {!preview ? <p className="text-xs text-stone-500">Veja a prévia antes de aplicar. Os valores são arredondados para centavos. Pedidos já feitos mantêm o preço da época.</p> : (
-            <div className="max-h-72 overflow-auto rounded-lg border border-stone-200">
+            <div className="max-h-72 overflow-auto rounded-control border border-line">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-stone-50 text-left text-xs text-stone-500"><tr><th className="p-2">Produto</th><th className="p-2 text-right">Hoje</th><th className="p-2 text-right">Novo</th><th className="p-2 text-right"><span className="sr-only">Diferença</span></th></tr></thead>
                 <tbody className="divide-y divide-stone-100">{preview.items.map((it) => (
                   <tr key={it.id}><td className="p-2">{it.name}</td><td className="tabular p-2 text-right text-stone-500">{money(it.price)}</td>
                     <td className="tabular p-2 text-right font-medium">{money(it.new_price)}</td>
-                    <td className={`tabular p-2 text-right text-xs ${it.new_price > it.price ? 'text-emerald-700' : it.new_price < it.price ? 'text-red-700' : 'text-stone-400'}`}>
+                    <td className={`tabular p-2 text-right text-xs ${it.new_price > it.price ? 'text-success-700' : it.new_price < it.price ? 'text-danger-700' : 'text-stone-400'}`}>
                       {it.new_price === it.price ? '=' : `${it.new_price > it.price ? '+' : '−'}${money(Math.abs(it.new_price - it.price))}`}</td></tr>))}</tbody>
               </table>
             </div>

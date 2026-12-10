@@ -1,9 +1,10 @@
+import { Boxes } from 'lucide-react'
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { dateTime } from '@/lib/format'
-import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Table } from '@/components/ui'
+import { Badge, Button, Card, Empty, Field, Input, LoadError, Modal, PageHeader, Select, SkeletonList, Table } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 
 const REASONS: Record<string, string> = { purchase: 'Entrada (compra)', adjustment: 'Ajuste', loss: 'Perda', sale: 'Venda', return: 'Devolução' }
@@ -33,7 +34,7 @@ function Inner() {
       <PageHeader title="Estoque" subtitle="Baixa automática quando o pedido é confirmado; estorno no cancelamento."
         actions={t.can('inventory.manage') && <Button onClick={() => setMv({ reason: 'purchase' })}>Movimentar</Button>} />
       <Card title="Produtos com controle de estoque">
-        {prods.loading ? <Spinner /> : !prods.data?.length ? <Empty title="Nenhum produto com estoque controlado">Ative “Controlar estoque” no cadastro do produto.</Empty> : (
+        {prods.error && !prods.data ? <LoadError message={prods.error} onRetry={prods.reload} /> : prods.loading && !prods.data ? <SkeletonList label="Carregando estoque…" /> : !prods.data?.length ? <Empty icon={Boxes} title="Nenhum produto com estoque controlado">Ative “Controlar estoque” no cadastro do produto.</Empty> : (
           <Table head={['Produto', 'Saldo']}>{prods.data.map((p) => <tr key={p.id}><td className="px-3 py-2">{p.name}</td>
             <td className="tabular px-3 py-2">{Number(p.stock_qty)} {Number(p.stock_qty) <= 0 && <Badge tone="red">esgotado</Badge>}</td></tr>)}</Table>
         )}

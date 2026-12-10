@@ -43,4 +43,13 @@ export const PAYMENT_METHODS: Record<string, string> = {
   meal_voucher: 'Vale-refeição',
 }
 
+/** Situação da entrega (tabela deliveries), sempre em português para a loja e o entregador. */
+export const DELIVERY_STATUS: Record<string, { label: string; tone: string }> = {
+  assigned: { label: 'Atribuída', tone: 'amber' },
+  picked_up: { label: 'Em rota', tone: 'sky' },
+  delivered: { label: 'Entregue', tone: 'green' },
+  failed: { label: 'Não entregue', tone: 'red' },
+  cancelled: { label: 'Cancelada', tone: 'stone' },
+}
+
 export const FULFILLMENT: Record<string, string> = { delivery: 'Entrega', pickup: 'Retirada', dine_in: 'No local' }

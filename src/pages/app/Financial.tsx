@@ -1,9 +1,10 @@
+import { ArrowDownRight, ArrowUpRight, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { date, isoDate, money, PAYMENT_METHODS } from '@/lib/format'
-import { Badge, Button, Card, confirmAction, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Stat, Table } from '@/components/ui'
+import { Badge, Button, Card, confirmAction, Empty, Field, Input, LoadError, Modal, PageHeader, Select, SkeletonList, Stat, Table } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 
 interface Tx { id: string; type: 'income' | 'expense'; category: string; description: string; amount: number; payment_method: string | null
@@ -49,13 +50,13 @@ function Inner() {
           {t.can('financial.create') && <><Button variant="secondary" onClick={() => setEdit({ type: 'expense', status: 'pending' })}>Nova despesa</Button>
             <Button onClick={() => setEdit({ type: 'income', status: 'pending' })}>Nova receita</Button></>}
         </>} />
-      {!s ? <Spinner /> : (
+      {sum.error && !s ? <LoadError message={sum.error} onRetry={sum.reload} /> : !s ? <SkeletonList rows={2} label="Carregando resumo financeiro…" /> : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Faturamento bruto (vendas)" value={money(s.gross_sales)} hint={`${money(s.unpaid_orders)} ainda não recebidos`} />
             <Stat label="Receitas confirmadas" value={money(s.income_confirmed)} hint={`${money(s.income_pending)} pendentes`} />
             <Stat label="Despesas pagas" value={money(s.expense_confirmed)} hint={`${money(s.expense_pending)} a pagar`} />
-            <Stat label="Resultado (caixa)" value={<span className={s.result < 0 ? 'text-red-600' : ''}>{money(s.result)}</span>} hint="Receitas − despesas confirmadas" />
+            <Stat label="Resultado (caixa)" value={<span className={s.result < 0 ? 'text-danger-600' : ''}>{money(s.result)}</span>} hint="Receitas − despesas confirmadas" />
           </div>
           <div className="grid gap-5 lg:grid-cols-2">
             <Card title="Recebimentos por forma de pagamento">
@@ -63,17 +64,17 @@ function Inner() {
             </Card>
             <Card title="Por categoria">
               {s.level === 'basic' ? <p className="text-sm text-stone-500">Relatórios por categoria e mês fazem parte da gestão financeira completa (planos superiores).</p>
-                : <ul className="space-y-1 text-sm">{s.by_category?.map((c, i) => <li key={i} className="flex justify-between"><span>{c.type === 'income' ? '↑' : '↓'} {c.category}</span><span className="tabular">{money(c.amount)}</span></li>)}</ul>}
+                : <ul className="space-y-1 text-sm">{s.by_category?.map((c, i) => <li key={i} className="flex justify-between"><span className="flex items-center gap-1.5">{c.type === 'income' ? <ArrowUpRight className="size-4 text-success-700" aria-label="Receita" /> : <ArrowDownRight className="size-4 text-danger-600" aria-label="Despesa" />}{c.category}</span><span className="tabular">{money(c.amount)}</span></li>)}</ul>}
             </Card>
           </div>
         </>
       )}
       <Card title="Lançamentos">
-        {txs.loading ? <Spinner /> : !txs.data?.length ? <Empty title="Nenhum lançamento no período" /> : (
+        {txs.error && !txs.data ? <LoadError message={txs.error} onRetry={txs.reload} /> : txs.loading && !txs.data ? <SkeletonList rows={3} label="Carregando lançamentos…" /> : !txs.data?.length ? <Empty icon={Wallet} title="Nenhum lançamento no período">Registre despesas e receitas avulsas para acompanhar o caixa. As vendas pagas da loja entram no resumo acima.</Empty> : (
           <Table head={['Data', 'Descrição', 'Categoria', 'Forma', 'Valor', 'Status', '']}>
             {txs.data.map((x) => <tr key={x.id}><td className="px-3 py-2">{date(x.due_date + 'T12:00')}</td><td className="px-3 py-2">{x.description}{x.order_id && <Badge>pedido</Badge>}</td>
               <td className="px-3 py-2">{x.category}</td><td className="px-3 py-2">{x.payment_method ? PAYMENT_METHODS[x.payment_method] ?? x.payment_method : '—'}</td>
-              <td className={`tabular px-3 py-2 ${x.type === 'expense' ? 'text-red-600' : 'text-emerald-700'}`}>{x.type === 'expense' ? '−' : '+'}{money(x.amount)}</td>
+              <td className={`tabular px-3 py-2 ${x.type === 'expense' ? 'text-danger-600' : 'text-success-700'}`}>{x.type === 'expense' ? '−' : '+'}{money(x.amount)}</td>
               <td className="px-3 py-2">{x.status === 'confirmed' ? <Badge tone="green">confirmado</Badge> : x.status === 'pending' ? <Badge tone="amber">pendente</Badge> : <Badge>cancelado</Badge>}</td>
               <td className="whitespace-nowrap px-3 py-2 text-right">{!x.order_id && <>
                 {x.status === 'pending' && t.can('financial.confirm') && <Button variant="ghost" onClick={async () => { await run(() => supabase.rpc('confirm_financial_transaction', { p_id: x.id }), 'Confirmado'); refresh() }}>Confirmar</Button>}
