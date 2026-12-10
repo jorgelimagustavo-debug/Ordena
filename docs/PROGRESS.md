@@ -208,3 +208,21 @@ principal inalterado, sem dependências novas. Testes: vitest 135, typecheck, `t
 `test:ai`, `npm audit` 0, `scripts/e2e-storefront.mjs` 49/49 (4 verificações novas) no build local e em
 ordenaapp.com.br, prévia do link 21/21. Loja `qa-vitrine-c1` e conta `qa.c1.vitrine@ordena.test` removidas após backup
 fora do repositório; 0 resíduos; `morge` com os mesmos hashes, 3 pedidos e 0 escritas.
+
+**10/12/2026 — polimento, ciclo 2 (painel do lojista: revisão, edição em massa e loja em preparação) no ar (commit
+`a63c227`).** Só tela, sem mudança de banco, RPC ou contratos dos testes. Revisão da importação (planilha, PDF e foto):
+filtros com estado acessível, cartão com hierarquia mais clara (ignorados esmaecidos e riscados, sem preço com borda
+âmbar), campo de preço vazio com "Falta o preço" e `aria-invalid` em vez de 0, preço já lido formatado ("52,50"),
+trecho "Lido no arquivo" destacado. Barra fixa diz em uma linha o que falta para importar (regra `reviewBlockers` com
+teste, inclusive atualização apontando para produto que não existe mais) e tem atalho "Ver itens com aviso". Aviso
+"Loja em preparação" (componente `PreparingBanner`, reaproveitado do painel inicial) no cardápio e na importação.
+Cardápio: linha de produto legível no celular (nome em até 2 linhas, foto oculta abaixo de 400 px, inativo em cinza),
+barra de ações em massa em grade sem estourar a tela, "Limpar seleção", estado "Aplicando…" e prévia de reajuste com a
+diferença por item. Avisos (toasts) no topo respeitando o entalhe, com ícone de sucesso/erro. Bundle (gzip): cardápio
++0,26 kB, importação +0,53 kB, painel −0,32 kB, novo bloco de 0,83 kB, CSS +0,17 kB, principal +0,25 kB; sem
+dependências novas. Testes: vitest 140, typecheck, `test:db` 588, `test:billing` 90/90, `test:ai`, `npm audit` 0, build;
+E2E no build local e em ordenaapp.com.br: cardápio 37/37 e importação 61/61 (5 verificações novas), assistente 30/30, IA
+32/32; prévia do link 21/21. 13 lojas `qa-*` e 5 contas `qa.c2.*` removidas após backup fora do repositório; 0 resíduos.
+`morge`: loja, produtos e 3 pedidos com os mesmos hashes e 0 escritas do QA. As configurações da loja foram alteradas
+em 09/12 às 21:08 UTC, num intervalo sem atividade de QA e com a sessão do proprietário ativa (alteração do próprio
+painel, não do ciclo); vitrine publicada e cardápio visível.
