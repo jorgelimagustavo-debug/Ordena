@@ -18,6 +18,12 @@ export default function Landing() {
   const [yearly, setYearly] = useState(false)
 
   useEffect(() => {
+    const prev = document.title
+    document.title = 'ORDENA para lojistas — cardápio digital, pedidos e gestão'
+    return () => { document.title = prev }
+  }, [])
+
+  useEffect(() => {
     fetchPublicPlans().then(setPlans).catch(() => setPlans([]))
     supabase.from('feature_catalog').select('key, kind, name, sort_order').eq('is_active', true).order('sort_order')
       .then(({ data }) => setFeatures((data ?? []) as Feature[]))
@@ -26,8 +32,9 @@ export default function Landing() {
   return (
     <div className="bg-white">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-        <Logo />
+        <Link to="/" aria-label="ORDENA, página inicial" className="inline-flex min-h-11 items-center rounded-control"><Logo /></Link>
         <nav className="flex items-center gap-2 text-sm">
+          <Link to="/" className="hidden px-3 py-2 text-stone-600 hover:text-ink sm:inline">Ver lojas</Link>
           <a href="#planos" className="hidden px-3 py-2 text-stone-600 hover:text-ink sm:inline">Planos</a>
           {session ? (
             <Link to="/app" className="rounded-control bg-ink px-4 py-2 font-medium text-white">Acessar painel</Link>

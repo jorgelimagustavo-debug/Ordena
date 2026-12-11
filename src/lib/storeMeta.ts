@@ -8,7 +8,7 @@ export const STORE_SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$/
 export const APP_ROUTES = new Set([
   'app', 'master', 'admin', 'api', 'login', 'signup', 'cadastro', 'entrar', 'loja', 'planos', 'precos', 'pricing',
   'onboarding', 'auth', 'www', 'ordena', 'suporte', 'help', 'static', 'assets', 'termos', 'privacidade',
-  'redefinir-senha', 'recuperar-senha', 'pedido', 'index.html',
+  'redefinir-senha', 'recuperar-senha', 'pedido', 'para-lojistas', 'lojas', 'index.html',
 ])
 
 export const isStoreSlug = (s: string) => STORE_SLUG_RE.test(s) && !APP_ROUTES.has(s)

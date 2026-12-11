@@ -111,7 +111,7 @@ export function StoreCard({ store, featured }: { store: PublicStore; featured?: 
   const place = placeLabel(store)
   const facts = storeFacts(store)
   return (
-    <Link to={`/${store.slug}`} className={cn('group relative flex items-center gap-4 overflow-hidden rounded-sheet border border-night-line bg-night-800 p-4 transition duration-150 hover:border-night-line-strong',
+    <Link to={`/${store.slug}`} className={cn('group relative flex h-full items-center gap-4 overflow-hidden rounded-sheet border border-night-line bg-night-800 p-4 transition duration-150 hover:border-night-line-strong',
       featured && 'sm:p-5')}>
       {cover && (
         <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-2/5 max-w-56">
