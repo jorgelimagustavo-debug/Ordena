@@ -3,6 +3,9 @@ import { AlertTriangle, Check, Copy, Info, Pencil, Plus, Printer, Search, Trash2
 import { Alert, Badge, Button, ButtonLink, Card, Checkbox, confirmAction, Empty, Field, IconButton, Input, Menu, Modal, PageHeader,
   SegmentedControl, Select, Skeleton, SkeletonList, Spinner, Stat, Table, Textarea, cn, useToast } from '@/components/ui'
 import { Logo, LogoMark } from '@/components/Logo'
+import { Bike, ClipboardList, MessageCircle, ShoppingBag, Store, Zap } from 'lucide-react'
+import { CategoryTile, ComandaEdge, Eyebrow, NightButton, OpenStatus, SectionHeader, Steps, BenefitStrip } from '@/components/discovery/night'
+import { SEGMENT_ORDER, segmentLabel } from '@/lib/discovery'
 
 /*
  * Referência interna do ORDENA Design System.
@@ -48,6 +51,16 @@ const RADII = [
 const SHADOWS = [
   { token: 'shadow-e1', use: 'Apoio' }, { token: 'shadow-e2', use: 'Flutuante (menu, toast)' }, { token: 'shadow-e3', use: 'Modal' },
 ]
+const NIGHT = [
+  { token: 'night-950', hex: '#0C0A09', use: 'Fundo da página' },
+  { token: 'night-900', hex: '#141110', use: 'Faixas e seções' },
+  { token: 'night-800', hex: '#1C1816', use: 'Cartões' },
+  { token: 'night-700', hex: '#272220', use: 'Chips e ícones' },
+  { token: 'night-line', hex: '#3A332E', use: 'Bordas decorativas' },
+  { token: 'night-line-strong', hex: '#6F6660', use: 'Borda de campo (≥ 3:1)' },
+  { token: 'night-text', hex: '#FAFAF9', use: 'Texto principal' },
+  { token: 'night-muted', hex: '#A8A29E', use: 'Texto secundário (≥ 7:1)' },
+]
 const BADGES = ['stone', 'green', 'amber', 'red', 'sky', 'violet', 'orange'] as const
 
 function Section({ title, children, note }: { title: string; note?: string; children: React.ReactNode }) {
@@ -91,6 +104,38 @@ export default function DesignSystem() {
           <Logo />
           <LogoMark />
           <span className="rounded-control bg-ink p-3"><Logo tone="dark" /></span>
+        </div>
+      </Section>
+
+      <Section title="Tema noturno (home pública e descoberta)" note="Só na home e na descoberta de lojas; cardápio das lojas e painéis continuam claros. Contraste testado em contrast.test.ts. CTA laranja com texto branco apenas em texto grande (≥ 19 px, negrito).">
+        <div className="overflow-hidden rounded-sheet bg-night-950 text-night-text">
+          <div className="space-y-6 p-5 sm:p-6">
+            <div className="grid gap-2 sm:grid-cols-4">
+              {NIGHT.map((c) => (
+                <div key={c.token} className="flex items-center gap-2.5 rounded-card border border-night-line bg-night-900 p-2.5">
+                  <span className={cn('size-8 shrink-0 rounded-control ring-1 ring-night-line')} style={{ background: `var(--color-${c.token})` }} />
+                  <span className="text-xs"><code className="font-semibold">{c.token}</code> <span className="font-mono text-night-muted">{c.hex}</span><br /><span className="text-night-muted">{c.use}</span></span>
+                </div>
+              ))}
+            </div>
+            <div className="space-y-3">
+              <Eyebrow icon={Zap}>Cardápio digital</Eyebrow>
+              <p className="max-w-xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">Título em Manrope 800 com a palavra-chave em <span className="text-brand-500">laranja</span></p>
+              <p className="max-w-lg text-night-soft">Texto de apoio em night-soft. Secundário em <span className="text-night-muted">night-muted</span>.</p>
+              <div className="flex flex-wrap items-center gap-3"><NightButton>Ação principal</NightButton><NightButton variant="secondary">Secundária</NightButton><NightButton variant="ghost">Discreta</NightButton></div>
+            </div>
+            <SectionHeader title="Categorias" action={{ label: 'Ver todas', to: '#' }} />
+            <div className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-1 sm:mx-0 sm:px-0">
+              {SEGMENT_ORDER.map((sg) => <CategoryTile key={sg} segment={sg} label={segmentLabel(sg, true)} />)}
+              <CategoryTile segment="todas" label="Todas" selected />
+            </div>
+            <div className="flex flex-wrap gap-6"><OpenStatus open /><OpenStatus open={false} /></div>
+            <BenefitStrip items={[{ icon: ClipboardList, title: 'Pedido rápido e fácil' }, { icon: Store, title: 'Lojas da sua região' }, { icon: MessageCircle, title: 'Finalização pelo WhatsApp' }]} />
+            <div className="rounded-sheet border border-night-line bg-night-800">
+              <div className="p-5"><Steps steps={[{ icon: Store, title: 'Escolha a loja', text: 'Veja o cardápio.' }, { icon: ShoppingBag, title: 'Monte o pedido', text: 'Revise os itens.' }, { icon: Bike, title: 'Envie pelo WhatsApp', text: 'A loja confirma.' }]} /></div>
+            </div>
+            <div><div className="rounded-t-card bg-night-800 p-4 text-sm text-night-soft">Borda da comanda (motivo gráfico da marca)</div><ComandaEdge /></div>
+          </div>
         </div>
       </Section>
 

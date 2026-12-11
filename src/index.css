@@ -45,6 +45,23 @@
   --color-info-600: oklch(58.8% 0.158 241.966);
   --color-info-700: oklch(50% 0.134 242.749);
 
+  /* Tema noturno (Fase H): home pública e descoberta de lojas. O cardápio das lojas e os painéis continuam claros.
+   * Contraste conferido (src/lib/contrast.test.ts): night-text/soft/muted, brand-400/500 e success-400 passam AA
+   * sobre night-950…800; night-line-strong ≥ 3:1 (bordas de campo) sobre 950…800; night-line é só decorativa.
+   * CTA laranja com texto branco (3,56:1) só em texto grande: ≥ 19 px em negrito (WCAG "large text"). */
+  --color-night-950: #0c0a09;
+  --color-night-900: #141110;
+  --color-night-800: #1c1816;
+  --color-night-700: #272220;
+  --color-night-line: #3a332e;
+  --color-night-line-strong: #6f6660;
+  --color-night-text: #fafaf9;
+  --color-night-soft: #d6d3d1;
+  --color-night-muted: #a8a29e;
+  --color-brand-400: #fb923c;
+  --color-success-400: #34d399;
+  --shadow-glow: 0 10px 40px -10px rgb(234 88 12 / 0.55);
+
   /* Escala tipográfica semântica (complementa text-xs…text-4xl) */
   --text-display: 2.25rem;
   --text-display--line-height: 1.1;

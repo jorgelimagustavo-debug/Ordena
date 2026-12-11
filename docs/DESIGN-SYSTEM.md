@@ -98,6 +98,44 @@ Não use `rounded-lg/xl/2xl`, `border-stone-200`, `bg-stone-900`, `text-stone-90
 
 As animações `ui-*` (diálogos, menus, toasts, esqueleto, gaveta) e `sf-*` (vitrine) são desligadas com **reduzir movimento**.
 
+### Tema noturno (Fase H: home pública e descoberta de lojas)
+É usado **apenas** na home (`/`) e na descoberta de lojas. O cardápio de cada loja (`/:slug`), o checkout, o acompanhamento e os painéis continuam claros.
+
+**Identidade:**
+- grafite profundo com o laranja oficial e brilho suave (`shadow-glow`);
+- títulos em Manrope 800 com a palavra-chave em laranja;
+- a **borda serrilhada da comanda**, o símbolo do logotipo, como motivo gráfico (`ComandaEdge`);
+- ícones de categoria desenhados para o ORDENA (`CategoryIcon`), sem emoji.
+
+O logotipo oficial (comanda + "ordena.") não muda.
+
+| Token | Valor | Uso |
+|---|---|---|
+| `night-950` | `#0C0A09` | Fundo da página |
+| `night-900` | `#141110` | Faixas e seções |
+| `night-800` | `#1C1816` | Cartões |
+| `night-700` | `#272220` | Chips e fundo de ícones |
+| `night-line` | `#3A332E` | Bordas decorativas (sem exigência de contraste) |
+| `night-line-strong` | `#6F6660` | Borda de campos (≥ 3:1 sobre 950–800) |
+| `night-text` / `night-soft` / `night-muted` | `#FAFAF9` / `#D6D3D1` / `#A8A29E` | Texto principal, apoio e secundário (todos AA sobre 950–700) |
+| `brand-400`, `brand-500` | `#FB923C`, `#F97316` | Laranja em texto e ícones sobre o escuro |
+| `success-400` | `#34D399` | "Aberto agora" sobre o escuro |
+
+**Regras de contraste** (verificadas por `src/lib/contrast.test.ts`, que lê os valores reais do `index.css`):
+- o CTA laranja com texto branco tem 3,56:1, então só pode ser usado com **texto grande** (≥ 19 px em negrito). É o `nightButtonClass('cta')`;
+- para texto menor sobre o laranja, use grafite (4,9:1);
+- não ponha campos sobre `night-700`, porque a borda fica abaixo de 3:1.
+
+**Componentes** (`src/components/discovery/night.tsx`):
+- `NightButton`/`NightLink`: `cta` com 52 px de altura, `secondary` e `ghost` com 44 px;
+- `Eyebrow`, `SectionHeader` (título com "Ver todas");
+- `CategoryTile`: botão de filtro com `aria-pressed`, ou link;
+- `OpenStatus`: "Aberto agora"/"Fechado agora", calculado pelo servidor;
+- `StoreLogo`: sem logotipo, mostra a inicial e nunca uma imagem inventada;
+- `StoreCard`, `BenefitStrip`, `Steps` (lista ordenada), `ComandaEdge`.
+
+**Dados da descoberta** (`src/lib/discovery.ts`): só campos públicos de vitrine (`PublicStore`). O cartão mostra tempo estimado, entrega/retirada e bairro/cidade quando a loja cadastrou. **Não existem e não são exibidos:** nota, avaliações, distância, notificações e perfil do consumidor.
+
 ## 3. Componentes (`src/components/ui.tsx`)
 
 | Peça | Para quê | Regras |
