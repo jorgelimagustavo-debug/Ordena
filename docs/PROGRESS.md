@@ -548,3 +548,55 @@ Testes:
 Limpeza: 14 lojas e 18 contas `qa.dsf.*` removidas após backup fora do repositório, com 0 lojas e 0 contas de QA
 restantes. A `morge` ficou com os mesmos hashes (configurações, loja, produtos, 3 pedidos, 5 arquivos) e 0 escritas.
 Backup do código anterior: `pre-fase-f-f347780.bundle`.
+
+**11/12/2026 — Design System, Fase G (painel MASTER, varredura de acessibilidade e documentação): encerra a trilha base do ORDENA Design System (commits `e822707`, `1c8146b`, `41e1360`, sem alteração no banco, RLS, planos, impressão, WhatsApp ou frete).**
+Painel MASTER (`src/pages/master/*`):
+- todas as telas agora têm os quatro estados: carregando (esqueleto anunciado), erro com "Tentar de novo", vazio com
+  orientação, e preenchido;
+- corrigido: Indicadores mostrava texto vermelho solto, ou tela em branco, quando a consulta falhava. Parâmetros,
+  Planos e o detalhe do estabelecimento ficavam carregando para sempre em caso de erro ou endereço inexistente. O
+  detalhe agora mostra "Estabelecimento não encontrado" com o caminho de volta;
+- gráfico "Receita por mês": barras proporcionais (antes a altura em % não tinha referência, o mesmo defeito
+  corrigido na Fase E) e nome acessível com os valores. O uso da IA ganhou `Alert` e barra `progressbar`;
+- Estabelecimentos e Auditoria:
+  - busca com ícone e nome acessível;
+  - "Mostrar estabelecimentos de teste" com 44 px;
+  - cartões no celular e tabela no tablet e no desktop;
+  - detalhes da auditoria com "Antes" e "Depois";
+- revogar exceção e aprovar cobrança manualmente pedem o motivo num modal do Design System, no lugar do `prompt()` do
+  navegador. As mesmas RPCs são chamadas com o mesmo motivo obrigatório;
+- ✓/✕ trocados por ícones Lucide com texto para leitor de tela. Cores de estado e raios passam a usar tokens.
+Peças comuns (`ui.tsx`):
+- botões, botões só de ícone e caixas de seleção com 44 px em tela de toque (com mouse, nada muda);
+- `Card` com `min-w-0`: corrigido um caso em que uma tabela larga dentro de grade alargava a página inteira no
+  celular (achado no detalhe do estabelecimento);
+- `Badge` com os tokens semânticos;
+- fechar aviso e toast com 44 px no toque;
+- placeholder em `stone-500`.
+Varredura no app inteiro (16 arquivos, sem mudança de aparência):
+- `emerald/red/amber` passam a `success/danger/warning`, mas só nos tons com token de mesmo valor;
+- `rounded-lg/xl/2xl` passam a `control/card/sheet`;
+- `border-stone-200` passa a `line`, e `bg/text-stone-900` passam a `ink`;
+- textos em `stone-400` sobre branco passam a `stone-500`, para cumprir o contraste AA;
+- nenhum emoji na interface e nenhum `outline-none` sem substituto.
+Os tons sem token (por exemplo `amber-900`) ficaram como estão.
+Documentação:
+- `docs/DESIGN-SYSTEM.md` é a referência oficial: marca, tokens, componentes, regras de uso, acessibilidade, contratos
+  dos E2E e checklist para telas novas;
+- `docs/design-system/README.md` aponta para ela e para a auditoria da Fase A.
+Novo `scripts/ui-mock/master.mjs`, 124 verificações em iPhone 13, iPad Mini e desktop:
+- Supabase 100% simulado no navegador, sem acesso de administrador concedido a ninguém e sem chamadas ao projeto real;
+- os dados fictícios existem só dentro do navegador de teste.
+Bundle principal 160,0 kB gzip (+0,1 kB).
+Testes:
+- vitest 195, typecheck, `test:db` ALL OK, `test:billing` 90/90, `test:ai`, `npm audit` 0, build;
+- `ui-mock/divulgacao` 21/21 e `ui-mock/master` 124/124, local e em produção;
+- E2E local: nav 180/180, ui 70/70, owner vazia 53/53, shift 32/32, print 32/32, orders 34/34, storefront 57/57,
+  menu 38/38, import 62/62, wizard 29/29, staff 49/49, owner com dados 39/39, public 77/77;
+- E2E em ordenaapp.com.br (build `index-BWk_d988.js`): os mesmos números, com o wizard 30/30, todos na primeira
+  execução. Prévia do link 21/21.
+Limpeza:
+- 14 lojas e 18 contas `qa.dsg.*` removidas após backup fora do repositório, com 0 lojas e 0 contas de QA restantes;
+- a `morge` ficou com os mesmos hashes (configurações, loja, produtos, 3 pedidos, 5 arquivos) e 0 escritas.
+Backup do código anterior: `pre-fase-g-ed5661f.bundle`.
+Com a Fase G, a trilha base do Design System (Fases A a G) está concluída.
