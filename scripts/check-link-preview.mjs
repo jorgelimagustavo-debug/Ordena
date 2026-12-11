@@ -18,7 +18,7 @@ const tag = (t, prop) => (new RegExp(`<meta (?:property|name)="${prop}" content=
   ok('cabeçalho x-ordena-preview=store', r.headers.get('x-ordena-preview') === 'store', r.headers.get('x-ordena-preview'))
   ok('cabeçalhos de segurança mantidos', r.headers.get('x-frame-options') === 'DENY' && r.headers.get('x-content-type-options') === 'nosniff')
 }
-for (const p of ['/', '/para-lojistas', '/lojas', '/entrar', '/cadastro', '/app', '/app/morge/pedidos', '/privacidade', '/nao-existe-xyz-123']) {
+for (const p of ['/', '/para-lojistas', '/lojas', '/pedidos', '/entrar', '/cadastro', '/app', '/app/morge/pedidos', '/privacidade', '/nao-existe-xyz-123']) {
   const { r, t } = await get(p)
   ok(`${p} página padrão do app`, r.status === 200 && t.includes('<title>ORDENA</title>') && !t.includes('og:title'), r.status)
 }

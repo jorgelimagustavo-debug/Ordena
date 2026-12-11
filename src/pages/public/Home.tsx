@@ -3,7 +3,7 @@ import { ClipboardList, MessageCircle, RefreshCw, Search, ShoppingBag, Store, Ut
 import { categoriesOf, matchesStore } from '@/lib/discovery'
 import { cn } from '@/components/ui'
 import { LogoMark } from '@/components/Logo'
-import { NightFooter, NightHeader, Notice, StoresSkeleton, useNightChrome, usePublicStores } from '@/components/discovery/shell'
+import { NightFooter, NightHeader, NightPage, Notice, StoresSkeleton, useNightChrome, usePublicStores } from '@/components/discovery/shell'
 import {
   BenefitStrip, CategoryTile, ComandaEdge, Eyebrow, NightButton, NightLink, SectionHeader, Steps, StoreCard, nightButtonClass,
 } from '@/components/discovery/night'
@@ -66,7 +66,7 @@ export default function Home() {
   const openCount = stores.filter((s) => s.is_open).length
 
   return (
-    <div className="min-h-dvh bg-night-950 text-night-text">
+    <NightPage>
       <a href="#lojas" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-night-800 focus:px-4 focus:py-3 focus:text-night-text">Ir para as lojas</a>
       <NightHeader />
 
@@ -182,6 +182,6 @@ export default function Home() {
       </main>
 
       <NightFooter />
-    </div>
+    </NightPage>
   )
 }

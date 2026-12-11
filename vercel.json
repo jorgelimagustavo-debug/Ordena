@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/:slug((?!(?:app|master|admin|api|entrar|cadastro|onboarding|termos|privacidade|recuperar-senha|redefinir-senha|pedido|para-lojistas|lojas|assets)$)[a-z0-9][a-z0-9-]{1,46}[a-z0-9])",
+      "source": "/:slug((?!(?:app|master|admin|api|entrar|cadastro|onboarding|termos|privacidade|recuperar-senha|redefinir-senha|pedido|pedidos|para-lojistas|lojas|assets)$)[a-z0-9][a-z0-9-]{1,46}[a-z0-9])",
       "destination": "/api/loja?slug=:slug"
     },
     {

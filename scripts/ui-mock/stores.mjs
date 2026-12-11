@@ -69,7 +69,9 @@ for (const [dev, desc] of DEVICES) {
     await page.goto(BASE + '/lojas'); await ready()
     ok('título da aba', (await page.title()) === 'Lojas no ORDENA — cardápios e pedidos online')
     ok('título principal', (await page.getByRole('heading', { level: 1 }).innerText()).includes('Lojas no ORDENA'))
-    ok('"Lojas" ativo no topo', (await page.locator('header').getByRole('link', { name: 'Lojas', exact: true }).getAttribute('aria-current')) === 'page')
+    // Celular e tablet: destinos na barra inferior; computador: no cabeçalho (Fase H.5).
+    const navArea = dev === 'desktop' ? page.locator('header') : page.locator('nav[aria-label="Navegação"]')
+    ok('"Lojas" ativo na navegação', (await navArea.getByRole('link', { name: 'Lojas', exact: true }).getAttribute('aria-current')) === 'page')
     ok('"Para lojistas" no topo e no rodapé', await page.locator('header').getByRole('link', { name: 'Para lojistas' }).isVisible() && await page.locator('footer').getByRole('link', { name: 'Para lojistas' }).isVisible())
 
     if (dev === 'desktop') {

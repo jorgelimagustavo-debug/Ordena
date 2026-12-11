@@ -81,6 +81,7 @@ select test.ok('reativada volta à descoberta', exists (select 1 from public.lis
 call test.login('dir.owner@t.local');
 select test.ok('"lojas" reservado', not public.check_slug_available('lojas'));
 select test.ok('"para-lojistas" reservado', not public.check_slug_available('para-lojistas'));
+select test.ok('"pedidos" reservado (Pedidos neste aparelho)', not public.check_slug_available('pedidos'));
 select test.fails('não cria loja em /lojas', $$select public.create_tenant('X', 'lojas', '41999991004', 'basic', 'outro')$$);
 
 -- 5. Listar não escreve nada.

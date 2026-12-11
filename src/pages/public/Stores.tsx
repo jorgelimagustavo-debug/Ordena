@@ -4,7 +4,7 @@ import { Bike, ChevronDown, Clock, MapPin, RefreshCw, Search, Store, X } from 'l
 import { categoriesOf, citiesOf, filterStores, parseSegment, type PublicStore } from '@/lib/discovery'
 import { cn } from '@/components/ui'
 import { CategoryTile, Eyebrow, NightButton, NightLink, StoreCard } from '@/components/discovery/night'
-import { NightFooter, NightHeader, Notice, StoresSkeleton, useNightChrome, usePublicStores } from '@/components/discovery/shell'
+import { NightFooter, NightHeader, NightPage, Notice, StoresSkeleton, useNightChrome, usePublicStores } from '@/components/discovery/shell'
 
 /*
  * Categorias e lojas (/lojas, Fase H.4), no tema noturno.
@@ -81,7 +81,7 @@ export default function Stores() {
   const clear = () => setParams(new URLSearchParams(), { replace: true })
 
   return (
-    <div className="min-h-dvh bg-night-950 text-night-text">
+    <NightPage>
       <a href="#resultados" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-night-800 focus:px-4 focus:py-3 focus:text-night-text">Ir para a lista de lojas</a>
       <NightHeader />
 
@@ -184,6 +184,6 @@ export default function Stores() {
       </main>
 
       <NightFooter />
-    </div>
+    </NightPage>
   )
 }

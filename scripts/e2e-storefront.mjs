@@ -192,6 +192,22 @@ ok('acompanhamento abre o pedido', (await page.locator('body').innerText()).incl
 ok('acompanhamento mostra a etapa atual', (await page.locator('[aria-current="step"]').innerText()).includes('Aguardando confirmação') && (await page.getByRole('list', { name: 'Andamento do pedido' }).innerText()).includes('Retirado'))
 await shot('06b-acompanhamento')
 
+console.log('# Pedidos neste aparelho (histórico local + andamento do servidor)')
+{
+  const local = await page.evaluate(() => JSON.parse(localStorage.getItem('ordena:pedidos') ?? '[]'))
+  ok('os 3 pedidos ficaram salvos só neste navegador', local.length >= 3 && [o1, o2, o3].every((o) => local.some((l) => l.number === o.number)), JSON.stringify(local.map((l) => l.number)))
+  await page.goto(`${BASE}/pedidos`)
+  await page.getByText(`Pedido nº ${o1.number}`).waitFor({ timeout: 15000 })
+  await page.waitForFunction(() => !document.body.innerText.includes('Atualizando andamento'), null, { timeout: 15000 })
+  const cards = page.locator('main ul > li')
+  const texts = await cards.allInnerTexts()
+  ok('lista do mais recente para o mais antigo', texts.slice(0, 3).map((t) => Number(/Pedido nº (\d+)/.exec(t)?.[1])).join() === [o3.number, o2.number, o1.number].join(), texts.join(' | '))
+  ok('andamento real do servidor (aguardando confirmação)', texts.slice(0, 3).every((t) => t.includes('Aguardando confirmação')))
+  ok('valor do pedido de entrega confere', texts[1].replace(/\s/g, '').includes(brl(54).replace(/\s/g, '')), texts[1])
+  ok('atalho para o acompanhamento', (await cards.nth(2).getByRole('link', { name: /Acompanhar pedido/ }).getAttribute('href')) === trackUrl)
+  await shot('06c-pedidos-neste-aparelho')
+}
+
 console.log('# Conferência no banco (como proprietário, RLS)')
 const { data: orders } = await owner.from('orders').select('number, status, source, fulfillment, payment_method, subtotal, delivery_fee, total, change_for, order_items(name, quantity, unit_price, addons, addons_total, notes, total)').eq('tenant_id', TID).in('number', [o1.number, o2.number, o3.number]).order('number')
 const [d1, d2, d3] = orders ?? []

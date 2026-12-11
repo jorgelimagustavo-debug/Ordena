@@ -6,6 +6,7 @@ import { errorMessage } from '@/lib/errors'
 import { FULFILLMENT, money, PAYMENT_METHODS, phoneMask } from '@/lib/format'
 import { isValidBrWhatsapp, whatsappUrl } from '@/lib/whatsapp'
 import { changeIssue, parseMoney, phoneIssue } from '@/lib/checkout'
+import { addDeviceOrder } from '@/lib/deviceOrders'
 import { describeHours, type OpeningHours } from '@/lib/welcome'
 import { bestSellers, displayPrice, etaLabel, hasPromo, matches, onColor, optionPrice, todayHours, type SfGroup, type SfProduct } from '@/lib/storefront'
 import { Button, buttonClass, cn, Field, Input, Modal, Select, Textarea } from '@/components/ui'
@@ -637,6 +638,9 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
     const url = r.whatsapp_number && r.whatsapp_message && isValidBrWhatsapp(r.whatsapp_number)
       ? whatsappUrl(r.whatsapp_number, r.whatsapp_message) : null
     setCart([])
+    // Guarda só neste navegador o atalho para o acompanhamento ("Pedidos neste aparelho"); nada vai para o servidor.
+    addDeviceOrder({ token: r.public_token, number: r.number, store_slug: store.tenant.slug, store_name: store.tenant.name,
+      placed_at: new Date().toISOString(), total: quote?.total ?? 0, fulfillment })
     setDone({ number: r.number, token: r.public_token, url, total: quote?.total ?? 0, fulfillment, payment })
   }
 
@@ -666,6 +670,7 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
           done.url ? 'border border-stone-300 text-stone-800' : 'bg-ink text-white')}>Acompanhar pedido</Link>
         <button type="button" onClick={onClose} className="min-h-11 rounded-card text-sm font-medium text-stone-600 underline-offset-2 hover:underline">Voltar ao cardápio</button>
       </div>
+      <p className="text-center text-xs text-stone-500">O atalho fica salvo em <Link to="/pedidos" className="inline-flex min-h-11 items-center font-medium text-stone-700 underline underline-offset-2">Pedidos neste aparelho</Link>.</p>
     </Modal>
   )
 

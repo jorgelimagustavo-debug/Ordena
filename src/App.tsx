@@ -11,6 +11,7 @@ import { AppShell } from '@/components/AppShell'
 const Home = lazy(() => import('@/pages/public/Home'))
 const Landing = lazy(() => import('@/pages/public/Landing'))
 const Stores = lazy(() => import('@/pages/public/Stores'))
+const DeviceOrders = lazy(() => import('@/pages/public/DeviceOrders'))
 const Login = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.Login })))
 const Signup = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.Signup })))
 const ResetPassword = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.ResetPassword })))
@@ -115,6 +116,7 @@ export default function App() {
               <Route path="/" element={<Home />} />
               <Route path="/para-lojistas" element={<Landing />} />
               <Route path="/lojas" element={<Stores />} />
+              <Route path="/pedidos" element={<DeviceOrders />} />
               <Route path="/entrar" element={<Login />} />
               <Route path="/cadastro" element={<Signup />} />
               <Route path="/recuperar-senha" element={<ForgotPassword />} />
