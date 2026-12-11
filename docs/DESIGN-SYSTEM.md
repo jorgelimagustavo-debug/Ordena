@@ -1,0 +1,183 @@
+# ORDENA Design System
+
+Documento oficial do sistema visual do ORDENA®: tokens, componentes, regras de uso e acessibilidade.
+Ele consolida as Fases A a G (dez/2026). O histórico e as decisões de cada fase estão em
+[`docs/PROGRESS.md`](PROGRESS.md), e a auditoria que originou o plano está em
+[`docs/design-system/FASE-A-AUDITORIA.md`](design-system/FASE-A-AUDITORIA.md).
+
+| Onde está | O quê |
+|---|---|
+| `src/index.css` (`@theme`) | Todos os tokens: cores, tipografia, raios, elevação, movimento e foco |
+| `src/components/ui.tsx` | Peças comuns: botões, campos, cartões, estados, diálogos, menus e toasts |
+| `src/components/PanelShell.tsx` | Estrutura dos painéis: barra lateral, trilho no tablet, atalhos e gaveta no celular |
+| `src/components/AppShell.tsx` / `src/pages/master/MasterShell.tsx` | Painel do estabelecimento (claro) e painel MASTER (escuro) |
+| `src/components/gates.tsx` | Recursos por plano: `FeatureGate`, `LockedFeature`, `LimitMeter`, `useAction` |
+| `/app/<loja>/design-system` | Referência viva: rota interna, fora do menu e sem dados |
+| `docs/marca/` | Logotipo, ícone e símbolo em SVG |
+
+---
+
+## 1. Marca
+
+| Elemento | Valor | Token |
+|---|---|---|
+| Laranja oficial | `#EA580C` | `brand-600` (escala 50, 100, 500, 600, 700) |
+| Grafite | `#1C1917` | `ink` |
+| Papel (fundo das páginas) | `#FAFAF9` | `paper` |
+| Fonte | Manrope 400–800, servida pelo próprio site (`@fontsource`, sem CDN) | `font-sans` |
+| Logotipo | Plus Jakarta Sans 800, só no logotipo | `font-logo` |
+| Ícones | Lucide (`lucide-react`), traço padrão, `size-4` no texto e `size-5` em botões só de ícone | — |
+
+**Papel das cores:**
+- Grafite é o botão primário do painel (sóbrio).
+- O laranja fica para destaques, CTAs públicos e de conversão, item atual e foco.
+- Não use emoji na interface: use ícones Lucide. O emoji só aparece em textos enviados por WhatsApp.
+
+## 2. Tokens
+
+### Cores de estado
+Os tokens semânticos têm os mesmos valores da paleta Tailwind que as telas já usavam. Adotá-los não muda a aparência: dá nome ao papel de cada cor.
+
+| Papel | Tons disponíveis | Equivale a | Uso |
+|---|---|---|---|
+| `success` | 50, 200, 600, 700 | emerald | Pago, entregue, liberado |
+| `warning` | 50, 200, 600, **800** (não há 700) | amber | Atenção, atraso, limite perto do fim |
+| `danger` | 50, 200, 600, 700 | red | Erro, cancelado, ação destrutiva |
+| `info` | 50, 200, 600, 700 | sky | Orientação neutra |
+
+**Padrão de cada tom:**
+- `50` é o fundo suave.
+- `200` é a borda.
+- `600` é o ícone ou destaque.
+- `700`/`800` é o texto, com contraste AA sobre `50` e sobre branco.
+
+### Superfícies, linhas e texto
+| Token | Valor | Uso |
+|---|---|---|
+| `surface` | `#FFFFFF` | Cartões, modais |
+| `paper` | `#FAFAF9` | Fundo de página |
+| `line` | = stone-200 | Divisórias e borda de cartões |
+| `line-strong` | `#948D88` | Borda de campos (3,3:1 sobre branco, WCAG 1.4.11) |
+| `muted` | = stone-500 | Texto secundário |
+
+**Texto sobre fundo claro:**
+- Use `text-ink` ou `text-stone-800` para o principal.
+- Use `text-stone-600`/`stone-500` para o secundário.
+- **Nunca use `stone-400` ou mais claro para texto.** Esses tons servem só para ícones decorativos e estados desabilitados.
+
+### Tipografia
+Use a escala do Tailwind (`text-xs` … `text-4xl`) ou a escala semântica.
+
+| Token | Tamanho |
+|---|---|
+| `text-display` | 36 px |
+| `text-h1` | 24 px |
+| `text-h2` | 18 px |
+| `text-h3` | 15 px |
+| `text-body` | 14 px |
+| `text-caption` | 12 px |
+
+**Pesos:**
+- 400 no texto.
+- 500/600 em rótulos e títulos de cartão.
+- 700/800 em títulos e números de destaque.
+- Números em tabelas e valores usam a classe `tabular` (algarismos de largura fixa).
+
+### Raios, elevação e movimento
+| Token | Valor | Uso |
+|---|---|---|
+| `rounded-control` | 8 px | Botões, campos, itens de menu |
+| `rounded-card` | 12 px | Cartões, alertas, estados vazios |
+| `rounded-sheet` | 16 px | Modais e folhas (`rounded-t-sheet` no celular) |
+| `shadow-e1` | — | Apoio (cartão em destaque) |
+| `shadow-e2` | — | Flutuante (menu, toast) |
+| `shadow-e3` | — | Modal e gaveta |
+| `--duration-fast` / `--duration-base` | 120 ms / 200 ms | Com `ease-ordena` |
+
+Não use `rounded-lg/xl/2xl`, `border-stone-200`, `bg-stone-900`, `text-stone-900` nem `emerald/red/amber-*` quando houver token equivalente. A varredura da Fase G zerou esses usos.
+
+As animações `ui-*` (diálogos, menus, toasts, esqueleto, gaveta) e `sf-*` (vitrine) são desligadas com **reduzir movimento**.
+
+## 3. Componentes (`src/components/ui.tsx`)
+
+| Peça | Para quê | Regras |
+|---|---|---|
+| `Button`, `buttonClass(variant)`, `ButtonLink` | Ações e links com cara de botão | Variantes `primary` (grafite), `secondary`, `ghost`, `danger`. `loading` desabilita e mostra o spinner. **44 px em tela de toque** (`pointer-coarse:min-h-11`) |
+| `IconButton` | Botão só com ícone | `label` obrigatório (vira `aria-label` e `title`). 40 px no mouse, 44 px no toque |
+| `Field` + `Input` / `Textarea` / `Select` | Formulários | `Field` é um `<label>` que envolve o campo: o rótulo sempre existe. Fonte de **16 px no celular e no toque** (sem zoom automático no iPhone), 44 px de altura no toque |
+| `Checkbox` | Caixa com rótulo | Área clicável de 44 px no toque, `accent-ink` |
+| `Card` | Superfície com título e ações | `min-w-0`: uma tabela larga rola dentro do cartão em vez de alargar a página. As ações quebram linha no celular |
+| `Table` | Tabelas | Rolagem horizontal própria. No celular, prefira uma lista de cartões (`md:hidden` e `hidden md:block`), como em Estabelecimentos e Auditoria |
+| `Stat` | Número-chave com rótulo e dica | Valores com `tabular` |
+| `Badge` | Etiqueta de status | Tons `green`, `amber`, `red` (mapeados para `success`, `warning`, `danger`), mais `stone`, `blue`, `sky`, `violet`, `teal`, `orange` |
+| `Alert` | Aviso dentro da página | Tons `success`, `warning`, `danger`, `info`. **`danger` usa `role="alert"`; os demais usam `role="status"`.** `action` para "Tentar de novo" |
+| `PageHeader` | Título da página (`h1`), subtítulo e ações | Um por página |
+| `PageSkeleton`, `SkeletonList`, `Skeleton` | Carregamento | Usam `role="status"` com texto para leitor de tela |
+| `LoadError` | Falha ao carregar | Explica, diz que nada foi alterado e oferece "Tentar de novo" |
+| `Empty` | Estado vazio | Diz o que é a área e o que fazer; ação opcional |
+| `Modal`, `Drawer` | Diálogos | Prendem o foco, fecham com Esc (só o do topo) e devolvem o foco ao fechar. Folha inferior no celular |
+| `confirmAction({title, message, confirmLabel, tone})` | Confirmação | Substitui `window.confirm` (que fica só como reserva sem provedor). Use `tone: 'danger'` para ações destrutivas |
+| `Menu`, `SegmentedControl` | Menu de ações e alternância | `Menu` navega por teclado (setas, Home/End, Esc). `SegmentedControl` usa botões nativos com rótulo de grupo |
+| `useToast()` | Retorno curto após uma ação | Erros como `'error'`. Não use para informação que precisa ficar visível |
+| `Spinner` | Indicador dentro de botões e verificações curtas | **Não use como estado de página inteira** (use `PageSkeleton`) |
+
+### Estruturas (shells)
+**`PanelShell`** monta os dois painéis:
+- desktop: barra lateral;
+- tablet em retrato: trilho de ícones com "Abrir menu completo";
+- celular: barra inferior com 4 atalhos e "Menu" (gaveta).
+
+**Painéis que usam a estrutura:**
+- `AppShell`: painel do estabelecimento, claro, com grupos Operação / Cardápio / Vendas & Clientes / Financeiro & Relatórios / Loja & Equipe.
+- `MasterShell`: painel da plataforma, tom escuro, com a etiqueta MASTER.
+
+O item atual recebe `aria-current="page"`.
+
+## 4. Regras de uso
+
+1. **Toda tela que carrega dados tem quatro estados:**
+   - carregando: `PageSkeleton`/`SkeletonList`;
+   - erro: `LoadError` com "Tentar de novo";
+   - vazio: `Empty` com orientação;
+   - preenchido.
+
+   Nunca deixe um carregando que não termina nem um texto vermelho solto. Se a tela já tinha dados e a atualização falhar, mantenha os dados e mostre um `Alert` `warning` (exemplo: acompanhamento do pedido).
+2. **"Não encontrado" é um estado próprio:** um endereço inválido mostra `Empty` com o caminho de volta, nunca um carregando infinito.
+3. **Ações que exigem motivo** (auditoria) usam `Modal` com `Textarea` rotulado e confirmação desabilitada até o motivo ter 3 caracteres. Não use `prompt()`.
+4. **Ações destrutivas** usam `confirmAction` com `tone: 'danger'` e um rótulo de confirmação que diga o que acontece ("Apagar dados de teste").
+5. **Busca e filtros** levam um ícone `Search` decorativo (`aria-hidden`) e um nome acessível (`aria-label` ou `Field`). Use `type="search"`.
+6. **Links externos** avisam "(abre em nova aba)" para leitor de tela e mostram o ícone `ExternalLink`.
+7. **Ícones que carregam sentido** (✓/✕ em listas de recursos) têm texto equivalente (`sr-only` ou `aria-label`). Ícones decorativos usam `aria-hidden`.
+8. **Gráficos** têm `role="img"` com um `aria-label` que lista os valores. Barras em porcentagem precisam de uma coluna com altura definida (`h-full` com o miolo `flex-1 items-end`).
+9. **Barras de uso** usam `role="progressbar"` com `aria-valuenow`.
+10. **Dados fictícios** só existem dentro dos testes com Supabase simulado no navegador. Em produção, a interface mostra somente dados reais.
+
+## 5. Acessibilidade (critérios verificados nos E2E)
+
+| Critério | Regra | Como é garantido |
+|---|---|---|
+| Zoom no iPhone | Campos com fonte ≥ 16 px no celular e no toque | `inputCls` (`text-base sm:text-sm pointer-coarse:text-base`); medido em e2e-public e ui-mock/master |
+| Área de toque | ≥ 44 × 44 px em tela de toque | `Button`, `IconButton`, `Checkbox`, campos e fechar aviso/toast com `pointer-coarse:*`; medido no iPhone 13 e no iPad Mini |
+| Foco visível | Contorno de 2 px em `brand-600` (3,6:1 sobre branco, 4,9:1 sobre grafite) | `:focus-visible` global. É proibido `outline-none` sem substituto (só contêineres de diálogo com `tabIndex=-1`) |
+| Contraste | Texto AA (4,5:1). Bordas de campo e ícones com sentido ≥ 3:1 | `line-strong` nos campos. Textos secundários em `stone-500` ou mais escuro |
+| Rótulos | Todo campo tem nome acessível | `Field`/`<label htmlFor>`/`aria-label`. O botão de mostrar senha não usa a palavra "senha" (contrato `getByLabel('Senha')`) |
+| Anúncios | Erros como `alert`, avisos e carregamento como `status` | `Alert`, `PageSkeleton`, toasts |
+| Movimento | Respeita `prefers-reduced-motion` | Animações `ui-*` e `sf-*` |
+| Teclado | Diálogos prendem o foco e devolvem ao fechar. Menus com setas | `Modal`, `Drawer`, `Menu` |
+| Sem rolagem lateral | Nenhuma página passa da largura da tela | Verificado em todas as telas nas suítes de navegação e no MASTER simulado |
+
+## 6. Contratos dos testes E2E
+
+Os testes dependem de **textos e nomes acessíveis**, não de classes CSS. Ao mudar o visual:
+- **Mantenha** os rótulos dos campos (`Senha`, `E-mail`…), os nomes dos itens de navegação (`Indicadores`, `Estabelecimentos`, `Planos e recursos`, `Simulador`, `Auditoria`, `Parâmetros`…), `navLabel` ("Menu MASTER"), botões como "Tentar de novo", "Entregue" e "Peguei o pedido", e os títulos `h1` das páginas.
+- **Suítes:** `scripts/e2e-*.mjs`, rodadas em lojas `qa-*` isoladas, nunca na morge. O painel MASTER e a tela de divulgação são testados com o **Supabase simulado no navegador** (`scripts/ui-mock/master.mjs` e `divulgacao.mjs`): nenhum acesso de administrador é dado a nenhuma conta e nenhuma chamada sai para o projeto real.
+
+## 7. Checklist para uma tela nova
+
+- [ ] `PageHeader` com `h1` e, se fizer sentido, uma ação primária.
+- [ ] Estados carregando, erro com "Tentar de novo", vazio com orientação, e "não encontrado" quando houver id na URL.
+- [ ] Só tokens: `ink`/`paper`/`line`, `success`/`warning`/`danger`/`info`, `rounded-control`/`card`/`sheet`. Sem cor de estado crua.
+- [ ] Ícones Lucide, sem emoji. Ícone com sentido tem texto equivalente.
+- [ ] Campos via `Field` (16 px no toque). Botões via `Button` (44 px no toque).
+- [ ] Tabela com versão em cartões no celular, ou dentro de `Card`/`Table` com rolagem própria.
+- [ ] Testada no iPhone 13, no iPad Mini e no desktop: sem rolagem lateral, foco visível e navegação por teclado.
