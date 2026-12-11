@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { ArrowLeft, Check, ExternalLink, SearchX, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useData } from '@/lib/useData'
 import { date, dateTime, money, SUB_STATUS } from '@/lib/format'
-import { Badge, Button, Card, Checkbox, Field, Input, Modal, PageHeader, Select, Spinner, Table, Textarea } from '@/components/ui'
+import { Badge, Button, ButtonLink, buttonClass, Card, Checkbox, Empty, Field, Input, LoadError, Modal, PageHeader, PageSkeleton, Select, Table, Textarea } from '@/components/ui'
 import { useAction } from '@/components/gates'
 import type { TenantRow } from './Tenants'
 
@@ -24,9 +25,16 @@ export default function TenantDetail() {
   const [action, setAction] = useState<{ kind: string; reason: string; days?: number; status?: string } | null>(null)
   const [exc, setExc] = useState<{ feature: string; enabled: boolean; limit?: number; unlimited: boolean; expires?: string; reason: string } | null>(null)
   const [assign, setAssign] = useState<{ version: string; cycle: string; status: string; end?: string; price?: string; reason: string } | null>(null)
+  // Motivo obrigatório para revogar exceção / aprovar cobrança manualmente (substitui o prompt() do navegador).
+  const [ask, setAsk] = useState<{ title: string; label: string; confirm: string; reason: string; go: (reason: string) => Promise<void> } | null>(null)
   const t = list.data?.find((x) => x.id === id)
   const reload = () => { list.reload(); d.reload() }
-  if (!t || !d.data) return <Spinner />
+  if (list.loading || d.loading) return <PageSkeleton label="Carregando estabelecimento…" stats={0} rows={4} />
+  if (list.error || d.error) return <LoadError title="Não foi possível carregar o estabelecimento" message={list.error ?? d.error} onRetry={reload} />
+  if (!t || !d.data) return (
+    <Empty icon={SearchX} title="Estabelecimento não encontrado" action={<ButtonLink variant="secondary" to="/master/estabelecimentos"><ArrowLeft aria-hidden className="size-4" />Voltar aos estabelecimentos</ButtonLink>}>
+      O endereço pode estar incompleto, ou o estabelecimento foi removido.
+    </Empty>)
   const name = (k: string) => catalog.data?.find((c) => c.key === k)?.name ?? k
   const s = t.subscription
 
@@ -56,12 +64,12 @@ export default function TenantDetail() {
         actions={<>
           {t.status === 'active' ? <Button variant="danger" onClick={() => setAction({ kind: 'tenant_status', status: 'suspended', reason: '' })}>Suspender estabelecimento</Button>
             : <Button onClick={() => setAction({ kind: 'tenant_status', status: 'active', reason: '' })}>Reativar estabelecimento</Button>}
-          <a href={`/${t.slug}`} target="_blank" rel="noreferrer" className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm">Ver loja</a></>} />
+          <a href={`/${t.slug}`} target="_blank" rel="noreferrer" className={buttonClass('secondary')}>Ver loja<ExternalLink aria-hidden className="size-4" /><span className="sr-only"> (abre em nova aba)</span></a></>} />
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Assinatura" className="lg:col-span-2" actions={<Button variant="secondary" onClick={() => setAssign({ version: '', cycle: 'monthly', status: 'active', reason: '' })}>Atribuir plano</Button>}>
-          {!s ? <p className="text-sm">Sem assinatura.</p> : (
+          {!s ? <p className="text-sm text-stone-500">Sem assinatura.</p> : (
             <div className="space-y-2 text-sm">
-              <p className="text-lg font-semibold">{s.plan} v{s.version} <Badge tone={SUB_STATUS[s.status]?.tone}>{SUB_STATUS[s.status]?.label}</Badge> {!s.is_valid && <Badge tone="red">sem acesso</Badge>}</p>
+              <p className="flex flex-wrap items-center gap-1.5 text-lg font-semibold text-ink">{s.plan} v{s.version} <Badge tone={SUB_STATUS[s.status]?.tone}>{SUB_STATUS[s.status]?.label}</Badge> {!s.is_valid && <Badge tone="red">sem acesso</Badge>}</p>
               <p className="tabular">{money(s.price)}/{s.cycle === 'yearly' ? 'ano' : 'mês'} · teste até {date(s.trial_ends_at)} · período até {date(s.period_end)} · tolerância até {date(s.grace_until)}</p>
               <div className="flex flex-wrap gap-2 pt-1">
                 {[['extend_trial', 'Estender teste', 7], ['extend_period', 'Estender período', 30], ['mark_past_due', 'Marcar inadimplente', 5], ['suspend', 'Suspender assinatura'], ['reactivate', 'Reativar (cortesia)'], ['cancel', 'Cancelar']].map(([k, l, days]) =>
@@ -71,35 +79,45 @@ export default function TenantDetail() {
           )}
         </Card>
         <Card title="Uso">
-          <ul className="space-y-1 text-sm">{d.data.effective.filter((e) => e.kind === 'limit').map((e) => <li key={e.feature_key} className="flex justify-between"><span>{name(e.feature_key)}</span><span className="tabular">{e.used} / {e.enabled ? e.limit_value ?? '∞' : 0}</span></li>)}</ul>
+          <ul className="divide-y divide-stone-100 text-sm">{d.data.effective.filter((e) => e.kind === 'limit').map((e) => <li key={e.feature_key} className="flex justify-between gap-3 py-1.5"><span>{name(e.feature_key)}</span><span className="tabular">{e.used} / {e.enabled ? e.limit_value ?? '∞' : 0}</span></li>)}</ul>
         </Card>
       </div>
       <Card title="Direitos efetivos (motor de entitlements)" actions={<Button onClick={() => setExc({ feature: catalog.data?.[0]?.key ?? '', enabled: true, unlimited: false, reason: '' })}>Conceder exceção</Button>}>
         <div className="grid gap-1 text-sm sm:grid-cols-2 lg:grid-cols-3">{d.data.effective.map((e) => (
-          <div key={e.feature_key} className="flex items-center justify-between gap-2 rounded px-2 py-1 odd:bg-stone-50">
-            <span className={e.enabled ? '' : 'text-stone-400'}>{e.enabled ? '✓' : '✕'} {name(e.feature_key)}{e.kind === 'limit' && e.enabled && `: ${e.limit_value ?? '∞'}`}</span>
+          <div key={e.feature_key} className="flex items-center justify-between gap-2 rounded-control px-2 py-1 odd:bg-stone-50">
+            <span className={`flex min-w-0 items-center gap-1.5 ${e.enabled ? '' : 'text-stone-500'}`}>{e.enabled ? <Check aria-hidden className="size-4 shrink-0 text-success-600" /> : <X aria-hidden className="size-4 shrink-0" />}
+              <span className="sr-only">{e.enabled ? 'liberado:' : 'bloqueado:'}</span>{name(e.feature_key)}{e.kind === 'limit' && e.enabled && `: ${e.limit_value ?? '∞'}`}</span>
             <Badge tone={e.source === 'exception' ? 'violet' : e.source === 'plan' ? 'stone' : 'red'}>{e.source}</Badge></div>))}</div>
       </Card>
       <Card title="Exceções administrativas">
-        {!d.data.exceptions?.length ? <p className="text-sm text-stone-500">Nenhuma.</p> : (
+        {!d.data.exceptions?.length ? <p className="text-sm text-stone-500">Nenhuma exceção concedida. O estabelecimento segue exatamente o plano contratado.</p> : (
           <Table head={['Recurso', 'Alteração', 'Motivo', 'Vigência', 'Status', '']}>{d.data.exceptions.map((x) => (
             <tr key={x.id}><td className="px-3 py-2">{name(x.feature_key)}</td><td className="px-3 py-2">{x.enabled === false ? 'bloqueado' : x.unlimited ? 'ilimitado' : x.limit_value !== null ? `limite ${x.limit_value}` : 'liberado'}</td>
               <td className="px-3 py-2 text-xs">{x.reason}</td><td className="px-3 py-2 text-xs">{dateTime(x.starts_at)} → {x.expires_at ? dateTime(x.expires_at) : 'sem fim'}</td>
               <td className="px-3 py-2">{x.revoked_at ? <Badge>revogada</Badge> : x.expires_at && new Date(x.expires_at) < new Date() ? <Badge>expirada</Badge> : <Badge tone="green">ativa</Badge>}</td>
-              <td className="px-3 py-2">{!x.revoked_at && <Button variant="ghost" onClick={async () => { const reason = prompt('Motivo da revogação:'); if (reason) { await run(() => supabase.rpc('admin_revoke_exception', { p_exception: x.id, p_reason: reason }), 'Revogada'); reload() } }}>Revogar</Button>}</td></tr>))}</Table>
+              <td className="px-3 py-2">{!x.revoked_at && <Button variant="ghost" onClick={() => setAsk({ title: 'Revogar exceção', label: 'Motivo da revogação', confirm: 'Revogar', reason: '',
+                go: async (reason) => { await run(() => supabase.rpc('admin_revoke_exception', { p_exception: x.id, p_reason: reason }), 'Revogada'); reload() } })}>Revogar</Button>}</td></tr>))}</Table>
         )}
       </Card>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="Cobranças da plataforma">
-          <Table head={['Data', 'Tipo', 'Valor', 'Meio', 'Status', '']}>{(d.data.checkouts ?? []).map((c) => <tr key={c.id}><td className="px-3 py-2 text-xs">{dateTime(c.created_at)}</td><td className="px-3 py-2">{c.kind}</td>
+          {!d.data.checkouts?.length ? <p className="text-sm text-stone-500">Nenhuma cobrança registrada.</p> :
+          <Table head={['Data', 'Tipo', 'Valor', 'Meio', 'Status', '']}>{d.data.checkouts.map((c) => <tr key={c.id}><td className="px-3 py-2 text-xs">{dateTime(c.created_at)}</td><td className="px-3 py-2">{c.kind}</td>
             <td className="tabular px-3 py-2">{money(c.amount)}</td><td className="px-3 py-2">{c.provider}</td><td className="px-3 py-2"><Badge tone={c.status === 'approved' ? 'green' : c.status === 'pending' ? 'amber' : 'stone'}>{c.status}</Badge></td>
-            <td className="px-3 py-2">{c.status === 'pending' && <Button variant="ghost" onClick={async () => { const reason = prompt('Pagamento recebido fora do gateway? Informe o motivo/comprovante:'); if (reason) { await run(() => supabase.rpc('admin_approve_checkout', { p_checkout: c.id, p_reason: reason }), 'Aprovado'); reload() } }}>Aprovar manualmente</Button>}</td></tr>)}</Table>
+            <td className="px-3 py-2">{c.status === 'pending' && <Button variant="ghost" onClick={() => setAsk({ title: 'Aprovar cobrança manualmente', label: 'Pagamento recebido fora do gateway? Informe o motivo ou comprovante', confirm: 'Aprovar', reason: '',
+              go: async (reason) => { await run(() => supabase.rpc('admin_approve_checkout', { p_checkout: c.id, p_reason: reason }), 'Aprovado'); reload() } })}>Aprovar manualmente</Button>}</td></tr>)}</Table>}
         </Card>
         <Card title="Histórico da assinatura">
-          <ul className="max-h-80 space-y-1 overflow-y-auto text-sm">{(d.data.events ?? []).map((e, i) => <li key={i} className="flex justify-between gap-2"><span>{e.type}{e.to_status && ` → ${e.to_status}`}{typeof e.payload?.reason === 'string' && <span className="block text-xs text-stone-500">{e.payload.reason}</span>}</span><span className="shrink-0 text-xs text-stone-500">{dateTime(e.created_at)}</span></li>)}</ul>
+          {!d.data.events?.length ? <p className="text-sm text-stone-500">Nenhum evento registrado.</p> :
+          <ul tabIndex={0} aria-label="Eventos da assinatura" className="max-h-80 divide-y divide-stone-100 overflow-y-auto text-sm">{d.data.events.map((e, i) => <li key={i} className="flex justify-between gap-2 py-1.5"><span>{e.type}{e.to_status && ` → ${e.to_status}`}{typeof e.payload?.reason === 'string' && <span className="block text-xs text-stone-500">{e.payload.reason}</span>}</span><span className="shrink-0 text-xs text-stone-500">{dateTime(e.created_at)}</span></li>)}</ul>}
         </Card>
       </div>
 
+      {ask && (
+        <Modal open onClose={() => setAsk(null)} title={ask.title} footer={<Button disabled={ask.reason.trim().length < 3} onClick={async () => { const a = ask; setAsk(null); await a.go(a.reason.trim()) }}>{ask.confirm}</Button>}>
+          <Field label={ask.label} hint="Obrigatório. Fica registrado na auditoria."><Textarea autoFocus value={ask.reason} onChange={(e) => setAsk({ ...ask, reason: e.target.value })} /></Field>
+        </Modal>
+      )}
       {action && (
         <Modal open onClose={() => setAction(null)} title="Confirmar operação administrativa" footer={<Button onClick={doAction} disabled={action.reason.trim().length < 3}>Confirmar</Button>}>
           {action.days !== undefined && <Field label="Dias"><Input type="number" min={1} value={action.days} onChange={(e) => setAction({ ...action, days: Number(e.target.value) })} /></Field>}
@@ -108,19 +126,19 @@ export default function TenantDetail() {
       )}
       {exc && (
         <Modal open onClose={() => setExc(null)} title="Conceder exceção" footer={<Button onClick={grant} disabled={exc.reason.trim().length < 3}>Conceder</Button>}>
-          <p className="text-xs text-stone-500">A exceção não altera o plano contratado e pode ter prazo.</p>
+          <p className="text-sm text-stone-600">A exceção não altera o plano contratado e pode ter prazo.</p>
           <Field label="Recurso ou limite"><Select value={exc.feature} onChange={(e) => setExc({ ...exc, feature: e.target.value })}>{catalog.data?.map((c) => <option key={c.key} value={c.key}>{c.name} ({c.kind === 'limit' ? 'limite' : 'recurso'})</option>)}</Select></Field>
           {catalog.data?.find((c) => c.key === exc.feature)?.kind === 'limit' ? (
             <div className="grid grid-cols-2 items-end gap-3"><Field label="Novo limite"><Input type="number" min={0} disabled={exc.unlimited} value={exc.limit ?? ''} onChange={(e) => setExc({ ...exc, limit: Number(e.target.value) })} /></Field>
               <Checkbox label="Ilimitado" checked={exc.unlimited} onChange={(v) => setExc({ ...exc, unlimited: v })} /></div>
-          ) : <Select value={exc.enabled ? 'on' : 'off'} onChange={(e) => setExc({ ...exc, enabled: e.target.value === 'on' })}><option value="on">Liberar</option><option value="off">Bloquear</option></Select>}
+          ) : <Field label="Efeito"><Select value={exc.enabled ? 'on' : 'off'} onChange={(e) => setExc({ ...exc, enabled: e.target.value === 'on' })}><option value="on">Liberar</option><option value="off">Bloquear</option></Select></Field>}
           <Field label="Expira em (opcional)"><Input type="date" value={exc.expires ?? ''} onChange={(e) => setExc({ ...exc, expires: e.target.value })} /></Field>
           <Field label="Motivo"><Textarea value={exc.reason} onChange={(e) => setExc({ ...exc, reason: e.target.value })} /></Field>
         </Modal>
       )}
       {assign && (
         <Modal open onClose={() => setAssign(null)} title="Atribuir plano (autorização administrativa)" footer={<Button onClick={doAssign} disabled={!assign.version || assign.reason.trim().length < 3}>Atribuir</Button>}>
-          <p className="text-xs text-stone-500">Substitui a assinatura atual sem cobrança pelo gateway. Use para acordos comerciais e pagamentos recebidos por fora. Fica registrado.</p>
+          <p className="text-sm text-stone-600">Substitui a assinatura atual sem cobrança pelo gateway. Use para acordos comerciais e pagamentos recebidos por fora. Fica registrado.</p>
           <Field label="Versão do plano"><Select value={assign.version} onChange={(e) => setAssign({ ...assign, version: e.target.value })}><option value="">Selecione…</option>
             {versions.data?.map((v) => <option key={v.id} value={v.id}>{v.plans.name} v{v.version} — {money(v.price_monthly)} ({v.status})</option>)}</Select></Field>
           <div className="grid grid-cols-2 gap-3">

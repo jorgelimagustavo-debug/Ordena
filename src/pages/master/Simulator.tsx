@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Check, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useData } from '@/lib/useData'
 import { date, dateTime, money, SUB_STATUS } from '@/lib/format'
-import { Badge, Button, Card, confirmAction, Field, Input, PageHeader, Select, Spinner, Table, useToast } from '@/components/ui'
+import { Alert, Badge, Button, Card, confirmAction, Field, Input, LoadError, PageHeader, Select, SkeletonList, Table, useToast } from '@/components/ui'
 import { useAction } from '@/components/gates'
 import type { TenantRow } from './Tenants'
 
@@ -35,13 +36,15 @@ export default function Simulator() {
     <div className="space-y-5">
       <PageHeader title="Simulador de planos" subtitle="Executa o motor real (direitos, limites, cobrança, ciclo de vida) apenas em estabelecimentos marcados como teste. Nenhuma cobrança real é feita." />
       <Card title="1. Estabelecimento de teste">
+        {tenants.error && <Alert tone="warning" className="mb-3" title="Não foi possível carregar os estabelecimentos de teste" action={<Button variant="secondary" onClick={tenants.reload}>Tentar de novo</Button>}>{tenants.error}</Alert>}
+        {!tenants.loading && !tenants.error && !tests.length && <p className="mb-3 text-sm text-stone-500">Nenhum estabelecimento de teste ainda. Crie um abaixo: o simulador nunca age em lojas reais.</p>}
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="Usar existente"><Select value={tid} onChange={(e) => setTid(e.target.value)} className="w-72"><option value="">Selecione…</option>
-            {tests.map((t) => <option key={t.id} value={t.id}>{t.name} — {t.subscription?.plan ?? 'sem plano'}</option>)}</Select></Field>
-          <span className="pb-2 text-sm text-stone-400">ou</span>
+          <div className="w-full sm:w-72"><Field label="Usar existente"><Select value={tid} onChange={(e) => setTid(e.target.value)}><option value="">Selecione…</option>
+            {tests.map((t) => <option key={t.id} value={t.id}>{t.name} — {t.subscription?.plan ?? 'sem plano'}</option>)}</Select></Field></div>
+          <span className="pb-2 text-sm text-stone-500">ou</span>
           <Field label="Nome"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Loja Teste" /></Field>
           <Field label="Plano inicial"><Select value={planCode} onChange={(e) => setPlanCode(e.target.value)}>{plans.data?.map((p) => <option key={p.id} value={p.code}>{p.name}</option>)}</Select></Field>
-          <Button onClick={create}>Criar teste</Button>
+          <Button onClick={create} disabled={name.trim().length < 2}>Criar teste</Button>
         </div>
         {tenant && <p className="mt-3 text-sm">Painel do estabelecimento: <Link className="font-medium underline" to={`/app/${tenant.slug}`}>/app/{tenant.slug}</Link> · Loja: <a className="underline" href={`/${tenant.slug}`} target="_blank" rel="noreferrer">/{tenant.slug}</a></p>}
       </Card>
@@ -94,7 +97,8 @@ function SimTenant({ tenantId, plans, onChanged, toast }: { tenantId: string; pl
     else { note(`Usuários de teste: ${JSON.stringify(r.data)}`); reload() }
   }
 
-  if (!ov.data) return <Spinner />
+  if (ov.loading) return <SkeletonList rows={3} label="Carregando simulação…" />
+  if (ov.error || !ov.data) return <LoadError title="Não foi possível carregar a assinatura de teste" message={ov.error} onRetry={reload} />
   const s = ov.data.subscription
   const pc = ov.data.pending_checkout
   const permKeys = matrix.data?.[0] ? Object.keys(matrix.data[0].permissions).sort() : []
@@ -103,15 +107,15 @@ function SimTenant({ tenantId, plans, onChanged, toast }: { tenantId: string; pl
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="2. Assinatura">
           {s ? <div className="space-y-1 text-sm">
-            <p className="text-lg font-semibold">{s.plan_name} v{s.version} <Badge tone={SUB_STATUS[s.status]?.tone}>{SUB_STATUS[s.status]?.label}</Badge></p>
+            <p className="flex flex-wrap items-center gap-1.5 text-lg font-semibold text-ink">{s.plan_name} v{s.version} <Badge tone={SUB_STATUS[s.status]?.tone}>{SUB_STATUS[s.status]?.label}</Badge></p>
             <p>Acesso aos recursos pagos: {s.is_valid ? <Badge tone="green">liberado</Badge> : <Badge tone="red">bloqueado</Badge>}</p>
             <p className="tabular">{money(s.contracted_price)} / {s.billing_cycle === 'yearly' ? 'ano' : 'mês'}</p>
             <p className="text-xs text-stone-500">Teste até {date(s.trial_ends_at)} · período até {date(s.current_period_end)} · tolerância até {date(s.grace_until)}</p>
             {s.scheduled_plan_name && <p className="text-xs">Agendado: {s.scheduled_plan_name} em {date(s.current_period_end)}</p>}
-          </div> : <p className="text-sm">Sem assinatura.</p>}
+          </div> : <p className="text-sm text-stone-500">Sem assinatura.</p>}
           <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-stone-100 pt-3">
-            <Select value={plan} onChange={(e) => setPlan(e.target.value)} className="w-36" aria-label="Plano"><option value="">Plano…</option>{plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
-            <Select value={cycle} onChange={(e) => setCycle(e.target.value)} className="w-28" aria-label="Ciclo"><option value="monthly">Mensal</option><option value="yearly">Anual</option></Select>
+            <Select value={plan} onChange={(e) => setPlan(e.target.value)} className="w-full sm:w-36" aria-label="Plano"><option value="">Plano…</option>{plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
+            <Select value={cycle} onChange={(e) => setCycle(e.target.value)} className="w-full sm:w-28" aria-label="Ciclo"><option value="monthly">Mensal</option><option value="yearly">Anual</option></Select>
             <Button onClick={change} disabled={!plan}>Contratar / mudar</Button>
             <Button variant="secondary" onClick={cancel}>Cancelar</Button>
           </div>
@@ -133,13 +137,15 @@ function SimTenant({ tenantId, plans, onChanged, toast }: { tenantId: string; pl
         </Card>
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="5. Direitos efetivos e limites" actions={<div className="flex items-center gap-2"><Input className="w-20" type="number" value={fill} onChange={(e) => setFill(e.target.value)} aria-label="Quantidade" /><Button variant="secondary" onClick={fillProducts}>Criar produtos</Button><Button variant="ghost" onClick={reset}>Limpar dados</Button></div>}>
+        <Card title="5. Direitos efetivos e limites" actions={<div className="flex flex-wrap items-center justify-end gap-2"><Input className="w-20" type="number" min={1} value={fill} onChange={(e) => setFill(e.target.value)} aria-label="Quantidade de produtos" /><Button variant="secondary" onClick={fillProducts}>Criar produtos</Button><Button variant="ghost" onClick={reset}>Limpar dados</Button></div>}>
+          {ents.error ? <Alert tone="warning" title="Não foi possível carregar os direitos">{ents.error}</Alert> :
           <ul className="grid gap-1 text-sm sm:grid-cols-2">{ents.data?.map((e) => (
-            <li key={e.feature_key} className={e.enabled ? '' : 'text-stone-400'}>{e.enabled ? '✓' : '✕'} {e.feature_key}{e.kind === 'limit' && e.enabled && <span className="tabular"> {e.used}/{e.limit_value ?? '∞'}</span>}{e.source === 'exception' && <Badge tone="violet">exceção</Badge>}</li>))}</ul>
+            <li key={e.feature_key} className={`flex flex-wrap items-center gap-1.5 ${e.enabled ? '' : 'text-stone-500'}`}>{e.enabled ? <Check aria-hidden className="size-4 text-success-600" /> : <X aria-hidden className="size-4" />}<span className="sr-only">{e.enabled ? 'liberado:' : 'bloqueado:'}</span>{e.feature_key}{e.kind === 'limit' && e.enabled && <span className="tabular"> {e.used}/{e.limit_value ?? '∞'}</span>}{e.source === 'exception' && <Badge tone="violet">exceção</Badge>}</li>))}</ul>}
         </Card>
         <Card title="Registro da simulação">
-          <ul className="max-h-72 space-y-1 overflow-y-auto text-xs">{log.map((l, i) => <li key={i} className="break-all">{l}</li>)}
-            {ov.data.events.slice(0, 15).map((e, i) => <li key={`${e.created_at}-${i}`} className="text-stone-500">{dateTime(e.created_at)} · {e.type}{e.to_status ? ` → ${e.to_status}` : ''}</li>)}</ul>
+          {!log.length && !ov.data.events.length ? <p className="text-sm text-stone-500">As ações desta simulação aparecem aqui.</p> :
+          <ul tabIndex={0} aria-label="Registro da simulação" className="max-h-72 space-y-1 overflow-y-auto text-xs">{log.map((l, i) => <li key={i} className="break-all">{l}</li>)}
+            {ov.data.events.slice(0, 15).map((e, i) => <li key={`${e.created_at}-${i}`} className="text-stone-500">{dateTime(e.created_at)} · {e.type}{e.to_status ? ` → ${e.to_status}` : ''}</li>)}</ul>}
         </Card>
       </div>
       <Card title="6. Matriz de permissões (plano × papel)" actions={<Button variant="secondary" onClick={testUsers}>Criar usuários de teste por papel</Button>}>
@@ -150,7 +156,7 @@ function SimTenant({ tenantId, plans, onChanged, toast }: { tenantId: string; pl
                 <tr key={k}><td className="px-3 py-1 font-mono text-xs">{k}</td>
                   {matrix.data!.map((m) => { const p = m.permissions[k]
                     return <td key={m.member_id} className="px-3 py-1 text-center text-xs" title={`papel: ${p.role ? 'sim' : 'não'} · plano: ${p.plan ? 'sim' : 'não'}`}>
-                      {p.effective ? <span className="text-green-700">✓</span> : p.role && !p.plan ? <span className="text-amber-600">plano</span> : <span className="text-stone-300">—</span>}</td> })}</tr>))}
+                      {p.effective ? <><Check aria-hidden className="mx-auto size-4 text-success-700" /><span className="sr-only">sim</span></> : p.role && !p.plan ? <span className="font-medium text-warning-800">plano</span> : <span className="text-stone-400" aria-label="não">—</span>}</td> })}</tr>))}
             </Table>
           </div>
         )}

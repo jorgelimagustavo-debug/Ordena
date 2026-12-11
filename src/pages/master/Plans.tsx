@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
+import { Check } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useData } from '@/lib/useData'
 import { dateTime, money } from '@/lib/format'
-import { Badge, Button, Card, Checkbox, confirmAction, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, useToast } from '@/components/ui'
+import { Badge, Button, Card, Checkbox, confirmAction, Field, Input, LoadError, Modal, PageHeader, PageSkeleton, Select, Textarea, useToast } from '@/components/ui'
 import { useAction } from '@/components/gates'
 import { errorMessage } from '@/lib/errors'
 
@@ -27,7 +28,9 @@ export default function Plans() {
 
   const reload = () => { plans.reload(); versions.reload(); ents.reload(); subs.reload() }
   const subCount = useMemo(() => { const m = new Map<string, number>(); subs.data?.forEach((s) => m.set(s.plan_version_id, (m.get(s.plan_version_id) ?? 0) + 1)); return m }, [subs.data])
-  if (!plans.data || !versions.data || !catalog.data || !ents.data) return <Spinner />
+  const loadError = plans.error ?? versions.error ?? catalog.error ?? ents.error
+  if (loadError) return <LoadError title="Não foi possível carregar os planos" message={loadError} onRetry={() => { reload(); catalog.reload() }} />
+  if (!plans.data || !versions.data || !catalog.data || !ents.data) return <PageSkeleton label="Carregando planos…" stats={3} rows={2} />
   const version = versions.data.find((v) => v.id === selected) ?? null
   const plan = version ? plans.data.find((p) => p.id === version.plan_id) : null
 
@@ -68,13 +71,13 @@ export default function Plans() {
               actions={<Button variant="ghost" onClick={() => newVersion(p)}>Nova versão</Button>}>
               <ul className="space-y-1 text-sm">{vs.map((v) => (
                 <li key={v.id}>
-                  <button onClick={() => setSelected(v.id)} className={`flex w-full items-center justify-between rounded px-2 py-1 text-left hover:bg-stone-100 ${selected === v.id ? 'bg-stone-100' : ''}`}>
+                  <button onClick={() => setSelected(v.id)} type="button" aria-pressed={selected === v.id} className={`flex min-h-9 w-full items-center justify-between gap-2 rounded-control px-2 py-1 text-left hover:bg-stone-100 pointer-coarse:min-h-11 ${selected === v.id ? 'bg-stone-100 ring-1 ring-line-strong' : ''}`}>
                     <span>v{v.version} <Badge tone={v.status === 'published' ? 'green' : v.status === 'draft' ? 'amber' : 'stone'}>{v.status === 'published' ? 'publicada' : v.status === 'draft' ? 'rascunho' : 'arquivada'}</Badge>
                       {p.current_version_id === v.id && <Badge tone="orange">à venda</Badge>}</span>
-                    <span className="tabular text-xs">{money(v.price_monthly)} · {subCount.get(v.id) ?? 0} assin.</span>
+                    <span className="tabular shrink-0 text-xs">{money(v.price_monthly)} · {subCount.get(v.id) ?? 0} assin.</span>
                   </button>
-                </li>))}</ul>
-              <div className="mt-3 flex flex-wrap gap-3 border-t border-stone-100 pt-3">
+                </li>))}{!vs.length && <li className="text-stone-500">Sem versões.</li>}</ul>
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-stone-100 pt-3">
                 <Checkbox label="Ativo" checked={p.is_active} onChange={(v) => updatePlan(p, { is_active: v })} />
                 <Checkbox label="Público (novas vendas)" checked={p.is_public} onChange={(v) => updatePlan(p, { is_public: v })} />
               </div>
@@ -87,14 +90,14 @@ export default function Plans() {
         subscribers={subCount.get(version.id) ?? 0} onChanged={reload} onMigrate={() => setMigrate({ from: version.id, to: plan.current_version_id ?? '', mode: 'next_renewal', reason: '' })} />}
 
       <Card title="Comparativo das versões à venda">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Comparativo das versões à venda">
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-stone-500"><th className="p-2">Recurso</th>{plans.data.filter((p) => p.current_version_id).map((p) => <th key={p.id} className="p-2">{p.name}</th>)}</tr></thead>
+            <thead><tr className="text-left text-xs text-stone-500"><th scope="col" className="p-2">Recurso</th>{plans.data.filter((p) => p.current_version_id).map((p) => <th scope="col" key={p.id} className="p-2">{p.name}</th>)}</tr></thead>
             <tbody>{catalog.data.map((f) => (
               <tr key={f.key} className="border-t border-stone-100"><td className="p-2">{f.name}</td>
                 {plans.data!.filter((p) => p.current_version_id).map((p) => {
                   const e = ents.data!.find((x) => x.plan_version_id === p.current_version_id && x.feature_key === f.key)
-                  return <td key={p.id} className="tabular p-2">{!e?.enabled ? '—' : f.kind === 'limit' ? (e.limit_value ?? '∞') : '✓'}</td>
+                  return <td key={p.id} className="tabular p-2">{!e?.enabled ? <span className="text-stone-400" aria-label="não incluso">—</span> : f.kind === 'limit' ? (e.limit_value ?? '∞') : <><Check aria-hidden className="size-4 text-success-700" /><span className="sr-only">incluso</span></>}</td>
                 })}</tr>))}</tbody>
           </table>
         </div>
@@ -125,7 +128,7 @@ export default function Plans() {
       )}
       {newFeature && (
         <Modal open onClose={() => setNewFeature(null)} title="Novo item do catálogo" footer={<Button onClick={createFeature} disabled={!/^[a-z][a-z0-9_]{1,62}$/.test(newFeature.key) || !newFeature.name || !newFeature.module}>Adicionar</Button>}>
-          <p className="text-xs text-stone-500">A chave é estável e usada pelo código e pelo banco para checar o direito. Um recurso novo só tem efeito quando alguma parte do sistema o verificar.</p>
+          <p className="text-sm text-stone-600">A chave é estável e usada pelo código e pelo banco para checar o direito. Um recurso novo só tem efeito quando alguma parte do sistema o verificar.</p>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Chave"><Input value={newFeature.key} onChange={(e) => setNewFeature({ ...newFeature, key: e.target.value.toLowerCase() })} /></Field>
             <Field label="Tipo"><Select value={newFeature.kind} onChange={(e) => setNewFeature({ ...newFeature, kind: e.target.value as 'feature' | 'limit' })}><option value="feature">Recurso</option><option value="limit">Limite</option></Select></Field>
@@ -197,9 +200,9 @@ function VersionEditor({ plan, version, catalog, ents, subscribers, onChanged, o
         <div className="grid gap-x-6 gap-y-1 md:grid-cols-2">
           {catalog.map((f) => { const r = rows[f.key]; const set = (p: Partial<typeof r>) => setRows({ ...rows, [f.key]: { ...r, ...p } })
             return (
-              <div key={f.key} className="flex items-center gap-2 border-b border-stone-100 py-1 text-sm">
-                <input type="checkbox" className="accent-stone-900" checked={r.enabled} onChange={(e) => set({ enabled: e.target.checked })} aria-label={f.name} />
-                <span className="flex-1" title={f.description ?? f.key}>{f.name} <span className="text-xs text-stone-400">{f.key}</span></span>
+              <div key={f.key} className="flex min-h-11 flex-wrap items-center gap-2 border-b border-stone-100 py-1 text-sm">
+                <input type="checkbox" className="size-4 shrink-0 accent-ink pointer-coarse:size-5" checked={r.enabled} onChange={(e) => set({ enabled: e.target.checked })} aria-label={f.name} />
+                <span className="min-w-0 flex-1" title={f.description ?? f.key}>{f.name} <span className="text-xs text-stone-500">{f.key}</span></span>
                 {f.kind === 'limit' && <Input className="w-24" type="number" min={0} placeholder="∞" value={r.limit} onChange={(e) => set({ limit: e.target.value })} disabled={!r.enabled || !draft} aria-label={`Limite ${f.name}`} />}
                 {f.kind === 'feature' && (r.config || draft) && <Input className="w-36 sm:text-xs" placeholder='config {"level":…}' value={r.config} onChange={(e) => set({ config: e.target.value })} aria-label={`Config ${f.name}`} />}
               </div>

@@ -14,7 +14,8 @@ type IconType = ComponentType<{ className?: string }>
 
 // ---- Botões ------------------------------------------------------------------
 export type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
-const buttonBase = 'inline-flex items-center justify-center gap-2 rounded-control px-3.5 py-2 text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed'
+// Em tela de toque (pointer: coarse) todo botão tem ao menos 44 px de altura (WCAG 2.5.5 / Apple HIG).
+const buttonBase = 'inline-flex items-center justify-center gap-2 rounded-control px-3.5 py-2 text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed pointer-coarse:min-h-11'
 const buttonStyles: Record<Variant, string> = {
   primary: 'bg-ink text-white hover:bg-stone-800 disabled:bg-stone-400',
   secondary: 'bg-white text-stone-800 border border-stone-300 hover:bg-stone-100 disabled:text-stone-400',
@@ -33,11 +34,11 @@ export function Button({ variant = 'primary', loading, className, children, disa
   )
 }
 
-/** Botão só com ícone: o nome acessível (label) é obrigatório e a área de toque tem 40 px. */
+/** Botão só com ícone: o nome acessível (label) é obrigatório; 40 px no mouse e 44 px em tela de toque. */
 export function IconButton({ label, icon: Icon, variant = 'ghost', className, ...rest }:
   Omit<ComponentProps<'button'>, 'children' | 'aria-label'> & { label: string; icon: IconType; variant?: Variant }) {
   return (
-    <button type="button" {...rest} aria-label={label} title={label} className={cn(buttonClass(variant), 'size-10 p-0', className)}>
+    <button type="button" {...rest} aria-label={label} title={label} className={cn(buttonClass(variant), 'size-10 p-0 pointer-coarse:size-11', className)}>
       <Icon className="size-5" />
     </button>
   )
@@ -68,8 +69,8 @@ export const Select = (p: ComponentProps<'select'>) => <select {...p} className=
 
 export function Checkbox({ label, checked, onChange, disabled }: { label: ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
-    <label className={cn('flex min-h-8 items-center gap-2 text-sm', disabled && 'opacity-60')}>
-      <input type="checkbox" className="size-4 accent-stone-900" checked={checked} disabled={disabled}
+    <label className={cn('flex min-h-8 items-center gap-2 text-sm pointer-coarse:min-h-11', disabled && 'opacity-60')}>
+      <input type="checkbox" className="size-4 shrink-0 accent-ink pointer-coarse:size-5" checked={checked} disabled={disabled}
         onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
@@ -79,11 +80,12 @@ export function Checkbox({ label, checked, onChange, disabled }: { label: ReactN
 // ---- Superfícies -------------------------------------------------------------
 export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn('rounded-card border border-line bg-white', className)}>
+    // min-w-0: dentro de grid/flex, uma tabela larga rola dentro do cartão em vez de alargar a página no celular.
+    <section className={cn('min-w-0 rounded-card border border-line bg-white', className)}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-3 border-b border-stone-100 px-4 py-3">
-          <h2 className="text-sm font-semibold text-stone-800">{title}</h2>
-          <div className="flex items-center gap-2">{actions}</div>
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-stone-100 px-4 py-3">
+          <h2 className="min-w-0 text-sm font-semibold text-stone-800">{title}</h2>
+          {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
         </header>
       )}
       <div className="p-4">{children}</div>
@@ -92,8 +94,8 @@ export function Card({ title, actions, children, className }: { title?: ReactNod
 }
 
 const tones: Record<string, string> = {
-  stone: 'bg-stone-100 text-stone-700', green: 'bg-emerald-50 text-emerald-700', red: 'bg-red-50 text-red-700',
-  amber: 'bg-amber-50 text-amber-800', blue: 'bg-blue-50 text-blue-700', violet: 'bg-violet-50 text-violet-700',
+  stone: 'bg-stone-100 text-stone-700', green: 'bg-success-50 text-success-700', red: 'bg-danger-50 text-danger-700',
+  amber: 'bg-warning-50 text-warning-800', blue: 'bg-blue-50 text-blue-700', violet: 'bg-violet-50 text-violet-700',
   teal: 'bg-teal-50 text-teal-700', sky: 'bg-sky-50 text-sky-700', orange: 'bg-orange-50 text-orange-700',
 }
 export function Badge({ tone = 'stone', children }: { tone?: string; children: ReactNode }) {
@@ -174,7 +176,7 @@ export function Alert({ tone = 'info', title, children, onClose, action, classNa
         {action && <div className="mt-2">{action}</div>}
       </div>
       {onClose && (
-        <button type="button" onClick={onClose} aria-label="Fechar aviso" className="-m-1 grid size-8 shrink-0 place-items-center rounded-control opacity-70 hover:bg-black/5 hover:opacity-100">
+        <button type="button" onClick={onClose} aria-label="Fechar aviso" className="-m-1 grid size-8 shrink-0 pointer-coarse:size-11 place-items-center rounded-control opacity-70 hover:bg-black/5 hover:opacity-100">
           <X className="size-4" aria-hidden />
         </button>
       )}
@@ -345,7 +347,7 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
   return (
     <div className="rounded-card border border-line bg-white p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-stone-500">{label}</p>
-      <p className="tabular mt-1 text-2xl font-semibold text-stone-900">{value}</p>
+      <p className="tabular mt-1 text-2xl font-semibold text-ink">{value}</p>
       {hint && <p className="mt-1 text-xs text-stone-500">{hint}</p>}
     </div>
   )
