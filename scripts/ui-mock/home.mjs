@@ -17,11 +17,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const ver = (price, trial) => ({ id: 'v' + price, price_monthly: price, price_yearly: price * 10, yearly_discount_pct: 0, trial_days: trial, promo_discount_pct: 0 })
 const ent = (k, on, lim = null) => ({ feature_key: k, enabled: on, limit_value: lim, config: {} })
 const PLANS = [
-  { id: 'p1', code: 'basic', name: 'QA Básico', description: 'Plano de teste básico', highlight: null, sort_order: 1, version: { ...ver(49, 7), entitlements: [ent('products', true, 50), ent('whatsapp', true), ent('reports', false)] } },
-  { id: 'p2', code: 'pro', name: 'QA Pro', description: 'Plano de teste pro', highlight: 'Mais escolhido', sort_order: 2, version: { ...ver(99, 14), entitlements: [ent('products', true, null), ent('whatsapp', true), ent('reports', true)] } },
+  { id: 'p1', code: 'basic', name: 'QA Básico', description: 'Plano de teste básico', highlight: null, sort_order: 1, version: { ...ver(49, 7), entitlements: [ent('products', true, 50), ent('categories', true, 15), ent('whatsapp', true), ent('reports', false)] } },
+  { id: 'p2', code: 'pro', name: 'QA Pro', description: 'Plano de teste pro', highlight: 'Mais escolhido', sort_order: 2, version: { ...ver(99, 14), entitlements: [ent('products', true, null), ent('categories', true, null), ent('whatsapp', true), ent('reports', true)] } },
 ]
 const FEATURES = [
   { key: 'products', kind: 'limit', name: 'Produtos', sort_order: 1 },
+  { key: 'categories', kind: 'limit', name: 'Categorias', sort_order: 1 },
   { key: 'whatsapp', kind: 'feature', name: 'Pedido no WhatsApp', sort_order: 2 },
   { key: 'reports', kind: 'feature', name: 'Relatórios', sort_order: 3 },
 ]
@@ -104,6 +105,8 @@ for (const [dev, desc] of DEVICES) {
     ok('planos vindos do servidor', (await cards.count()) === 2 && (await cards.nth(1).innerText()).includes('Mais escolhido') && (await cards.nth(0).innerText()).includes('7 dias de teste grátis'))
     ok('preço mensal', (await cards.nth(0).innerText()).replace(/\s/g, '').includes('R$49,00/mês'), await cards.nth(0).innerText())
     ok('limite real do plano', (await cards.nth(0).innerText()).includes('Até 50 produtos') && (await cards.nth(1).innerText()).includes('Produtos ilimitados'))
+    ok('concordância: "Categorias ilimitadas"', (await cards.nth(1).innerText()).includes('Categorias ilimitadas') && !(await cards.nth(1).innerText()).includes('Categorias ilimitados')
+      && (await cards.nth(0).innerText()).includes('Até 15 categorias'))
     ok('botão de cada plano leva ao cadastro com o plano', (await cards.nth(1).getByRole('link').getAttribute('href')) === '/cadastro?plano=pro')
     await ms.getByRole('radio', { name: 'Anual' }).click()
     ok('alternar para anual', (await ms.getByRole('radio', { name: 'Anual' }).getAttribute('aria-checked')) === 'true' && (await cards.nth(0).innerText()).includes('cobrados por ano'))

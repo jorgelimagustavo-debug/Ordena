@@ -27,3 +27,12 @@ export function yearlyPrice(v: PublicPlan['version']): number {
 export function monthlyPrice(v: PublicPlan['version']): number {
   return cardPrice(v, 'monthly').final
 }
+
+/**
+ * "X ilimitados/ilimitadas" com a concordância certa para o nome do recurso no plural, vindo do feature_catalog
+ * (ex.: "Produtos ilimitados", "Categorias ilimitadas"). Plural terminado em "as" é tratado como feminino.
+ */
+export function unlimitedLabel(featureName: string): string {
+  const n = featureName.trim()
+  return `${n} ${/as$/i.test(n) ? 'ilimitadas' : 'ilimitados'}`
+}

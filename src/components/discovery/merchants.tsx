@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, ClipboardList, LogIn, MessageCircle, Minus, RefreshCw, Store, Users } from 'lucide-react'
-import { fetchPublicPlans, monthlyPrice, yearlyPrice, type PublicPlan } from '@/lib/plans'
+import { fetchPublicPlans, monthlyPrice, unlimitedLabel, yearlyPrice, type PublicPlan } from '@/lib/plans'
 import { supabase } from '@/lib/supabase'
 import { money } from '@/lib/format'
 import { useAuth } from '@/lib/auth'
@@ -87,7 +87,7 @@ function Plans() {
               {limits.map((f) => {
                 const e = ent[f.key]
                 return <li key={f.key} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-success-400" aria-hidden />
-                  {e?.enabled ? (e.limit_value === null ? `${f.name} ilimitados` : `Até ${e.limit_value} ${f.name.toLowerCase()}`) : `Sem ${f.name.toLowerCase()}`}</li>
+                  {e?.enabled ? (e.limit_value === null ? unlimitedLabel(f.name) : `Até ${e.limit_value} ${f.name.toLowerCase()}`) : `Sem ${f.name.toLowerCase()}`}</li>
               })}
             </ul>
             <Link to={`/cadastro?plano=${p.code}`} className={nightButtonClass(p.highlight ? 'cta' : 'secondary', cn('mt-6 w-full', p.highlight ? '' : 'min-h-12 text-base'))}>
