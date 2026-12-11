@@ -161,8 +161,9 @@ for (const [dev, desc] of DEVICES) {
       await page.goto(BASE + '/lojas?categoria=boate&cidade=Atlantida'); await ready()
       ok('filtro inexistente na URL é ignorado', (await cards().count()) === MANY.length)
       await page.goto(BASE + '/'); await page.getByRole('heading', { level: 1 }).waitFor()
-      await page.getByRole('link', { name: 'Ver todas' }).click(); await page.waitForURL('**/lojas'); await settle(); await ready()
-      ok('home "Ver todas" leva a /lojas', (await cards().count()) === MANY.length)
+      ok('home sem a lista de lojas', (await page.getByText('Lojas no ORDENA').count()) === 0)
+      await page.locator('a[href="/lojas"]:visible').first().click(); await page.waitForURL('**/lojas'); await settle(); await ready()
+      ok('da home, "Lojas" (barra inferior ou topo) leva a /lojas', (await cards().count()) === MANY.length)
     }
 
     ok('sem nota, avaliação ou distância', !FORBIDDEN.test(await page.locator('body').innerText()))

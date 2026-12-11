@@ -1,19 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import { ClipboardList, MessageCircle, RefreshCw, Search, ShoppingBag, Store, Utensils, X } from 'lucide-react'
-import { categoriesOf, matchesStore } from '@/lib/discovery'
-import { cn } from '@/components/ui'
+import { ClipboardList, MessageCircle, ShoppingBag, Store, Utensils } from 'lucide-react'
 import { LogoMark } from '@/components/Logo'
 import { MerchantSection } from '@/components/discovery/merchants'
-import { NightFooter, NightHeader, NightPage, Notice, StoresSkeleton, useNightChrome, usePublicStores } from '@/components/discovery/shell'
+import { NightFooter, NightHeader, NightPage, useNightChrome } from '@/components/discovery/shell'
 import {
-  BenefitStrip, CategoryTile, ComandaEdge, Eyebrow, NightButton, NightLink, SectionHeader, Steps, StoreCard, nightButtonClass,
+  BenefitStrip, ComandaEdge, Eyebrow, NightLink, SectionHeader, Steps, nightButtonClass,
 } from '@/components/discovery/night'
 
 /*
- * Página inicial pública (Fase H.3): descoberta das lojas do ORDENA, no tema noturno.
- * Dados: só public.list_public_stores() (lojas ativas, publicadas, com cardápio digital e não de teste).
- * Imagens: só capas e logotipos reais das lojas, ou a comanda da marca. Nada de nota, distância ou foto ilustrativa.
+ * Página inicial pública no tema noturno: apresentação, Como funciona e a seção do lojista com os planos.
+ * A lista "Lojas no ORDENA" saiu da inicial por decisão do proprietário (11/12/2026); a descoberta fica em /lojas.
+ * Imagens: só a comanda da marca. Nada de nota, distância ou foto ilustrativa.
  */
 
 const BENEFITS = [
@@ -63,23 +61,13 @@ export default function Home() {
     const t = setTimeout(() => document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView(), 0)
     return () => clearTimeout(t)
   }, [hash])
-  const { load, reload: fetchStores } = usePublicStores()
-  const [segment, setSegment] = useState<string>('todas')
-  const [term, setTerm] = useState('')
-
-  const stores = load.state === 'ready' ? load.stores : []
-  const categories = useMemo(() => categoriesOf(stores), [stores])
-  const shown = useMemo(() => stores.filter((s) => (segment === 'todas' || (s.segment ?? 'outro') === segment) && matchesStore(s, term)),
-    [stores, segment, term])
-  const filtering = segment !== 'todas' || term.trim() !== ''
-  const openCount = stores.filter((s) => s.is_open).length
 
   return (
     <NightPage>
-      <a href="#lojas" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-night-800 focus:px-4 focus:py-3 focus:text-night-text">Ir para as lojas</a>
+      <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-night-800 focus:px-4 focus:py-3 focus:text-night-text">Ir para o conteúdo</a>
       <NightHeader />
 
-      <main>
+      <main id="conteudo" tabIndex={-1} className="outline-none">
         {/* Hero */}
         <section aria-labelledby="hero-title" className="relative overflow-hidden">
           <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[28rem] bg-[radial-gradient(60%_60%_at_75%_10%,rgb(234_88_12/0.22),transparent_70%)]" />
@@ -100,73 +88,6 @@ export default function Home() {
             <div className="hidden sm:block"><HeroComanda /></div>
           </div>
           <div className="mx-auto max-w-6xl px-5"><BenefitStrip items={BENEFITS} /></div>
-        </section>
-
-        {/* Lojas */}
-        <section aria-labelledby="lojas-title" id="lojas" className="mx-auto max-w-6xl scroll-mt-20 px-5 pt-12 sm:pt-16">
-          <SectionHeader id="lojas-title" title="Lojas no ORDENA" action={load.state === 'ready' && load.stores.length > 1 ? { label: 'Ver todas', to: '/lojas' } : undefined} />
-          {load.state === 'ready' && stores.length > 0 && (
-            <p className="mt-1 text-sm text-night-muted" aria-live="polite">
-              {stores.length} {stores.length === 1 ? 'loja' : 'lojas'} · {openCount} {openCount === 1 ? 'aberta' : 'abertas'} agora
-            </p>
-          )}
-
-          <div className="mt-5">
-            {load.state === 'loading' && <StoresSkeleton />}
-
-            {load.state === 'error' && (
-              <Notice title="Não foi possível carregar as lojas" action={
-                <NightButton variant="secondary" onClick={fetchStores}><RefreshCw className="size-4" aria-hidden />Tentar de novo</NightButton>
-              }>Verifique sua conexão e tente de novo.</Notice>
-            )}
-
-            {load.state === 'ready' && stores.length === 0 && (
-              <Notice title="As primeiras lojas estão chegando" action={
-                <a href="#para-lojistas" className={nightButtonClass('secondary')}><Store className="size-4 text-brand-400" aria-hidden />Quero minha loja aqui</a>
-              }>Assim que uma loja publicar o cardápio no ORDENA, ela aparece nesta lista.</Notice>
-            )}
-
-            {load.state === 'ready' && stores.length > 0 && (
-              <>
-                {categories.length > 1 && (
-                  <div role="group" aria-label="Filtrar por categoria" className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none]">
-                    <CategoryTile segment="todas" label="Todas" count={stores.length} selected={segment === 'todas'} onClick={() => setSegment('todas')} />
-                    {categories.map((c) => (
-                      <CategoryTile key={c.segment} segment={c.segment} label={c.label} count={c.count} selected={segment === c.segment}
-                        onClick={() => setSegment(segment === c.segment ? 'todas' : c.segment)} />
-                    ))}
-                  </div>
-                )}
-
-                {stores.length > 1 && (
-                  <label className="relative mt-4 block">
-                    <span className="sr-only">Buscar loja por nome, tipo, bairro ou cidade</span>
-                    <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-night-muted" aria-hidden />
-                    <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Buscar loja, tipo ou bairro"
-                      className="min-h-12 w-full rounded-full border border-night-line bg-night-800 pl-12 pr-4 text-base text-night-text placeholder:text-night-muted focus:border-brand-600 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 [&::-webkit-search-cancel-button]:appearance-none" />
-                  </label>
-                )}
-
-                {filtering && (
-                  <p className="mt-3 text-sm text-night-muted" aria-live="polite">
-                    {shown.length === 0 ? 'Nenhuma loja encontrada' : `${shown.length} ${shown.length === 1 ? 'loja encontrada' : 'lojas encontradas'}`}
-                  </p>
-                )}
-
-                {shown.length === 0 ? (
-                  <div className="mt-4">
-                    <Notice title="Nenhuma loja com esse filtro" action={
-                      <NightButton variant="secondary" onClick={() => { setSegment('todas'); setTerm('') }}><X className="size-4" aria-hidden />Limpar filtros</NightButton>
-                    }>Tente outra categoria ou outra palavra.</Notice>
-                  </div>
-                ) : (
-                  <ul className={cn('mt-4 grid gap-3', stores.length > 1 && 'sm:grid-cols-2')}>
-                    {shown.map((s) => <li key={s.slug} className="min-w-0"><StoreCard store={s} featured={stores.length === 1} /></li>)}
-                  </ul>
-                )}
-              </>
-            )}
-          </div>
         </section>
 
         {/* Como funciona */}

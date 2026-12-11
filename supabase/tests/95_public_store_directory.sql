@@ -18,7 +18,7 @@ end $$;
 -- Lojas que DEVEM aparecer: as mesmas condições do cardápio público, sem as de teste.
 create function test.dir_expected() returns setof text language sql stable security definer as $$
   select t.slug from public.tenants t join public.tenant_settings s on s.tenant_id = t.id
-   where t.status = 'active' and not t.is_test and coalesce(s.storefront_published, true)
+   where t.status = 'active' and not t.is_test and t.slug not like 'qa-%' and coalesce(s.storefront_published, true)
      and private.has_feature(t.id, 'digital_menu')
      and not exists (select 1 from public.directory_hidden h where h.tenant_id = t.id) $$;
 create function test.dir_fingerprint() returns text language sql stable security definer as $$
@@ -112,5 +112,18 @@ call test.anon();
 select test.ok('sair da tabela volta a listar', exists (select 1 from public.list_public_stores() where slug = 'sorveteria-vitrine-dir'));
 call test.su();
 select test.ok('directory_hidden com RLS ligada', (select relrowsecurity from pg_class where oid = 'public.directory_hidden'::regclass));
+
+-- 7. Loja de QA criada pelo cadastro real (0032): mesmo publicada e sem marca de teste, não aparece.
+insert into auth.users(email) values ('dir.qa@t.local');
+call test.login('dir.qa@t.local');
+insert into test.ctx values ('dir_Q', public.create_tenant('QA Cardápio (teste)', 'qa-cardapio-dir', '41999991005', 'basic', 'pizzaria')::text);
+call test.su();
+update public.tenant_settings set storefront_published = true where tenant_id = test.get('dir_Q')::uuid;
+select test.ok('loja qa- do cadastro real não é de teste (cenário da bateria)', not (select is_test from public.tenants where id = test.get('dir_Q')::uuid));
+call test.anon();
+select test.ok('loja qa- não aparece na descoberta', not exists (select 1 from public.list_public_stores() where slug like 'qa-%'));
+select test.ok('loja qa- continua com o próprio cardápio em /slug', (public.get_storefront('qa-cardapio-dir')->'tenant'->>'name') = 'QA Cardápio (teste)');
+select test.ok('loja real continua aparecendo', exists (select 1 from public.list_public_stores() where slug = 'sorveteria-vitrine-dir'));
+call test.su();
 
 select count(*) from test.results;
