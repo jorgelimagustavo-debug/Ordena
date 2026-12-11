@@ -600,3 +600,20 @@ Limpeza:
 - a `morge` ficou com os mesmos hashes (configurações, loja, produtos, 3 pedidos, 5 arquivos) e 0 escritas.
 Backup do código anterior: `pre-fase-g-ed5661f.bundle`.
 Com a Fase G, a trilha base do Design System (Fases A a G) está concluída.
+
+**11/12/2026 — Fase H.2 e H.3: Design System noturno e nova página inicial de descoberta (commits `0c1906c`, `e4162b8`, `ca40e19`).**
+Banco: migração aditiva 0029 aplicada em produção:
+- `public.list_public_stores()`: função `stable`, `security definer`, só os 13 campos de vitrine (sem telefone, e-mail, documento, endereço completo, dono, plano ou pedidos), apenas lojas ativas, publicadas, com cardápio digital e não de teste. Executável por `anon`; nenhuma tabela, coluna ou política RLS alterada;
+- `para-lojistas` e `lojas` entram em `reserved_slugs`.
+Site:
+- `/` passa a ser a descoberta de lojas no tema noturno (hero, benefícios, lojas reais com categorias e busca, Como funciona, chamada para lojistas);
+- a página de vendas com os planos foi para `/para-lojistas`, com link no topo e no rodapé da home; `/lojas` mostra a descoberta até a Fase H.4;
+- `vercel.json` e `storeMeta` tratam as duas rotas como do app (não como loja).
+Testes:
+- `test:db` ALL OK (novo `95_public_store_directory.sql`: filtros, campos, suspensão e reativação pelo caminho oficial, endereços reservados, RLS inalterada, sem escrita);
+- vitest 213, typecheck, `test:billing` 90/90, `test:ai`, `npm audit` 0;
+- `ui-mock/home` 251/251 (iPhone 13, iPad Mini e desktop; vazio, 1 loja, várias e erro), `ui-mock/divulgacao` 21/21, `ui-mock/master` 124/124;
+- E2E local e em ordenaapp.com.br (build `index-DOzBoKNK.js`): nav 180/180, ui 70/70, owner vazia 53/53, shift 32/32, print 32/32, orders 34/34, storefront 57/57, menu 38/38, import 62/62, wizard 29/29 (30/30 em produção), staff 49/49, owner com dados 39/39, public 77/77. Prévia do link 23/23 (agora inclui `/para-lojistas` e `/lojas`);
+- em produção, sem simulação: a home lista só a `morge`, sem erros de JS e sem escritas.
+Limpeza: 14 lojas e 18 contas `qa.dsh.*` removidas após backup fora do repositório; 0 lojas e 0 contas de QA restantes; `morge` com os mesmos hashes (configurações, loja, produtos, 3 pedidos, 5 arquivos) e 0 escritas.
+Backup do código anterior: `pre-fase-h-aacb1a7.bundle`.

@@ -134,6 +134,12 @@ O logotipo oficial (comanda + "ordena.") não muda.
 - `StoreLogo`: sem logotipo, mostra a inicial e nunca uma imagem inventada;
 - `StoreCard`, `BenefitStrip`, `Steps` (lista ordenada), `ComandaEdge`.
 
+**Páginas** (Fase H.3):
+- `/` é a página inicial de descoberta (`src/pages/public/Home.tsx`): hero com a comanda da marca, benefícios, lojas reais com filtro por categoria e busca, "Como funciona" e chamada para lojistas. Exporta `NightHeader` e `NightFooter`, que têm "Para lojistas" no topo e no rodapé;
+- `/para-lojistas` é a página de vendas com os planos (`Landing.tsx`, no tema claro);
+- os dados vêm só de `list_public_stores()` (migração 0029, somente leitura): lojas ativas, publicadas, com cardápio digital e **não de teste**. Imagens só da própria loja (capa e logotipo) ou da marca;
+- estados obrigatórios: carregando (esqueleto), erro com "Tentar de novo", vazio honesto ("As primeiras lojas estão chegando"), 1 loja (cartão destacado, sem filtros) e várias. Coberto por `scripts/ui-mock/home.mjs`.
+
 **Dados da descoberta** (`src/lib/discovery.ts`): só campos públicos de vitrine (`PublicStore`). O cartão mostra tempo estimado, entrega/retirada e bairro/cidade quando a loja cadastrou. **Não existem e não são exibidos:** nota, avaliações, distância, notificações e perfil do consumidor.
 
 ## 3. Componentes (`src/components/ui.tsx`)
