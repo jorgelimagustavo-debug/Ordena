@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { ClipboardList, MessageCircle, RefreshCw, Search, ShoppingBag, Store, Utensils, X } from 'lucide-react'
 import { categoriesOf, matchesStore } from '@/lib/discovery'
 import { cn } from '@/components/ui'
 import { LogoMark } from '@/components/Logo'
+import { MerchantSection } from '@/components/discovery/merchants'
 import { NightFooter, NightHeader, NightPage, Notice, StoresSkeleton, useNightChrome, usePublicStores } from '@/components/discovery/shell'
 import {
   BenefitStrip, CategoryTile, ComandaEdge, Eyebrow, NightButton, NightLink, SectionHeader, Steps, StoreCard, nightButtonClass,
@@ -54,6 +56,13 @@ function HeroComanda() {
 
 export default function Home() {
   useNightChrome('ORDENA — Peça direto das lojas')
+  // Links de outras páginas ("/#para-lojistas", "/#planos", antigo /para-lojistas) rolam até a seção.
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (!hash) return
+    const t = setTimeout(() => document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView(), 0)
+    return () => clearTimeout(t)
+  }, [hash])
   const { load, reload: fetchStores } = usePublicStores()
   const [segment, setSegment] = useState<string>('todas')
   const [term, setTerm] = useState('')
@@ -84,8 +93,8 @@ export default function Home() {
                 Lojas que usam o ORDENA® publicam aqui o próprio cardápio. Escolha, monte o pedido e envie para a loja, sem criar conta.
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
-                <a href="#lojas" className={nightButtonClass('cta')}>Ver lojas</a>
-                <NightLink to="/para-lojistas" variant="ghost">Tenho uma loja</NightLink>
+                <NightLink to="/cadastro">Conhecer o ORDENA</NightLink>
+                <a href="#planos" className={nightButtonClass('ghost')}>Ver planos</a>
               </div>
             </div>
             <div className="hidden sm:block"><HeroComanda /></div>
@@ -113,7 +122,7 @@ export default function Home() {
 
             {load.state === 'ready' && stores.length === 0 && (
               <Notice title="As primeiras lojas estão chegando" action={
-                <NightLink to="/para-lojistas" variant="secondary"><Store className="size-4 text-brand-400" aria-hidden />Quero minha loja aqui</NightLink>
+                <a href="#para-lojistas" className={nightButtonClass('secondary')}><Store className="size-4 text-brand-400" aria-hidden />Quero minha loja aqui</a>
               }>Assim que uma loja publicar o cardápio no ORDENA, ela aparece nesta lista.</Notice>
             )}
 
@@ -166,19 +175,8 @@ export default function Home() {
           <div className="mt-6"><Steps steps={STEPS} /></div>
         </section>
 
-        {/* Para lojistas */}
-        <section aria-labelledby="lojista-title" className="mx-auto max-w-6xl px-5 pb-14 sm:pb-20">
-          <div className="overflow-hidden rounded-sheet border border-night-line bg-night-800">
-            <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-              <div>
-                <h2 id="lojista-title" className="text-xl font-extrabold tracking-tight sm:text-2xl">Tem um restaurante, pizzaria ou lanchonete?</h2>
-                <p className="mt-1 max-w-xl text-sm text-night-soft sm:text-base">Cardápio digital, pedidos, entregas e gestão em um só lugar, com teste grátis.</p>
-              </div>
-              <NightLink to="/para-lojistas" className="shrink-0">Conhecer o ORDENA</NightLink>
-            </div>
-            <ComandaEdge tone="night-950" />
-          </div>
-        </section>
+        {/* Para lojistas: textos, benefícios e planos (antes em /para-lojistas) */}
+        <MerchantSection />
       </main>
 
       <NightFooter />

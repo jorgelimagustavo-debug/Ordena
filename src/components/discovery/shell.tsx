@@ -63,7 +63,7 @@ export function NightHeader() {
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cn('hidden min-h-11 items-center rounded-full px-3 text-sm font-bold hover:text-night-text lg:inline-flex',
               isActive ? 'text-brand-400' : 'text-night-soft')}>{n.label}</NavLink>
           ))}
-          <Link to="/para-lojistas" className={nightButtonClass('secondary', 'px-4 lg:ml-2')}>
+          <Link to="/#para-lojistas" className={nightButtonClass('secondary', 'px-4 lg:ml-2')}>
             <Store className="size-4 text-brand-400" aria-hidden />Para lojistas
           </Link>
         </nav>
@@ -140,7 +140,7 @@ export function NightFooter() {
         <nav aria-label="Rodapé" className="grid grid-cols-2 gap-x-6 text-sm sm:flex sm:flex-wrap sm:gap-x-2">
           <Link to="/lojas" className="inline-flex min-h-11 items-center text-night-soft hover:text-night-text sm:px-2">Todas as lojas</Link>
           <Link to="/pedidos" className="inline-flex min-h-11 items-center text-night-soft hover:text-night-text sm:px-2">Pedidos neste aparelho</Link>
-          <Link to="/para-lojistas" className="inline-flex min-h-11 items-center font-bold text-brand-400 hover:text-brand-500 sm:px-2">Para lojistas</Link>
+          <Link to="/#para-lojistas" className="inline-flex min-h-11 items-center font-bold text-brand-400 hover:text-brand-500 sm:px-2">Para lojistas</Link>
           <Link to="/entrar" className="inline-flex min-h-11 items-center text-night-soft hover:text-night-text sm:px-2">Entrar no painel</Link>
           <Link to="/termos" className="inline-flex min-h-11 items-center text-night-soft hover:text-night-text sm:px-2">Termos de uso</Link>
           <Link to="/privacidade" className="inline-flex min-h-11 items-center text-night-soft hover:text-night-text sm:px-2">Privacidade</Link>

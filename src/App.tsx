@@ -9,7 +9,6 @@ import { ActionProvider } from '@/components/gates'
 import { AppShell } from '@/components/AppShell'
 
 const Home = lazy(() => import('@/pages/public/Home'))
-const Landing = lazy(() => import('@/pages/public/Landing'))
 const Stores = lazy(() => import('@/pages/public/Stores'))
 const DeviceOrders = lazy(() => import('@/pages/public/DeviceOrders'))
 const Login = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.Login })))
@@ -114,7 +113,8 @@ export default function App() {
             <AuthLinkErrorGate>
             <Routes>
               <Route path="/" element={<Home />} />
-              <Route path="/para-lojistas" element={<Landing />} />
+              {/* A página do lojista agora é uma seção da inicial; o endereço antigo continua funcionando. */}
+              <Route path="/para-lojistas" element={<Navigate to="/#para-lojistas" replace />} />
               <Route path="/lojas" element={<Stores />} />
               <Route path="/pedidos" element={<DeviceOrders />} />
               <Route path="/entrar" element={<Login />} />

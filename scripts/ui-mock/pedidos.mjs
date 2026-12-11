@@ -181,8 +181,9 @@ for (const [dev, desc, mobileNav] of DEVICES) {
       await layout('/')
     }
     // Páginas claras não ganham a barra.
-    await page.goto(BASE + '/para-lojistas'); await page.getByRole('link', { name: 'Começar teste grátis' }).waitFor()
-    ok('/para-lojistas sem a barra do consumidor', (await nav.count()) === 0)
+    // Páginas claras (cadastro) não ganham a barra.
+    await page.goto(BASE + '/cadastro'); await page.getByRole('heading', { level: 1 }).first().waitFor()
+    ok('/cadastro sem a barra do consumidor', (await nav.count()) === 0)
 
     ok('sem erros de JS', errs.length === 0, errs.join(' | '))
     ok('nenhuma chamada fora do app e do Supabase simulado', external.length === 0, external.join(' | '))

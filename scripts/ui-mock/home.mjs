@@ -25,6 +25,19 @@ const MANY = [
 ]
 const ONE = [MANY[0]]
 
+// Planos e recursos de teste (só no navegador simulado; em produção vêm das tabelas plans/feature_catalog).
+const ver = (price, trial) => ({ id: 'v' + price, price_monthly: price, price_yearly: price * 10, yearly_discount_pct: 0, trial_days: trial, promo_discount_pct: 0 })
+const ent = (k, on, lim = null) => ({ feature_key: k, enabled: on, limit_value: lim, config: {} })
+const PLANS = [
+  { id: 'p1', code: 'basic', name: 'QA Básico', description: 'Plano de teste básico', highlight: null, sort_order: 1, version: { ...ver(49, 7), entitlements: [ent('products', true, 50), ent('whatsapp', true), ent('reports', false)] } },
+  { id: 'p2', code: 'pro', name: 'QA Pro', description: 'Plano de teste pro', highlight: 'Mais escolhido', sort_order: 2, version: { ...ver(99, 14), entitlements: [ent('products', true, null), ent('whatsapp', true), ent('reports', true)] } },
+]
+const FEATURES = [
+  { key: 'products', kind: 'limit', name: 'Produtos', sort_order: 1 },
+  { key: 'whatsapp', kind: 'feature', name: 'Pedido no WhatsApp', sort_order: 2 },
+  { key: 'reports', kind: 'feature', name: 'Relatórios', sort_order: 3 },
+]
+
 const DEVICES = [
   ['iphone', devices['iPhone 13']],
   ['ipad', devices['iPad Mini']],
@@ -45,7 +58,7 @@ for (const [dev, desc] of DEVICES) {
       if (!u.startsWith(BASE) && !u.startsWith(SB) && !u.startsWith('data:')) external.push(u)
       if (u.startsWith(SB) && !['GET', 'OPTIONS', 'HEAD'].includes(r.method()) && !/\/rpc\/list_public_stores$/.test(new URL(u).pathname)) writes.push(`${r.method()} ${u}`)
     })
-    let calls = 0
+    let calls = 0, planCalls = 0
     await page.route(`${SB}/**`, async (route) => {
       const p = new URL(route.request().url()).pathname
       const json = (b, s = 200) => route.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(b) })
@@ -55,6 +68,8 @@ for (const [dev, desc] of DEVICES) {
         if (mode === 'error' && calls === 1) return json({ message: 'falha simulada' }, 500)
         return json(mode === 'empty' ? [] : mode === 'one' ? ONE : MANY)
       }
+      if (p.endsWith('/rest/v1/plans')) { planCalls++; return mode === 'error' && planCalls === 1 ? json({ message: 'falha simulada' }, 500) : json(PLANS) }
+      if (p.endsWith('/rest/v1/feature_catalog')) return json(FEATURES)
       return json([])
     })
 
@@ -85,7 +100,7 @@ for (const [dev, desc] of DEVICES) {
     }
     if (mode === 'error') {
       ok('erro: mensagem', (await main()).includes('Não foi possível carregar as lojas'))
-      await page.getByRole('button', { name: 'Tentar de novo' }).click()
+      await page.getByRole('region', { name: 'Lojas no ORDENA' }).getByRole('button', { name: 'Tentar de novo' }).click()
       await page.locator('main a[href="/qa-pizza-centro"]').waitFor()
       ok('erro: "Tentar de novo" carrega a lista', (await page.locator('main ul a[href^="/qa-"]').count()) === MANY.length && calls === 2)
     }
@@ -104,18 +119,18 @@ for (const [dev, desc] of DEVICES) {
       ok('categorias reais (Todas + 6)', (await tiles.count()) === 7)
       ok('categoria com contagem real', (await tiles.filter({ hasText: 'Pizzarias' }).innerText()).includes('2 lojas'))
       await tiles.filter({ hasText: 'Pizzarias' }).click()
-      ok('filtro por categoria', (await page.locator('main ul a').count()) === 2 && (await tiles.filter({ hasText: 'Pizzarias' }).getAttribute('aria-pressed')) === 'true')
+      ok('filtro por categoria', (await page.locator('main ul a[href^="/qa-"]').count()) === 2 && (await tiles.filter({ hasText: 'Pizzarias' }).getAttribute('aria-pressed')) === 'true')
       await tiles.filter({ hasText: 'Pizzarias' }).click()
-      ok('tocar de novo desfaz o filtro', (await page.locator('main ul a').count()) === MANY.length)
+      ok('tocar de novo desfaz o filtro', (await page.locator('main ul a[href^="/qa-"]').count()) === MANY.length)
       const search = page.locator('input[type="search"]')
       ok('busca com fonte ≥ 16 px (sem zoom no iPhone)', parseFloat(await search.evaluate((e) => getComputedStyle(e).fontSize)) >= 16)
       await search.fill('agua verde')
-      ok('busca sem acentos por bairro', (await page.locator('main ul a').count()) === 1 && (await page.locator('main ul a').getAttribute('href')) === '/qa-gelato')
+      ok('busca sem acentos por bairro', (await page.locator('main ul a[href^="/qa-"]').count()) === 1 && (await page.locator('main ul a[href^="/qa-"]').getAttribute('href')) === '/qa-gelato')
       await search.fill('xyz inexistente')
       ok('busca sem resultado: aviso e limpar', (await main()).includes('Nenhuma loja com esse filtro'))
       await page.getByRole('button', { name: 'Limpar filtros' }).click()
       await page.waitForFunction((n) => document.querySelectorAll('main ul a').length === n, MANY.length, { timeout: 5000 }).catch(() => {})
-      ok('limpar filtros volta a lista', (await page.locator('main ul a').count()) === MANY.length && (await search.inputValue()) === '', page.url() + ' ' + (await page.locator('main ul a').count()))
+      ok('limpar filtros volta a lista', (await page.locator('main ul a[href^="/qa-"]').count()) === MANY.length && (await search.inputValue()) === '', page.url() + ' ' + (await page.locator('main ul a[href^="/qa-"]').count()))
       const closed = await page.locator('main a[href="/qa-forno-norte"]').innerText()
       ok('loja fechada: "Fechado agora"', closed.includes('Fechado agora'))
       const noPlace = await page.locator('main a[href="/qa-outro"]').innerText()
@@ -123,6 +138,34 @@ for (const [dev, desc] of DEVICES) {
       const pickup = await page.locator('main a[href="/qa-gelato"]').innerText()
       ok('só retirada: sem tempo de entrega', pickup.includes('Retirada no local') && !/\d+ ?min/.test(pickup), pickup)
     }
+
+    // Página do lojista dentro da inicial (sem botão de demonstração; "Conhecer o ORDENA" vai ao cadastro).
+    const hero = page.locator('section[aria-labelledby="hero-title"]')
+    ok('sem botão "Ver lojas"/demonstração no topo da página', (await hero.getByRole('link', { name: /Ver lojas|demonstra/i }).count()) === 0
+      && !/demonstra/i.test(await page.locator('body').innerText()))
+    const know = page.getByRole('link', { name: 'Conhecer o ORDENA' })
+    ok('"Conhecer o ORDENA" sempre leva a /cadastro', (await know.count()) === 2 && (await know.evaluateAll((as) => as.map((a) => a.getAttribute('href')))).every((h) => h === '/cadastro'))
+    const ms = page.locator('#para-lojistas')
+    const mt = await ms.innerText()
+    ok('textos do lojista', mt.includes('Cardápio digital, pedidos e gestão do seu delivery em um só lugar') && mt.includes('Seu cliente monta o pedido na sua loja online e envia pelo WhatsApp'))
+    ok('4 benefícios do lojista', ['Loja própria', 'Pedido no WhatsApp', 'Painel em tempo real', 'Equipe com permissões'].every((t) => mt.includes(t)))
+    ok('"Já tenho conta" leva ao login', (await ms.getByRole('link', { name: 'Já tenho conta' }).getAttribute('href')) === '/entrar')
+    if (mode === 'error') {
+      await page.getByText('Não foi possível carregar os planos').waitFor()
+      await ms.getByRole('button', { name: 'Tentar de novo' }).click()
+    }
+    await ms.getByRole('radiogroup', { name: 'Periodicidade' }).waitFor()
+    const cards = ms.locator('#planos > ul > li')
+    ok('planos vindos do servidor', (await cards.count()) === 2 && (await cards.nth(1).innerText()).includes('Mais escolhido') && (await cards.nth(0).innerText()).includes('7 dias de teste grátis'))
+    ok('preço mensal', (await cards.nth(0).innerText()).replace(/\s/g, '').includes('R$49,00/mês'), await cards.nth(0).innerText())
+    ok('limite real do plano', (await cards.nth(0).innerText()).includes('Até 50 produtos') && (await cards.nth(1).innerText()).includes('Produtos ilimitados'))
+    ok('botão de cada plano leva ao cadastro com o plano', (await cards.nth(1).getByRole('link').getAttribute('href')) === '/cadastro?plano=pro')
+    await ms.getByRole('radio', { name: 'Anual' }).click()
+    ok('alternar para anual', (await ms.getByRole('radio', { name: 'Anual' }).getAttribute('aria-checked')) === 'true' && (await cards.nth(0).innerText()).includes('cobrados por ano'))
+    await ms.getByRole('radio', { name: 'Mensal' }).click()
+    const rows = await ms.locator('table tbody tr').allInnerTexts()
+    ok('comparativo de recursos', rows.length === 2 && rows[0].includes('Pedido no WhatsApp'))
+    ok('recurso fora do plano marcado', (await ms.locator('table [aria-label="Não incluído"]').count()) === 1)
 
     // Sem dados que não existem no ORDENA.
     const all = await page.locator('body').innerText()
@@ -138,10 +181,13 @@ for (const [dev, desc] of DEVICES) {
 
     if (mode === 'one') {
       await page.locator('header').getByRole('link', { name: 'Para lojistas' }).click()
-      await page.waitForURL('**/para-lojistas')
-      await page.getByRole('link', { name: 'Começar teste grátis' }).waitFor()
-      ok('/para-lojistas abre a página de vendas', (await page.title()).startsWith('ORDENA para lojistas'))
-      await page.goBack(); await page.getByRole('heading', { level: 1 }).waitFor()
+      await page.waitForURL('**/#para-lojistas'); await page.waitForTimeout(300)
+      ok('"Para lojistas" leva à seção do lojista na própria página', new URL(page.url()).pathname === '/' && await page.locator('#lojista-title').isVisible()
+        && await page.locator('#lojista-title').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight }))
+      await page.goto(BASE + '/para-lojistas'); await page.waitForURL('**/#para-lojistas'); await page.locator('#lojista-title').waitFor(); await page.waitForTimeout(300)
+      ok('endereço antigo /para-lojistas cai na seção do lojista', new URL(page.url()).pathname === '/'
+        && await page.locator('#lojista-title').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight }))
+      await page.goto(BASE + '/'); await page.locator('main a[href="/qa-pizza-centro"]').waitFor()
       await page.locator('main a[href="/qa-pizza-centro"]').click()
       await page.waitForURL('**/qa-pizza-centro')
       ok('cartão leva ao cardápio da loja (/slug)', new URL(page.url()).pathname === '/qa-pizza-centro')

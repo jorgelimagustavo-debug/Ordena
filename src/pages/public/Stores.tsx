@@ -148,7 +148,7 @@ export default function Stores() {
 
             {load.state === 'ready' && stores.length === 0 && (
               <Notice title="As primeiras lojas estão chegando" action={
-                <NightLink to="/para-lojistas" variant="secondary"><Store className="size-4 text-brand-400" aria-hidden />Quero minha loja aqui</NightLink>
+                <NightLink to="/#para-lojistas" variant="secondary"><Store className="size-4 text-brand-400" aria-hidden />Quero minha loja aqui</NightLink>
               }>Assim que uma loja publicar o cardápio no ORDENA, ela aparece nesta lista.</Notice>
             )}
 
