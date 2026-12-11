@@ -617,3 +617,18 @@ Testes:
 - em produção, sem simulação: a home lista só a `morge`, sem erros de JS e sem escritas.
 Limpeza: 14 lojas e 18 contas `qa.dsh.*` removidas após backup fora do repositório; 0 lojas e 0 contas de QA restantes; `morge` com os mesmos hashes (configurações, loja, produtos, 3 pedidos, 5 arquivos) e 0 escritas.
 Backup do código anterior: `pre-fase-h-aacb1a7.bundle`.
+
+**11/12/2026 — Fase H.4: categorias e lojas em `/lojas` (commit `27c8b86`, publicado em ordenaapp.com.br, build `index-D-AhFA3E.js`). Sem alteração no banco, RLS, planos, WhatsApp ou impressão.**
+Site:
+- `/lojas` (`src/pages/public/Stores.tsx`) no tema noturno: busca sem acento (nome, tipo, bairro, cidade), categorias reais com contagem exata, filtro de cidade só com mais de uma cidade real, filtros rápidos "Abertas agora", "Entrega" e "Retirada" com contagem que respeita os demais filtros, grupos "Abertas agora"/"Fechadas agora" (abertas sempre primeiro), filtros na URL;
+- estados: carregando, erro com "Tentar de novo", vazio, 1 loja (cartão destacado), várias e filtro sem resultado com "Limpar filtros";
+- cartões só com dados do cadastro: logotipo ou inicial, capa real quando existe, aberto/fechado (servidor), tempo estimado (só com entrega), entrega/retirada, bairro/cidade. Sem nota, avaliação ou distância;
+- moldura comum da home e de `/lojas` em `src/components/discovery/shell.tsx`; o topo ganhou "Lojas", o rodapé "Todas as lojas" e a home "Ver todas";
+- regras em `filterStores`, `cityOf` e `parseSegment` (`src/lib/discovery.ts`), com testes unitários.
+Testes:
+- vitest 216, typecheck, build;
+- `ui-mock/stores` 382/382 (iPhone 13, iPad Mini e desktop; vazio, 1 loja, várias em 2 cidades, várias em 1 cidade, filtro sem resultado e erro), `ui-mock/home` 251/251, `ui-mock/divulgacao` 21/21 e `ui-mock/master` 124/124 local; `stores` e `home` também contra ordenaapp.com.br;
+- E2E em produção: nav 180/180, ui 70/70, owner vazia 53/53, shift 32/32, print 32/32, orders 34/34, storefront 57/57, menu 38/38, import 62/62, wizard 30/30, staff 49/49, owner com dados 39/39, public 77/77, todos na primeira execução. Prévia do link 23/23;
+- em produção, sem simulação: `/lojas` lista só a `morge` em iPhone, iPad e desktop, sem erros de JS, sem escritas e sem rolagem horizontal.
+Limpeza: 7 lojas e 9 contas `qa.dsh.*` (só as de produção) removidas após backup fora do repositório; 0 lojas e 0 contas de QA restantes; `morge` com os mesmos hashes (configurações, loja, produtos, 3 pedidos, 5 arquivos) e 0 escritas. Observação: o backup de QA usa o nome `<slug>-<data>`, então os backups destas 7 lojas substituíram os de lojas de QA com o mesmo nome apagadas mais cedo no mesmo dia (eram só dados de teste).
+Backup do código anterior: `pre-fase-h4-19dd46f.bundle`.
