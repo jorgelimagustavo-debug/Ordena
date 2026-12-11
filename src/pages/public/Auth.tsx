@@ -1,28 +1,52 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { redirectErrorMessage, retryAfterSeconds, translateAuthError, useAuthRedirectError, useCooldown } from '@/lib/authFlow'
-import { Button, Field, Input, Spinner } from '@/components/ui'
+import { Eye, EyeOff } from 'lucide-react'
+import { Alert as Box, Button, Field, Input, Spinner } from '@/components/ui'
 import { Logo } from '@/components/Logo'
 
 function AuthLayout({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-stone-50 p-4">
-      <div className="w-full max-w-sm">
-        <Link to="/" className="flex justify-center"><Logo /></Link>
-        <div className="mt-6 rounded-2xl border border-stone-200 bg-white p-6">
-          <h1 className="text-lg font-semibold">{title}</h1>
-          <div className="mt-4">{children}</div>
+    <div className="flex min-h-dvh items-start justify-center bg-paper p-4 pt-[max(2.5rem,env(safe-area-inset-top))] sm:items-center sm:pt-4">
+      <main className="w-full max-w-sm">
+        <Link to="/" aria-label="ORDENA, página inicial" className="mx-auto flex min-h-11 w-fit items-center justify-center rounded-control"><Logo /></Link>
+        <div className="mt-6 rounded-sheet border border-line bg-white p-6 shadow-e1">
+          <h1 className="text-xl font-bold tracking-tight text-ink">{title}</h1>
+          <div className="mt-5">{children}</div>
         </div>
         {footer && <div className="mt-4 text-center text-sm text-stone-600">{footer}</div>}
-      </div>
+      </main>
     </div>
   )
 }
 
-const Alert = ({ children }: { children: ReactNode }) => <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{children}</p>
-const Notice = ({ children }: { children: ReactNode }) => <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{children}</p>
-const Warn = ({ children }: { children: ReactNode }) => <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{children}</p>
+// avisos com as peças do Design System (mesmos papéis de antes: erro anunciado como alerta, os demais como status)
+const Alert = ({ children }: { children: ReactNode }) => <Box tone="danger">{children}</Box>
+const Notice = ({ children }: { children: ReactNode }) => <Box tone="success">{children}</Box>
+const Warn = ({ children }: { children: ReactNode }) => <Box tone="warning">{children}</Box>
+const footLink = 'inline-flex min-h-11 items-center px-1 font-semibold text-ink underline underline-offset-2'
+
+/** Senha com botão de mostrar/esconder. O botão fica fora do rótulo: o nome do campo continua só "Senha". */
+function PasswordField({ label, hint, ...p }: { label: string; hint?: string } & ComponentProps<'input'>) {
+  const id = useId()
+  const [show, setShow] = useState(false)
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="block text-sm font-medium text-stone-700">{label}</label>
+      <div className="relative">
+        <Input {...p} id={id} type={show ? 'text' : 'password'} aria-describedby={hint ? `${id}-h` : undefined} className="pr-12" />
+        <button type="button" onClick={() => setShow((v) => !v)} aria-pressed={show} aria-controls={id}
+          // sem a palavra "senha" no nome: getByLabel('Senha') e leitores de tela continuam achando só o campo
+          aria-label={show ? 'Esconder o que foi digitado' : 'Mostrar o que foi digitado'} title={show ? 'Esconder senha' : 'Mostrar senha'}
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-control text-stone-500 hover:text-ink">
+          {show ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
+        </button>
+      </div>
+      {hint && <span id={`${id}-h`} className="block text-xs text-stone-500">{hint}</span>}
+    </div>
+  )
+}
 
 const confirmRedirect = (plan?: string | null) => `${location.origin}/onboarding${plan ? `?plano=${encodeURIComponent(plan)}` : ''}`
 const recoveryRedirect = () => `${location.origin}/redefinir-senha`
@@ -54,7 +78,7 @@ export function ResendConfirmation({ email, plan, startCooling }: { email: strin
     <div className="space-y-2">
       {state.ok && <Notice>{state.ok}</Notice>}
       {state.error && <Alert>{state.error}</Alert>}
-      <Button type="button" variant="secondary" className="w-full" loading={loading} disabled={left > 0 || loading} onClick={resend}>
+      <Button type="button" variant="secondary" className="min-h-11 w-full" loading={loading} disabled={left > 0 || loading} onClick={resend}>
         {left > 0 ? `Reenviar e-mail em ${left}s` : 'Reenviar e-mail de confirmação'}
       </Button>
     </div>
@@ -91,16 +115,16 @@ export function Login() {
   }
 
   return (
-    <AuthLayout title="Entrar" footer={<>Ainda não tem conta? <Link to="/cadastro" className="font-medium text-stone-900 underline">Criar conta</Link></>}>
+    <AuthLayout title="Entrar" footer={<>Ainda não tem conta? <Link to="/cadastro" className={footLink}>Criar conta</Link></>}>
       <form onSubmit={submit} className="space-y-4">
         {linkError && <Warn>{redirectErrorMessage(linkError, 'signup')}</Warn>}
-        <Field label="E-mail"><Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        <Field label="Senha"><Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        <Field label="E-mail"><Input type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <PasswordField label="Senha" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         {error && <Alert>{error}</Alert>}
-        <Button type="submit" loading={loading} className="w-full">Entrar</Button>
+        <Button type="submit" loading={loading} className="min-h-11 w-full">Entrar</Button>
         {(unconfirmed || linkError) && <ResendConfirmation email={email} plan={params.get('plano')} />}
         <Link to="/recuperar-senha" state={{ email: email.trim() }}
-          className="block w-full text-center text-sm text-stone-600 hover:underline">Esqueci minha senha</Link>
+          className="flex min-h-11 w-full items-center justify-center rounded-control text-sm font-medium text-stone-700 underline-offset-2 hover:underline">Esqueci minha senha</Link>
       </form>
     </AuthLayout>
   )
@@ -145,16 +169,16 @@ export function Signup() {
   }
 
   if (sent) return (
-    <AuthLayout title="Confirme seu e-mail" footer={<>Já confirmou? <Link to="/entrar" state={{ email: email.trim() }} className="font-medium text-stone-900 underline">Entrar</Link></>}>
+    <AuthLayout title="Confirme seu e-mail" footer={<>Já confirmou? <Link to="/entrar" state={{ email: email.trim() }} className={footLink}>Entrar</Link></>}>
       <div className="space-y-4 text-sm text-stone-600">
-        <p>Enviamos um link de confirmação para <strong className="break-all text-stone-900">{email.trim()}</strong>.</p>
+        <p>Enviamos um link de confirmação para <strong className="break-all text-ink">{email.trim()}</strong>.</p>
         <ol className="list-decimal space-y-1 pl-5">
           <li>Abra o e-mail da <strong>ORDENA</strong> (confira também o spam e as promoções).</li>
           <li>Toque em confirmar: você volta direto para o cadastro do seu estabelecimento.</li>
         </ol>
         <p>Não chegou em alguns minutos? Reenvie abaixo.</p>
         <ResendConfirmation email={email} plan={plan} startCooling />
-        <button type="button" className="w-full text-center text-stone-600 hover:underline" onClick={() => { setSent(false); setPassword('') }}>
+        <button type="button" className="min-h-11 w-full rounded-control text-center font-medium text-stone-700 underline-offset-2 hover:underline" onClick={() => { setSent(false); setPassword('') }}>
           Digitei o e-mail errado
         </button>
       </div>
@@ -162,24 +186,24 @@ export function Signup() {
   )
 
   return (
-    <AuthLayout title="Criar conta" footer={<>Já tem conta? <Link to="/entrar" className="font-medium text-stone-900 underline">Entrar</Link></>}>
+    <AuthLayout title="Criar conta" footer={<>Já tem conta? <Link to="/entrar" className={footLink}>Entrar</Link></>}>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Seu nome"><Input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label="E-mail"><Input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        <Field label="Senha" hint="Mínimo de 8 caracteres"><Input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-        <label className="flex items-start gap-2 text-xs text-stone-600">
-          <input type="checkbox" className="mt-0.5 accent-stone-900" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
-          <span>Li e aceito os <a href="/termos" target="_blank" rel="noopener" className="font-medium text-stone-900 underline">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener" className="font-medium text-stone-900 underline">Política de Privacidade</a> (LGPD).</span>
+        <Field label="E-mail"><Input type="email" autoCapitalize="none" spellCheck={false} required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <PasswordField label="Senha" hint="Mínimo de 8 caracteres" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm text-stone-600">
+          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-ink" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
+          <span>Li e aceito os <a href="/termos" target="_blank" rel="noopener" className="font-semibold text-ink underline underline-offset-2">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener" className="font-semibold text-ink underline underline-offset-2">Política de Privacidade</a> (LGPD).</span>
         </label>
         {error && <Alert>{error}</Alert>}
         {exists && (
           <p className="text-center text-sm">
-            <Link to="/entrar" state={{ email: email.trim() }} className="font-medium underline">Entrar</Link>
+            <Link to="/entrar" state={{ email: email.trim() }} className={footLink}>Entrar</Link>
             {' · '}
-            <Link to="/recuperar-senha" state={{ email: email.trim() }} className="font-medium underline">Recuperar senha</Link>
+            <Link to="/recuperar-senha" state={{ email: email.trim() }} className={footLink}>Recuperar senha</Link>
           </p>
         )}
-        <Button type="submit" loading={loading} className="w-full">Criar conta</Button>
+        <Button type="submit" loading={loading} className="min-h-11 w-full">Criar conta</Button>
       </form>
     </AuthLayout>
   )
@@ -209,11 +233,11 @@ export function ForgotPassword({ notice }: { notice?: string }) {
   }
 
   return (
-    <AuthLayout title="Recuperar senha" footer={<>Lembrou a senha? <Link to="/entrar" state={{ email: email.trim() }} className="font-medium text-stone-900 underline">Entrar</Link></>}>
+    <AuthLayout title="Recuperar senha" footer={<>Lembrou a senha? <Link to="/entrar" state={{ email: email.trim() }} className={footLink}>Entrar</Link></>}>
       <form onSubmit={submit} className="space-y-4">
         {notice && <Warn>{notice}</Warn>}
         {!notice && !sentTo && <p className="text-sm text-stone-600">Informe o e-mail da sua conta. Enviaremos um link para você criar uma nova senha.</p>}
-        <Field label="E-mail"><Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label="E-mail"><Input type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         {sentTo && (
           <Notice>
             Se existir uma conta com <strong className="break-all">{sentTo}</strong>, você receberá um link em alguns minutos.
@@ -221,7 +245,7 @@ export function ForgotPassword({ notice }: { notice?: string }) {
           </Notice>
         )}
         {error && <Alert>{error}</Alert>}
-        <Button type="submit" loading={loading} disabled={left > 0 || loading} className="w-full">
+        <Button type="submit" loading={loading} disabled={left > 0 || loading} className="min-h-11 w-full">
           {left > 0 ? `Enviar de novo em ${left}s` : sentTo ? 'Enviar de novo' : 'Enviar link'}
         </Button>
       </form>
@@ -273,17 +297,17 @@ export function ResetPassword() {
     <AuthLayout title="Senha alterada">
       <div className="space-y-4">
         <Notice>Sua senha foi alterada com sucesso. Use a nova senha nos próximos acessos.</Notice>
-        <Button className="w-full" onClick={() => nav('/app', { replace: true })}>Continuar para o painel</Button>
+        <Button className="min-h-11 w-full" onClick={() => nav('/app', { replace: true })}>Continuar para o painel</Button>
       </div>
     </AuthLayout>
   )
   return (
     <AuthLayout title="Crie uma nova senha">
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Nova senha" hint="Mínimo de 8 caracteres"><Input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-        <Field label="Repita a nova senha"><Input type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></Field>
+        <PasswordField label="Nova senha" hint="Mínimo de 8 caracteres" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField label="Repita a nova senha" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         {error && <Alert>{error}</Alert>}
-        <Button type="submit" loading={loading} className="w-full">Salvar nova senha</Button>
+        <Button type="submit" loading={loading} className="min-h-11 w-full">Salvar nova senha</Button>
       </form>
     </AuthLayout>
   )

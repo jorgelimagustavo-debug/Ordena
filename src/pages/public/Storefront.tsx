@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { AlertTriangle, Bike, Check, ChevronDown, Clock, ImageOff, MapPin, MessageCircle, Minus, Plus, Search, Share2, ShoppingBag, Store as StoreIcon, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Bike, Check, ChevronDown, Clock, ImageOff, MapPin, MessageCircle, Minus, Plus, RefreshCw, Search, Share2, ShoppingBag, Store as StoreIcon, Trash2, WifiOff, X } from 'lucide-react'
 import { publicAssetUrl, supabase } from '@/lib/supabase'
 import { errorMessage } from '@/lib/errors'
 import { FULFILLMENT, money, PAYMENT_METHODS, phoneMask } from '@/lib/format'
@@ -8,7 +8,7 @@ import { isValidBrWhatsapp, whatsappUrl } from '@/lib/whatsapp'
 import { changeIssue, parseMoney, phoneIssue } from '@/lib/checkout'
 import { describeHours, type OpeningHours } from '@/lib/welcome'
 import { bestSellers, displayPrice, etaLabel, hasPromo, matches, onColor, optionPrice, todayHours, type SfGroup, type SfProduct } from '@/lib/storefront'
-import { Button, cn, Field, Input, Modal, Select, Textarea } from '@/components/ui'
+import { Button, buttonClass, cn, Field, Input, Modal, Select, Textarea } from '@/components/ui'
 import { Logo, PoweredBy } from '@/components/Logo'
 import { LegalLinks } from '@/components/LegalLinks'
 
@@ -50,7 +50,7 @@ function PriceTag({ p, className }: { p: Product; className?: string }) {
     <p className={cn('tabular text-sm', className)}>
       {d.from && <span className="text-stone-500">A partir de </span>}
       {hasPromo(p) && !d.from && <span className="mr-1.5 text-stone-500 line-through">{money(p.price)}</span>}
-      <span className={cn('font-semibold', p.out_of_stock ? 'text-stone-500' : hasPromo(p) ? 'text-emerald-700' : 'text-stone-900')}>{money(d.value)}</span>
+      <span className={cn('font-semibold', p.out_of_stock ? 'text-stone-500' : hasPromo(p) ? 'text-success-700' : 'text-ink')}>{money(d.value)}</span>
       {p.out_of_stock && <span className="ml-2 inline-block rounded-full bg-stone-100 px-2 py-0.5 align-middle text-xs font-semibold text-stone-700">Esgotado</span>}
     </p>
   )
@@ -64,7 +64,7 @@ function Thumb({ path, name, className, eager, muted }: { path: string | null; n
 
 /** Atalho visual de "adicionar" nos cartões (o toque abre o produto para escolher opções). */
 function AddHint({ className }: { className?: string }) {
-  return <span aria-hidden className={cn('flex size-8 items-center justify-center rounded-full bg-white text-stone-900 shadow-md ring-1 ring-stone-200', className)}><Plus className="size-4" strokeWidth={2.5} /></span>
+  return <span aria-hidden className={cn('flex size-8 items-center justify-center rounded-full bg-white text-ink shadow-md ring-1 ring-stone-200', className)}><Plus className="size-4" strokeWidth={2.5} /></span>
 }
 
 /** Card em grade (mais vendidos, destaques, ofertas). */
@@ -72,12 +72,12 @@ function GridCard({ p, onOpen, badge }: { p: Product; onOpen: (p: Product) => vo
   return (
     <button onClick={() => onOpen(p)} disabled={p.out_of_stock} className="group text-left disabled:cursor-not-allowed">
       <div className="relative transition-transform group-active:scale-[0.98] group-disabled:scale-100">
-        <Thumb path={p.image_path} name={p.name} muted={p.out_of_stock} className="aspect-[4/3] w-full rounded-2xl" />
+        <Thumb path={p.image_path} name={p.name} muted={p.out_of_stock} className="aspect-[4/3] w-full rounded-sheet" />
         {badge && <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-xs font-semibold text-stone-800 shadow-sm">{badge}</span>}
-        {hasPromo(p) && <span className="absolute right-2 top-2 rounded-full bg-emerald-700 px-2 py-0.5 text-xs font-semibold text-white">Oferta</span>}
+        {hasPromo(p) && <span className="absolute right-2 top-2 rounded-full bg-success-700 px-2 py-0.5 text-xs font-semibold text-white">Oferta</span>}
         {!p.out_of_stock && <AddHint className="absolute bottom-2 right-2" />}
       </div>
-      <p className={cn('mt-2 line-clamp-2 text-[15px] font-semibold leading-snug', p.out_of_stock ? 'text-stone-500' : 'text-stone-900')}>{p.name}</p>
+      <p className={cn('mt-2 line-clamp-2 text-[15px] font-semibold leading-snug', p.out_of_stock ? 'text-stone-500' : 'text-ink')}>{p.name}</p>
       <PriceTag p={p} className="mt-0.5" />
     </button>
   )
@@ -88,15 +88,15 @@ function RowCard({ p, onOpen }: { p: Product; onOpen: (p: Product) => void }) {
   return (
     <li>
       <button onClick={() => onOpen(p)} disabled={p.out_of_stock}
-        className="-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-xl px-2 py-4 text-left transition-colors active:bg-stone-50 disabled:cursor-not-allowed disabled:active:bg-transparent">
+        className="-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-card px-2 py-4 text-left transition-colors active:bg-stone-50 disabled:cursor-not-allowed disabled:active:bg-transparent">
         <div className="min-w-0 flex-1">
-          <p className={cn('text-[15px] font-semibold leading-snug', p.out_of_stock ? 'text-stone-500' : 'text-stone-900')}>{p.name}</p>
+          <p className={cn('text-[15px] font-semibold leading-snug', p.out_of_stock ? 'text-stone-500' : 'text-ink')}>{p.name}</p>
           {p.description && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-stone-600">{p.description}</p>}
           <PriceTag p={p} className="mt-2" />
         </div>
         {p.image_path ? (
           <div className="relative shrink-0">
-            <Thumb path={p.image_path} name={p.name} muted={p.out_of_stock} className="size-24 rounded-xl" />
+            <Thumb path={p.image_path} name={p.name} muted={p.out_of_stock} className="size-24 rounded-card" />
             {!p.out_of_stock && <AddHint className="absolute bottom-1.5 right-1.5" />}
           </div>
         ) : !p.out_of_stock && <AddHint className="mt-1 shrink-0" />}
@@ -113,16 +113,16 @@ function StorefrontSkeleton() {
       <div className="mx-auto h-40 max-w-3xl bg-stone-200 sm:mt-4 sm:h-52 sm:rounded-3xl" />
       <div className="mx-auto max-w-3xl px-4">
         <div className="flex gap-4 pt-4">
-          <div className="-mt-12 size-20 shrink-0 rounded-2xl border-4 border-white bg-stone-200" />
+          <div className="-mt-12 size-20 shrink-0 rounded-sheet border-4 border-white bg-stone-200" />
           <div className="flex-1 space-y-2 pt-1"><div className={cn(bar, 'h-5 w-2/3')} /><div className={cn(bar, 'h-4 w-1/3')} /></div>
         </div>
         <div className={cn(bar, 'mt-5 h-3 w-full')} /><div className={cn(bar, 'mt-2 h-3 w-4/5')} />
-        <div className="mt-6 h-12 rounded-2xl bg-stone-100" />
+        <div className="mt-6 h-12 rounded-sheet bg-stone-100" />
         <div className="mt-3 flex gap-2">{[16, 20, 16, 14].map((w, i) => <div key={i} className={cn(bar, 'h-9')} style={{ width: `${w * 4}px` }} />)}</div>
         {[0, 1, 2].map((i) => (
           <div key={i} className="flex gap-3 border-b border-stone-100 py-5">
             <div className="flex-1 space-y-2"><div className={cn(bar, 'h-4 w-1/2')} /><div className={cn(bar, 'h-3 w-full')} /><div className={cn(bar, 'h-3 w-1/4')} /></div>
-            <div className="size-24 rounded-xl bg-stone-200" />
+            <div className="size-24 rounded-card bg-stone-200" />
           </div>
         ))}
       </div>
@@ -143,6 +143,9 @@ export default function Storefront() {
   const [selected, setSelected] = useState<Product | null>(null)
   const [cartOpen, setCartOpen] = useState(false)
   const [preparing, setPreparing] = useState<string | null>(null)
+  // falha de rede ao abrir o cardápio: não é "loja não encontrada"
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [showHours, setShowHours] = useState(false)
   const [shared, setShared] = useState(false)
   const [active, setActive] = useState('')
@@ -157,7 +160,9 @@ export default function Storefront() {
   }, [added])
 
   useEffect(() => {
-    supabase.rpc('get_storefront', { p_slug: slug }).then(({ data }) => {
+    supabase.rpc('get_storefront', { p_slug: slug }).then(({ data, error }) => {
+      if (error) { setLoadFailed(true); return }
+      setLoadFailed(false)
       // loja criada pelo assistente e ainda não publicada: só o nome, sem cardápio nem pedidos
       const d = data as (Store & { preparing?: undefined }) | { preparing: true; tenant: { name: string } } | null
       if (d?.preparing) {
@@ -171,7 +176,7 @@ export default function Storefront() {
       }
       setPreparing(null); setStore((d as Store) ?? null)
     })
-  }, [slug])
+  }, [slug, attempt])
   useEffect(() => { localStorage.setItem(cartKey(slug), JSON.stringify(cart)) }, [cart, slug])
   useEffect(() => {
     if (!store) return
@@ -216,21 +221,34 @@ export default function Storefront() {
     chipsRef.current?.querySelector<HTMLElement>(`[data-chip="${active}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
   }, [active])
 
+  if (store === undefined && loadFailed) return (
+    <div className="mx-auto max-w-md p-6 pt-10 text-center">
+      <Logo className="mb-8" />
+      <div className="rounded-sheet border border-line bg-white p-6 shadow-e1">
+        <span aria-hidden className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-warning-50 text-warning-800"><WifiOff className="size-6" /></span>
+        <h1 className="text-lg font-bold text-ink">Não foi possível abrir o cardápio</h1>
+        <p className="mt-1 text-sm text-stone-600">Verifique a sua conexão e tente de novo. Os itens do seu carrinho continuam guardados.</p>
+        <button type="button" onClick={() => { setLoadFailed(false); setAttempt((n) => n + 1) }} className={buttonClass('primary', 'mt-5 min-h-11 w-full')}>
+          <RefreshCw className="size-4" aria-hidden />Tentar de novo
+        </button>
+      </div>
+    </div>
+  )
   if (store === undefined) return <StorefrontSkeleton />
   if (preparing !== null) return (
     <div className="mx-auto max-w-md p-10 text-center">
       <Logo className="mb-8" />
-      <p className="text-lg font-semibold">{preparing}</p>
+      <h1 className="text-lg font-bold text-ink">{preparing}</h1>
       <p className="mt-2 text-sm text-stone-600">Esta loja está em preparação e ainda não recebe pedidos. Volte em breve!</p>
-      <Link to="/" className="mt-6 inline-block text-sm underline">Conheça a ORDENA</Link>
+      <Link to="/" className="mt-6 inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2">Conheça a ORDENA</Link>
     </div>
   )
   if (store === null) return (
     <div className="mx-auto max-w-md p-10 text-center">
       <Logo className="mb-8" />
-      <p className="text-lg font-semibold">Loja não encontrada ou indisponível</p>
+      <h1 className="text-lg font-bold text-ink">Loja não encontrada ou indisponível</h1>
       <p className="mt-2 text-sm text-stone-600">Verifique o endereço ou fale com o estabelecimento.</p>
-      <Link to="/" className="mt-6 inline-block text-sm underline">Ir para a página inicial da ORDENA</Link>
+      <Link to="/" className="mt-6 inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2">Ir para a página inicial da ORDENA</Link>
     </div>
   )
 
@@ -274,7 +292,7 @@ export default function Storefront() {
   return (
     <div className="min-h-dvh bg-white pb-32" style={{ ['--store' as string]: color }}>
       {store.preview && !store.published && (
-        <div className="bg-amber-400 px-4 py-2 text-center text-xs font-medium text-amber-950">
+        <div className="bg-warning-200 px-4 py-2 text-center text-xs font-medium text-warning-800">
           Prévia da sua loja: só a equipe vê. Os pedidos ficam desativados até você publicar.{' '}
           <Link to={`/app/${store.tenant.slug}/configurar`} className="underline">Voltar ao assistente</Link>
         </div>
@@ -288,8 +306,8 @@ export default function Storefront() {
           <div className="relative flex h-40 flex-col justify-between p-4 sm:h-52" style={cover ? { color: '#fff' } : undefined}>
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider opacity-90">Cardápio digital</span>
-              <button onClick={share} aria-label="Compartilhar a loja" className="rounded-full bg-black/15 p-2 backdrop-blur-sm hover:bg-black/25">
-                <Share2 className="size-4" />
+              <button onClick={share} aria-label="Compartilhar a loja" className="-mr-1.5 -mt-1.5 grid size-11 place-items-center rounded-full bg-black/15 backdrop-blur-sm hover:bg-black/25">
+                <Share2 className="size-4" aria-hidden />
               </button>
             </div>
             {!cover && <p className="text-center text-2xl font-bold uppercase leading-tight tracking-tight sm:text-3xl">{store.tenant.name}</p>}
@@ -299,14 +317,14 @@ export default function Storefront() {
 
         <div className="mx-auto max-w-3xl px-4">
           <div className="flex gap-4 pt-4">
-            <div className="-mt-12 size-20 shrink-0 overflow-hidden rounded-2xl border-4 border-white bg-white shadow-md sm:size-24">
+            <div className="-mt-12 size-20 shrink-0 overflow-hidden rounded-sheet border-4 border-white bg-white shadow-md sm:size-24">
               {logo ? <img src={logo} alt={`Logo ${store.tenant.name}`} className="size-full object-cover" />
                 : <div className="flex size-full items-center justify-center text-3xl font-bold" style={{ backgroundColor: color, color: fg }}>{store.tenant.name[0]}</div>}
             </div>
             <div className="min-w-0 flex-1">
-              <h1 className="text-xl font-bold leading-tight text-stone-900 sm:text-2xl">{store.tenant.name}</h1>
+              <h1 className="text-xl font-bold leading-tight text-ink sm:text-2xl">{store.tenant.name}</h1>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', store.is_open ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')}>
+                <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', store.is_open ? 'bg-success-50 text-success-700' : 'bg-danger-50 text-danger-700')}>
                   {store.is_open ? 'Aberto agora' : 'Fechado agora'}
                 </span>
                 {eta && <span className="flex items-center gap-1 text-stone-600"><Clock className="size-3.5" aria-hidden />{eta}</span>}
@@ -323,7 +341,7 @@ export default function Storefront() {
           </ul>
 
           {(today || address) && (
-            <div className="mt-3 rounded-2xl border border-stone-200 text-sm">
+            <div className="mt-3 rounded-sheet border border-line text-sm">
               {today && (
                 <button onClick={() => setShowHours((v) => !v)} aria-expanded={showHours} className="flex w-full items-center justify-between px-4 py-3 text-left">
                   <span className="flex items-center gap-2 text-stone-800"><Clock className="size-4 text-stone-500" aria-hidden />{today}</span>
@@ -333,7 +351,7 @@ export default function Storefront() {
               {today && showHours && (
                 <div className="space-y-1 border-t border-stone-100 px-4 py-3 text-stone-700">
                   {week.open.map((l) => <p key={l}>{l}</p>)}
-                  {week.closed.map((l) => <p key={l} className="text-red-700">Fechado: {l}</p>)}
+                  {week.closed.map((l) => <p key={l} className="text-danger-700">Fechado: {l}</p>)}
                 </div>
               )}
               {address && (
@@ -344,13 +362,13 @@ export default function Storefront() {
             </div>
           )}
           {!store.is_open && (
-            <div className="mt-3 flex items-start gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-900">
+            <div className="mt-3 flex items-start gap-3 rounded-sheet bg-danger-50 px-4 py-3 text-sm text-danger-700">
               <StoreIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
               <p><span className="font-semibold">A loja não está recebendo pedidos agora.</span>{' '}
                 {today && today !== 'Hoje: fechado' ? `${today}. ` : ''}Você pode ver o cardápio e pedir quando ela abrir.</p>
             </div>
           )}
-          {shared && <p role="status" className="mt-2 text-xs text-emerald-700">Link da loja copiado</p>}
+          {shared && <p role="status" className="mt-2 text-xs text-success-700">Link da loja copiado</p>}
         </div>
       </header>
 
@@ -360,8 +378,8 @@ export default function Storefront() {
             <span className="sr-only">Buscar no cardápio</span>
             <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-stone-400" aria-hidden />
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="O que você está procurando?"
-              className="w-full rounded-2xl bg-stone-100 py-3 pl-12 pr-10 text-base text-stone-900 outline-none placeholder:text-stone-500 focus:ring-2 focus:ring-stone-300" />
-            {q && <button onClick={() => setQ('')} aria-label="Limpar busca" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-stone-500"><X className="size-4" /></button>}
+              className="w-full rounded-sheet bg-stone-100 py-3 pl-12 pr-12 text-base text-ink placeholder:text-stone-500 focus:bg-white focus-visible:outline-offset-0" />
+            {q && <button onClick={() => setQ('')} aria-label="Limpar busca" className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full text-stone-500 hover:text-ink"><X className="size-4" aria-hidden /></button>}
           </label>
           <nav ref={chipsRef} aria-label="Categorias" className="-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 pb-2.5 text-sm [scrollbar-width:none] [mask-image:linear-gradient(to_right,transparent,#000_12px,#000_calc(100%-24px),transparent)]">
             {chips.map((c) => (
@@ -379,9 +397,9 @@ export default function Storefront() {
         {searching && <p className="text-sm text-stone-500" role="status">{filtered.length} {filtered.length === 1 ? 'item encontrado' : 'itens encontrados'} para “{q.trim()}”</p>}
 
         {!searching && offers.length > 0 && (
-          <button onClick={() => go('ofertas')} className="block w-full rounded-2xl p-5 text-left" style={{ backgroundColor: `${color}1A` }}>
+          <button onClick={() => go('ofertas')} className="block w-full rounded-sheet p-5 text-left" style={{ backgroundColor: `${color}1A` }}>
             <p className="text-sm font-bold uppercase tracking-wide" style={{ color }}>Oferta especial</p>
-            <p className="mt-1 text-lg font-bold text-stone-900">{offers.length === 1 ? `${offers[0].name} com desconto` : `${offers.length} produtos com desconto`}</p>
+            <p className="mt-1 text-lg font-bold text-ink">{offers.length === 1 ? `${offers[0].name} com desconto` : `${offers.length} produtos com desconto`}</p>
             <p className="mt-0.5 text-sm text-stone-600">Toque para ver as ofertas de hoje.</p>
           </button>
         )}
@@ -389,13 +407,13 @@ export default function Storefront() {
         {!searching && (top.length > 0 || featured.length > 0) && (
           <section id="cat-destaques" className="scroll-mt-36 space-y-6">
             {top.length > 0 && <div>
-              <h2 className="mb-3 text-xl font-bold tracking-tight text-stone-900">Mais vendidos</h2>
+              <h2 className="mb-3 text-xl font-bold tracking-tight text-ink">Mais vendidos</h2>
               <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
                 {top.map((p, i) => <GridCard key={p.id} p={p} onOpen={open} badge={`${i + 1}º`} />)}
               </div>
             </div>}
             {featured.filter((p) => !top.includes(p)).length > 0 && <div>
-              <h2 className="mb-3 text-xl font-bold tracking-tight text-stone-900">Destaques</h2>
+              <h2 className="mb-3 text-xl font-bold tracking-tight text-ink">Destaques</h2>
               <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
                 {featured.filter((p) => !top.includes(p)).map((p) => <GridCard key={p.id} p={p} onOpen={open} />)}
               </div>
@@ -405,20 +423,20 @@ export default function Storefront() {
 
         {!searching && offers.length > 0 && (
           <section id="cat-ofertas" className="scroll-mt-36">
-            <h2 className="mb-3 text-xl font-bold tracking-tight text-stone-900">Ofertas</h2>
+            <h2 className="mb-3 text-xl font-bold tracking-tight text-ink">Ofertas</h2>
             <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">{offers.map((p) => <GridCard key={p.id} p={p} onOpen={open} />)}</div>
           </section>
         )}
 
         {!searching && store.combos.length > 0 && (
           <section id="cat-combos" className="scroll-mt-36">
-            <h2 className="mb-3 text-xl font-bold tracking-tight text-stone-900">Combos</h2>
+            <h2 className="mb-3 text-xl font-bold tracking-tight text-ink">Combos</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {store.combos.map((c) => (
                 <button key={c.id} onClick={() => addLine({ combo_id: c.id, name: c.name, unit: c.price, quantity: 1, addon_ids: [], addon_names: [], notes: '' })}
                   disabled={!store.is_open} aria-label={`Adicionar combo ${c.name} ao carrinho`}
-                  className="flex items-center gap-3 rounded-2xl border border-stone-200 p-3 text-left transition-colors active:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60">
-                  {c.image_path && <Thumb path={c.image_path} name={c.name} className="size-20 shrink-0 rounded-xl" />}
+                  className="flex items-center gap-3 rounded-sheet border border-line p-3 text-left transition-colors active:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60">
+                  {c.image_path && <Thumb path={c.image_path} name={c.name} className="size-20 shrink-0 rounded-card" />}
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{c.name}</p>
                     <p className="line-clamp-2 text-sm text-stone-600">{c.items?.map((i) => `${i.quantity}x ${i.name}`).join(' + ')}</p>
@@ -433,7 +451,7 @@ export default function Storefront() {
 
         {byCat.map((g) => (
           <section key={g.id} id={`cat-${g.id}`} className="scroll-mt-36">
-            <h2 className="text-xl font-bold tracking-tight text-stone-900">{g.name}</h2>
+            <h2 className="text-xl font-bold tracking-tight text-ink">{g.name}</h2>
             <ul className="divide-y divide-stone-100">{g.items.map((p) => <RowCard key={p.id} p={p} onOpen={open} />)}</ul>
           </section>
         ))}
@@ -444,13 +462,13 @@ export default function Storefront() {
       <div className="fixed inset-x-0 bottom-0 z-30 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div role="status" aria-live="polite" className="pointer-events-none mx-auto mb-2 flex max-w-3xl justify-center">
           {added && (
-            <p key={added.n} className="sf-rise flex items-center gap-2 rounded-full bg-emerald-700 px-4 py-2 text-sm font-medium text-white shadow-lg">
+            <p key={added.n} className="sf-rise flex items-center gap-2 rounded-full bg-success-700 px-4 py-2 text-sm font-medium text-white shadow-lg">
               <Check className="size-4" strokeWidth={3} aria-hidden />{added.text}
             </p>
           )}
         </div>
         <button onClick={() => setCartOpen(true)}
-          className="mx-auto flex w-full max-w-3xl items-center justify-between rounded-2xl bg-stone-900 px-5 py-3.5 text-left text-white shadow-xl">
+          className="mx-auto flex w-full max-w-3xl items-center justify-between rounded-sheet bg-ink px-5 py-3.5 text-left text-white shadow-xl">
           <span className="flex items-center gap-3">
             <span className="relative"><ShoppingBag className="size-6" aria-hidden />
               {count > 0 && <span key={added?.n ?? 0} className="sf-bump absolute -right-2 -top-2 flex size-5 items-center justify-center rounded-full text-[11px] font-bold" style={{ backgroundColor: color, color: fg }}>{count}</span>}
@@ -495,20 +513,20 @@ function ProductModal({ product, open, closedNote, onClose, onAdd }:
     <Modal open onClose={onClose} title={product.name}
       footer={<>
         <div className="mr-auto flex items-center gap-2">
-          <button aria-label="Diminuir" disabled={qty <= 1} onClick={() => setQty(Math.max(1, qty - 1))}
-            className="flex size-10 items-center justify-center rounded-full border border-stone-300 text-stone-800 active:bg-stone-100 disabled:text-stone-300"><Minus className="size-4" /></button>
+          <button type="button" aria-label="Diminuir" disabled={qty <= 1} onClick={() => setQty(Math.max(1, qty - 1))}
+            className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line-strong text-stone-800 active:bg-stone-100 disabled:border-line disabled:text-stone-300"><Minus className="size-4" /></button>
           <span className="tabular w-6 text-center font-semibold" aria-live="polite">{qty}</span>
-          <button aria-label="Aumentar" disabled={qty >= 99} onClick={() => setQty(Math.min(99, qty + 1))}
-            className="flex size-10 items-center justify-center rounded-full border border-stone-300 text-stone-800 active:bg-stone-100 disabled:text-stone-300"><Plus className="size-4" /></button>
+          <button type="button" aria-label="Aumentar" disabled={qty >= 99} onClick={() => setQty(Math.min(99, qty + 1))}
+            className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line-strong text-stone-800 active:bg-stone-100 disabled:border-line disabled:text-stone-300"><Plus className="size-4" /></button>
         </div>
-        <Button className="min-h-11 flex-1 rounded-xl text-[15px] sm:flex-none" disabled={!open || !!invalid} onClick={() => onAdd({ product_id: product.id, name: product.name, unit: product.final_price + addonsTotal,
+        <Button className="min-h-11 flex-1 rounded-card text-[15px] sm:flex-none" disabled={!open || !!invalid} onClick={() => onAdd({ product_id: product.id, name: product.name, unit: product.final_price + addonsTotal,
           quantity: qty, addon_ids: ids, addon_names: all.filter((a) => ids.includes(a.id)).map((a) => a.name), notes: notes.trim() })}>
           {open ? `Adicionar ${money((product.final_price + addonsTotal) * qty)}` : 'Loja fechada'}
         </Button>
       </>}>
-      {product.image_path && <img src={publicAssetUrl(product.image_path)!} alt={product.name} className="aspect-[4/3] max-h-64 w-full rounded-xl bg-stone-100 object-cover" />}
+      {product.image_path && <img src={publicAssetUrl(product.image_path)!} alt={product.name} className="aspect-[4/3] max-h-64 w-full rounded-card bg-stone-100 object-cover" />}
       {!open && (
-        <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900">
+        <p className="rounded-card bg-danger-50 px-3 py-2 text-sm text-danger-700">
           A loja não está recebendo pedidos agora.{closedNote ? ` ${closedNote}.` : ''}
         </p>
       )}
@@ -518,11 +536,11 @@ function ProductModal({ product, open, closedNote, onClose, onAdd }:
         <fieldset key={g.id}>
           <legend className="flex w-full justify-between text-sm font-semibold">
             <span>{g.name}</span>
-            <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', g.min_select > 0 ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-600')}>
+            <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', g.min_select > 0 ? 'bg-ink text-white' : 'bg-stone-100 text-stone-600')}>
               {g.min_select > 0 ? `Obrigatório · ${g.min_select === g.max_select ? `escolha ${g.max_select}` : `${g.min_select} a ${g.max_select}`}` : `Opcional · até ${g.max_select}`}
             </span>
           </legend>
-          <div className="mt-2 divide-y divide-stone-100 overflow-hidden rounded-xl border border-stone-200">
+          <div className="mt-2 divide-y divide-stone-100 overflow-hidden rounded-card border border-line">
             {g.addons.map((a) => {
               const label = optionPrice(product, g, a.price, money)
               const full = !(chosen[g.id]?.includes(a.id)) && g.max_select > 1 && (chosen[g.id]?.length ?? 0) >= g.max_select
@@ -530,7 +548,7 @@ function ProductModal({ product, open, closedNote, onClose, onAdd }:
                 <label key={a.id} className={cn('flex min-h-12 cursor-pointer items-center justify-between gap-3 px-3 py-2.5 text-sm transition-colors has-[:checked]:bg-stone-50 has-[:checked]:font-medium',
                   full && 'cursor-not-allowed text-stone-400')}>
                   <span>{a.name}{label && <span className={cn('tabular ml-2', label.startsWith('+') ? 'text-stone-500' : 'text-stone-700')}>{label}</span>}</span>
-                  <input type={g.max_select === 1 ? 'radio' : 'checkbox'} name={g.id} className="size-5 shrink-0 accent-stone-900" disabled={full}
+                  <input type={g.max_select === 1 ? 'radio' : 'checkbox'} name={g.id} className="size-5 shrink-0 accent-ink" disabled={full}
                     checked={chosen[g.id]?.includes(a.id) ?? false} onChange={() => toggle(g, a.id)} />
                 </label>
               )
@@ -625,28 +643,28 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
   if (done) return (
     <Modal open onClose={onClose} title={`Pedido #${done.number} registrado`}>
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="flex size-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><Check className="size-7" strokeWidth={3} aria-hidden /></span>
-        <p className="text-lg font-semibold text-stone-900">Pedido feito!</p>
+        <span className="flex size-14 items-center justify-center rounded-full bg-success-50 text-success-700"><Check className="size-7" strokeWidth={3} aria-hidden /></span>
+        <p className="text-lg font-semibold text-ink">Pedido feito!</p>
         <p className="text-sm text-stone-700">Seu pedido foi registrado e está <strong>aguardando confirmação</strong> do estabelecimento.</p>
       </div>
-      <dl className="tabular grid grid-cols-3 gap-2 rounded-xl bg-stone-50 p-3 text-center text-sm">
+      <dl className="tabular grid grid-cols-3 gap-2 rounded-card bg-stone-50 p-3 text-center text-sm">
         <div><dt className="text-xs text-stone-500">Valor</dt><dd className="font-semibold">{money(done.total)}</dd></div>
         <div><dt className="text-xs text-stone-500">Recebimento</dt><dd className="font-semibold">{FULFILLMENT[done.fulfillment]}</dd></div>
         <div><dt className="text-xs text-stone-500">Pagamento</dt><dd className="font-semibold">{PAYMENT_METHODS[done.payment] ?? done.payment}</dd></div>
       </dl>
-      {done.url && <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-        <p className="text-sm font-medium text-emerald-900">Último passo: mande o resumo para a loja no WhatsApp e agilize a confirmação.</p>
+      {done.url && <div className="space-y-2 rounded-card border border-success-200 bg-success-50 p-3">
+        <p className="text-sm font-medium text-success-700">Último passo: mande o resumo para a loja no WhatsApp e agilize a confirmação.</p>
         <a href={done.url} target="_blank" rel="noopener noreferrer"
           onClick={() => { void supabase.rpc('mark_whatsapp_opened', { p_token: done.token }) }}
-          className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-center font-semibold text-white hover:bg-emerald-700">
+          className="flex min-h-12 items-center justify-center gap-2 rounded-card bg-success-600 px-4 py-3 text-center font-semibold text-white hover:bg-success-700">
           <MessageCircle className="size-5" aria-hidden />Enviar pedido no WhatsApp da loja
         </a>
-        <p className="text-center text-xs text-emerald-900">Abre o WhatsApp com o resumo pronto. É só tocar em enviar.</p>
+        <p className="text-center text-xs text-success-700">Abre o WhatsApp com o resumo pronto. É só tocar em enviar.</p>
       </div>}
       <div className="grid gap-2">
-        <Link to={`/pedido/${done.token}`} className={cn('flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold',
-          done.url ? 'border border-stone-300 text-stone-800' : 'bg-stone-900 text-white')}>Acompanhar pedido</Link>
-        <button type="button" onClick={onClose} className="min-h-11 rounded-xl text-sm font-medium text-stone-600 underline-offset-2 hover:underline">Voltar ao cardápio</button>
+        <Link to={`/pedido/${done.token}`} className={cn('flex min-h-11 items-center justify-center rounded-card px-4 text-sm font-semibold',
+          done.url ? 'border border-stone-300 text-stone-800' : 'bg-ink text-white')}>Acompanhar pedido</Link>
+        <button type="button" onClick={onClose} className="min-h-11 rounded-card text-sm font-medium text-stone-600 underline-offset-2 hover:underline">Voltar ao cardápio</button>
       </div>
     </Modal>
   )
@@ -655,39 +673,39 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
   return (
     <Modal open onClose={onClose} title="Seu carrinho" wide footer={cart.length > 0 ? (
       <div className="w-full space-y-2 pb-[env(safe-area-inset-bottom)]">
-        {error && <p role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-800"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{error}</p>}
-        {!error && blockedBy && <p className="text-center text-sm font-medium text-amber-800">{blockedBy}</p>}
+        {error && <p role="alert" className="flex items-start gap-2 rounded-control bg-danger-50 px-3 py-2 text-sm font-medium text-danger-700"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{error}</p>}
+        {!error && blockedBy && <p className="text-center text-sm font-medium text-warning-800">{blockedBy}</p>}
         <Button type="submit" form="checkout-form" loading={sending} disabled={!store.is_open || !quote || (store.preview && !store.published)}
-          className="min-h-12 w-full justify-between! rounded-xl! px-5 text-base">
+          className="min-h-12 w-full justify-between! rounded-card! px-5 text-base">
           <span>{sending ? 'Registrando…' : 'Registrar pedido'}</span>
           {quote && !sending && <span className="tabular">{money(quote.total)}</span>}
         </Button>
       </div>) : undefined}>
       {cart.length > 0 && <div className="flex items-center justify-between">
         <h3 className={sectionTitle}>{count} {count === 1 ? 'item' : 'itens'}</h3>
-        <button type="button" onClick={onClose} className="text-sm font-medium text-stone-700 underline underline-offset-2">Adicionar mais itens</button>
+        <button type="button" onClick={onClose} className="-my-2 min-h-11 text-sm font-medium text-stone-700 underline underline-offset-2">Adicionar mais itens</button>
       </div>}
       <ul className="divide-y divide-stone-100">
         {cart.map((l) => (
           <li key={l.key} className="py-3 text-sm">
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
-                <p className="break-words font-medium text-stone-900">{l.quantity}x {l.name}</p>
+                <p className="break-words font-medium text-ink">{l.quantity}x {l.name}</p>
                 {l.addon_names.length > 0 && <p className="text-xs text-stone-600">+ {l.addon_names.join(', ')}</p>}
                 {l.notes && <p className="text-xs text-stone-600">Obs: {l.notes}</p>}
               </div>
-              <span className="tabular font-semibold text-stone-900">{money(l.unit * l.quantity)}</span>
+              <span className="tabular font-semibold text-ink">{money(l.unit * l.quantity)}</span>
             </div>
             <div className="mt-2 flex items-center justify-between">
               <div className="flex items-center rounded-full border border-stone-300">
                 <button type="button" aria-label={`Diminuir ${l.name}`} disabled={l.quantity <= 1} onClick={() => setQty(l.key, l.quantity - 1)}
-                  className="flex size-9 items-center justify-center rounded-full active:bg-stone-100 disabled:text-stone-300"><Minus className="size-4" /></button>
+                  className="flex size-11 items-center justify-center rounded-full active:bg-stone-100 disabled:text-stone-300"><Minus className="size-4" /></button>
                 <span className="tabular w-7 text-center font-semibold"><span className="sr-only">Quantidade: </span>{l.quantity}</span>
                 <button type="button" aria-label={`Aumentar ${l.name}`} disabled={l.quantity >= 99} onClick={() => setQty(l.key, l.quantity + 1)}
-                  className="flex size-9 items-center justify-center rounded-full active:bg-stone-100 disabled:text-stone-300"><Plus className="size-4" /></button>
+                  className="flex size-11 items-center justify-center rounded-full active:bg-stone-100 disabled:text-stone-300"><Plus className="size-4" /></button>
               </div>
               <button type="button" aria-label={`Remover ${l.name}`} onClick={() => setCart(cart.filter((x) => x.key !== l.key))}
-                className="flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-red-700 active:bg-red-50"><Trash2 className="size-4" aria-hidden />Remover</button>
+                className="flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-danger-700 active:bg-danger-50"><Trash2 className="size-4" aria-hidden />Remover</button>
             </div>
           </li>
         ))}
@@ -699,7 +717,7 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
           <Button type="button" variant="secondary" onClick={onClose}>Ver cardápio</Button>
         </div>
       ) : (
-        <form id="checkout-form" onSubmit={submit} className="space-y-5 border-t border-stone-200 pt-4">
+        <form id="checkout-form" onSubmit={submit} className="space-y-5 border-t border-line pt-4">
           <section className="space-y-2">
             <h3 className={sectionTitle}>Como você quer receber?</h3>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de entrega">
@@ -711,10 +729,10 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
                   : 'No balcão, sem taxa'
                 return (
                   <button type="button" key={f} role="radio" aria-checked={on} onClick={() => setFulfillment(f)}
-                    className={cn('flex min-h-16 items-start gap-2 rounded-xl border-2 p-3 text-left transition-colors', on ? 'border-stone-900 bg-stone-50' : 'border-stone-200')}>
-                    <Icon className={cn('mt-0.5 size-5 shrink-0', on ? 'text-stone-900' : 'text-stone-500')} aria-hidden />
+                    className={cn('flex min-h-16 items-start gap-2 rounded-card border-2 p-3 text-left transition-colors', on ? 'border-ink bg-stone-50' : 'border-line')}>
+                    <Icon className={cn('mt-0.5 size-5 shrink-0', on ? 'text-ink' : 'text-stone-500')} aria-hidden />
                     <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-stone-900">{FULFILLMENT[f]}</span>
+                      <span className="block text-sm font-semibold text-ink">{FULFILLMENT[f]}</span>
                       <span className="block text-xs text-stone-600">{sub}</span>
                     </span>
                   </button>
@@ -730,7 +748,7 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
               <Field label="WhatsApp" hint="Usado pela loja para falar com você sobre o pedido." error={pIssue ?? undefined}>
                 <Input required inputMode="tel" autoComplete="tel" enterKeyHint="next" value={phone} aria-invalid={!!pIssue}
                   onBlur={() => setPhoneTouched(true)} onChange={(e) => setPhone(phoneMask(e.target.value))} placeholder="(00) 00000-0000"
-                  className={pIssue ? 'border-red-400!' : undefined} /></Field>
+                  className={pIssue ? 'border-danger-600!' : undefined} /></Field>
             </div>
           </section>
 
@@ -764,29 +782,29 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
               </Field>
               {payment === 'cash' && <Field label="Troco para" hint="Deixe em branco se não precisar de troco." error={cIssue ?? undefined}>
                 <Input inputMode="decimal" value={changeFor} aria-invalid={!!cIssue} onChange={(e) => setChangeFor(e.target.value)} placeholder="Ex.: 100"
-                  className={cIssue ? 'border-red-400!' : undefined} /></Field>}
+                  className={cIssue ? 'border-danger-600!' : undefined} /></Field>}
             </div>
             {store.features.coupons && (
               <div className="flex items-end gap-2">
                 <div className="flex-1"><Field label="Cupom"><Input autoCapitalize="characters" value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} /></Field></div>
-                <Button type="button" variant="secondary" className="min-h-10" disabled={!coupon.trim()} onClick={() => setAppliedCoupon(coupon.trim())}>Aplicar</Button>
+                <Button type="button" variant="secondary" className="min-h-11" disabled={!coupon.trim()} onClick={() => setAppliedCoupon(coupon.trim())}>Aplicar</Button>
               </div>
             )}
-            {appliedCoupon && quote && quote.discount > 0 && <p className="text-sm font-medium text-emerald-700">Cupom {appliedCoupon} aplicado: −{money(quote.discount)}</p>}
+            {appliedCoupon && quote && quote.discount > 0 && <p className="text-sm font-medium text-success-700">Cupom {appliedCoupon} aplicado: −{money(quote.discount)}</p>}
           </section>
 
           <Field label="Observações do pedido"><Textarea maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ex.: interfone quebrado, ligar ao chegar" /></Field>
 
           <section className="space-y-2">
             <h3 className={sectionTitle}>Resumo</h3>
-            <dl aria-busy={quoting} className={cn('tabular space-y-1 rounded-xl bg-stone-50 p-3 text-sm transition-opacity', quoting && quote && 'opacity-60')}>
+            <dl aria-busy={quoting} className={cn('tabular space-y-1 rounded-card bg-stone-50 p-3 text-sm transition-opacity', quoting && quote && 'opacity-60')}>
               {quote ? <>
                 <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(quote.subtotal)}</dd></div>
-                {quote.discount > 0 && <div className="flex justify-between text-emerald-700"><dt>Desconto</dt><dd>- {money(quote.discount)}</dd></div>}
+                {quote.discount > 0 && <div className="flex justify-between text-success-700"><dt>Desconto</dt><dd>- {money(quote.discount)}</dd></div>}
                 {fulfillment === 'delivery' && <div className="flex justify-between"><dt>Entrega</dt><dd>{quote.delivery_fee > 0 ? money(quote.delivery_fee) : 'Grátis'}</dd></div>}
-                <div className="flex justify-between border-t border-stone-200 pt-1.5 text-base font-semibold"><dt>Total</dt><dd>{money(quote.total)}</dd></div>
+                <div className="flex justify-between border-t border-line pt-1.5 text-base font-semibold"><dt>Total</dt><dd>{money(quote.total)}</dd></div>
               </> : quoteError ? (
-                <p className="flex items-start gap-2 font-medium text-amber-900"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{quoteError}</p>
+                <p className="flex items-start gap-2 font-medium text-warning-800"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{quoteError}</p>
               ) : <p className="text-stone-500">Calculando o total…</p>}
             </dl>
             {couponFailed && <button type="button" className="text-sm font-medium underline" onClick={() => { setAppliedCoupon(''); setCoupon('') }}>Remover cupom</button>}

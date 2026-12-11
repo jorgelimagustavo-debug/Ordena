@@ -60,8 +60,8 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
   )
 }
 
-// 16 px no celular (abaixo disso o iPhone dá zoom ao focar o campo); 14 px a partir de sm.
-const inputCls = 'w-full rounded-control border border-line-strong bg-white px-3 py-2 text-base sm:text-sm placeholder:text-stone-400 focus:border-ink focus-visible:outline-offset-0 aria-[invalid=true]:border-danger-600 disabled:border-stone-300 disabled:bg-stone-100'
+// 16 px em telas de toque (abaixo disso o iPhone/iPad dá zoom ao focar o campo); 14 px só com mouse a partir de sm.
+const inputCls = 'w-full rounded-control border border-line-strong bg-white px-3 py-2 text-base sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base placeholder:text-stone-400 focus:border-ink focus-visible:outline-offset-0 aria-[invalid=true]:border-danger-600 disabled:border-stone-300 disabled:bg-stone-100'
 export const Input = (p: ComponentProps<'input'>) => <input {...p} className={cn(inputCls, p.className)} />
 export const Textarea = (p: ComponentProps<'textarea'>) => <textarea rows={3} {...p} className={cn(inputCls, p.className)} />
 export const Select = (p: ComponentProps<'select'>) => <select {...p} className={cn(inputCls, p.className)} />
