@@ -19,7 +19,8 @@ end $$;
 create function test.dir_expected() returns setof text language sql stable security definer as $$
   select t.slug from public.tenants t join public.tenant_settings s on s.tenant_id = t.id
    where t.status = 'active' and not t.is_test and coalesce(s.storefront_published, true)
-     and private.has_feature(t.id, 'digital_menu') $$;
+     and private.has_feature(t.id, 'digital_menu')
+     and not exists (select 1 from public.directory_hidden h where h.tenant_id = t.id) $$;
 create function test.dir_fingerprint() returns text language sql stable security definer as $$
   select md5(coalesce((select string_agg(to_jsonb(x)::text, '' order by x.tenant_id) from public.tenant_settings x), '')
           || coalesce((select string_agg(to_jsonb(y)::text, '' order by y.id) from public.tenants y), '')) $$;
@@ -92,5 +93,24 @@ call test.anon();
 select count(*) from public.list_public_stores();
 call test.su();
 select test.ok('listar não alterou nenhuma loja nem configuração', test.dir_fingerprint() = test.get('dir_fp3'));
+
+-- 6. Loja fora da listagem (0031): some da descoberta sem nenhuma alteração na loja, e volta ao sair da tabela.
+call test.su();
+insert into test.ctx select 'dir_fp4', test.dir_fingerprint();
+insert into public.directory_hidden(tenant_id, reason) values (test.get('dir_P')::uuid, 'teste');
+call test.anon();
+select test.ok('loja oculta some da descoberta', not exists (select 1 from public.list_public_stores() where slug = 'sorveteria-vitrine-dir'));
+select test.ok('loja oculta continua com o cardápio público em /slug', (public.get_storefront('sorveteria-vitrine-dir')->'tenant'->>'name') = 'Sorveteria Vitrine');
+select test.fails('anônimo não lê a lista de ocultas', $$select count(*) from public.directory_hidden$$, '42501');
+call test.login('dir.owner@t.local');
+select test.fails('lojista não lê a lista de ocultas', $$select count(*) from public.directory_hidden$$, '42501');
+select test.fails('lojista não se oculta nem se mostra sozinho', $$delete from public.directory_hidden$$, '42501');
+call test.su();
+select test.ok('ocultar não alterou a loja nem as configurações', test.dir_fingerprint() = test.get('dir_fp4'));
+delete from public.directory_hidden where tenant_id = test.get('dir_P')::uuid;
+call test.anon();
+select test.ok('sair da tabela volta a listar', exists (select 1 from public.list_public_stores() where slug = 'sorveteria-vitrine-dir'));
+call test.su();
+select test.ok('directory_hidden com RLS ligada', (select relrowsecurity from pg_class where oid = 'public.directory_hidden'::regclass));
 
 select count(*) from test.results;
