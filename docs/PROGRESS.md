@@ -537,3 +537,14 @@ Novo `scripts/e2e-public.mjs`, 77 verificações em iPhone 13, iPad Mini e deskt
 - etapa atualizada sozinha quando a loja confirma, com o relógio do navegador avançado.
 O único pedido criado é cancelado no fim.
 Bundle principal 159,9 kB gzip (+0,1 kB).
+Testes:
+- vitest 195, typecheck, `test:db` ALL OK, `test:billing` 90/90, `test:ai`, `npm audit` 0, build, `ui-mock/divulgacao` 21/21;
+- E2E local: nav 180/180, ui 70/70, owner vazia 53/53, shift 32/32, print 32/32, orders 34/34, storefront 57/57,
+  menu 38/38, import 62/62, wizard 29/29, staff 49/49, owner com dados 39/39, public 77/77;
+- E2E em ordenaapp.com.br (build `index-DxjDJIrf.js`): os mesmos números, e o wizard 30/30. O `e2e-staff` deu 48/49 na
+  primeira execução: o texto "Atribuída · Entregador QA" foi lido 1,5 s depois da reatribuição, antes de a lista
+  recarregar (o servidor já tinha confirmado). O teste passou a esperar o texto e, repetido, deu 49/49. Prévia do
+  link 21/21.
+Limpeza: 14 lojas e 18 contas `qa.dsf.*` removidas após backup fora do repositório, com 0 lojas e 0 contas de QA
+restantes. A `morge` ficou com os mesmos hashes (configurações, loja, produtos, 3 pedidos, 5 arquivos) e 0 escritas.
+Backup do código anterior: `pre-fase-f-f347780.bundle`.
