@@ -491,3 +491,49 @@ Testes:
 Limpeza: 16 lojas e 18 contas `qa.dse.*` removidas após backup fora do repositório, com 0 lojas e 0 contas de QA
 restantes. A `morge` ficou com os mesmos hashes (configurações, loja, produtos, 3 pedidos, 5 arquivos) e 0 escritas.
 Backup do código anterior: `pre-fase-e-735de70.bundle`.
+
+**11/12/2026 — Design System, Fase F (cardápio público, checkout, acompanhamento, login e cadastro) (commit `7d46f3d`, sem alteração no banco, RLS, planos, impressão, WhatsApp ou frete).**
+Campos de formulário (`ui.tsx`):
+- antes os campos tinham 16 px só abaixo de 640 px de largura. No iPad (744 px ou mais) caíam para 14 px e o Safari dava
+  zoom ao focar;
+- agora qualquer tela de toque (`pointer: coarse`, celular e iPad) usa 16 px e altura de 44 px. Com mouse, nada muda.
+Login, cadastro, recuperar e redefinir senha (`Auth.tsx`):
+- cartão com os tokens (papel, `rounded-sheet`, `border-line`, `shadow-e1`) e avisos com o `Alert` do Design System. Os
+  papéis continuam os mesmos: erro como `alert`, os demais como `status`;
+- botão de mostrar/esconder a senha (ícone Lucide, `aria-pressed`, `aria-controls`). O nome do botão não contém
+  "senha", porque `getByLabel('Senha')` (contrato de 14 usos nos E2E) e os leitores de tela precisam achar só o campo;
+- e-mail sem maiúscula automática nem corretor no iPhone;
+- botões principais, links do rodapé, "Esqueci minha senha" e o aceite dos termos com 44 px. Antes os botões tinham 36 px.
+Cardápio público e checkout (`Storefront.tsx`):
+- corrigido: uma falha de rede ao abrir o cardápio mostrava "Loja não encontrada ou indisponível". Agora mostra "Não foi
+  possível abrir o cardápio" com "Tentar de novo", e o carrinho continua guardado;
+- busca com o foco visível do sistema. Antes o contorno era removido e trocado por um anel cinza claro;
+- compartilhar, limpar busca, quantidade no produto e no carrinho, remover e "Aplicar" cupom com 44 px;
+- cores trocadas pelos tokens de estado, de mesmo valor (sucesso/perigo/aviso), e raios `sheet/card/control`.
+Regras de negócio sem mudança: cotação no servidor, região de entrega obrigatória, pedido mínimo, cupom, troco,
+WhatsApp depois do pedido gravado e impressão automática.
+Acompanhamento do pedido (`OrderTracking.tsx`):
+- corrigido: qualquer falha de rede, inclusive na atualização automática de um pedido já aberto, trocava a tela por
+  "Pedido não encontrado". Agora:
+  - na primeira carga aparece "Não foi possível abrir o pedido", com "Tentar de novo";
+  - depois de carregado, o último estado fica na tela com o aviso "Sem conexão no momento", que some quando a conexão
+    volta;
+  - "não encontrado" só aparece para link inválido ou pedido que não existe;
+- esqueleto de carregamento, etapas num cartão, etapa atual em laranja, ícone do tipo de pedido e horário da última
+  conferência. A atualização pausa com a aba escondida e confere de novo ao voltar.
+Cadastro da loja (`Onboarding.tsx`):
+- ícones Lucide no lugar dos emojis dos tipos de estabelecimento. O emoji continua só na mensagem de boas-vindas do
+  WhatsApp, que não mudou;
+- seleção em laranja;
+- falha ao carregar os planos mostra aviso com "Tentar de novo". Antes a lista ficava vazia sem explicação;
+- falha na checagem do endereço não vira mais "Endereço indisponível". O servidor confere de novo ao criar a loja.
+Novo `scripts/e2e-public.mjs`, 77 verificações em iPhone 13, iPad Mini e desktop. Cobre:
+- 16 px em todos os campos de toque e 44 px nos alvos;
+- foco visível pelo teclado;
+- mostrar senha sem quebrar `getByLabel('Senha')`;
+- login recusado como alerta;
+- falhas 503 simuladas só no navegador, no cardápio e no acompanhamento;
+- região de entrega ainda obrigatória e total calculado pelo servidor;
+- etapa atualizada sozinha quando a loja confirma, com o relógio do navegador avançado.
+O único pedido criado é cancelado no fim.
+Bundle principal 159,9 kB gzip (+0,1 kB).
