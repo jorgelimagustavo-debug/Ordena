@@ -20,7 +20,7 @@ const OPEN = ['pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery']
 const DONE = ['delivered', 'cancelled']
 const FULFILLMENT_ICON: Record<string, typeof Bike> = { delivery: Bike, pickup: ShoppingBag, dine_in: Utensils }
 const URGENCY_CARD: Record<Urgency, string> = { normal: 'border-l-stone-200', attention: 'border-l-amber-400', late: 'border-l-red-500' }
-const URGENCY_TEXT: Record<Urgency, string> = { normal: 'text-stone-500', attention: 'text-amber-700', late: 'font-semibold text-red-700' }
+const URGENCY_TEXT: Record<Urgency, string> = { normal: 'text-stone-500', attention: 'text-amber-700', late: 'font-semibold text-danger-700' }
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const addonIds = (o: Order) => o.order_items.flatMap((i) => (i.addons ?? []).map((a) => a.id ?? ''))
 
@@ -131,12 +131,12 @@ function OrdersInner() {
   return (
     <div>
       <PageHeader title="Pedidos" subtitle={tab === 'open' && pendingCount
-        ? <span className="font-medium text-amber-800">{pendingCount === 1 ? '1 pedido aguardando confirmação' : `${pendingCount} pedidos aguardando confirmação`}</span>
+        ? <span className="font-medium text-warning-800">{pendingCount === 1 ? '1 pedido aguardando confirmação' : `${pendingCount} pedidos aguardando confirmação`}</span>
         : 'Atualiza em tempo real'}
         actions={<>
-          <div className="inline-flex rounded-lg border border-stone-300 bg-white p-1 text-sm" role="group" aria-label="Lista de pedidos">
+          <div className="inline-flex rounded-control border border-stone-300 bg-white p-1 text-sm" role="group" aria-label="Lista de pedidos">
             {(['open', 'done'] as const).map((k) => <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k}
-              className={cn('rounded-md px-3 py-1', tab === k ? 'bg-stone-900 text-white' : '')}>{k === 'open' ? 'Em andamento' : 'Finalizados'}</button>)}
+              className={cn('rounded-md px-3 py-1', tab === k ? 'bg-ink text-white' : '')}>{k === 'open' ? 'Em andamento' : 'Finalizados'}</button>)}
           </div>
           {t.can('orders.create') && <Button onClick={() => setManual(true)}>Novo pedido</Button>}
         </>} />
@@ -146,7 +146,7 @@ function OrdersInner() {
             {visible.map((g) => (
               <button key={g.s} type="button" onClick={() => document.getElementById(`fila-${g.s}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                 className={cn('flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm',
-                  g.s === 'pending' && g.items.length ? 'border-amber-300 bg-amber-50 font-medium text-amber-900' : 'border-stone-300 bg-white text-stone-700')}>
+                  g.s === 'pending' && g.items.length ? 'border-amber-300 bg-warning-50 font-medium text-amber-900' : 'border-stone-300 bg-white text-stone-700')}>
                 {ORDER_STATUS[g.s].label}<span className="tabular rounded-full bg-white/80 px-1.5 text-xs font-semibold">{g.items.length}</span></button>
             ))}
           </nav>
@@ -155,7 +155,7 @@ function OrdersInner() {
           {visible.map((g) => (
             <section key={g.s} id={`fila-${g.s}`} aria-label={ORDER_STATUS[g.s].label} className="scroll-mt-20">
               <h2 className="mb-2 flex items-center justify-between text-sm font-semibold text-stone-700">{ORDER_STATUS[g.s].label}<Badge tone={g.s === 'pending' && g.items.length ? 'amber' : 'stone'}>{g.items.length}</Badge></h2>
-              {g.items.length === 0 && g.s === 'pending' && <p className="rounded-xl border border-dashed border-stone-300 p-3 text-center text-xs text-stone-500">Nenhum pedido esperando. Os novos chegam aqui com aviso sonoro.</p>}
+              {g.items.length === 0 && g.s === 'pending' && <p className="rounded-card border border-dashed border-stone-300 p-3 text-center text-xs text-stone-500">Nenhum pedido esperando. Os novos chegam aqui com aviso sonoro.</p>}
               <ul className="space-y-2">
                 {g.items.map((o) => <OrderCard key={o.id} o={o} now={now} printed={printed.includes(o.id)} action={tab === 'open' ? primaryAction(o, can) : null}
                   autoPrint={o.status === 'pending' && print.settings.auto_print_on_confirm} printReady={printReady} busy={busy?.startsWith(`${o.id}:`) ? busy.split(':')[1] : null} locked={!!busy}
@@ -195,25 +195,25 @@ function OrdersInner() {
               {print.settings.auto_print_on_confirm ? autoHint : 'Impressão automática desligada: use "Imprimir" quando quiser.'}</p>
           )}
           {sel.notes?.trim() && (
-            <p className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-950">
+            <p className="flex gap-2 rounded-control border border-warning-200 bg-warning-50 p-2.5 text-sm text-amber-950">
               <MessageSquareText className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden /><span><span className="font-semibold">Observação do pedido:</span> {sel.notes}</span></p>
           )}
           <div className="grid gap-3 text-sm sm:grid-cols-3">
-            <div className="rounded-lg border border-stone-200 p-2.5">
+            <div className="rounded-control border border-line p-2.5">
               <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Cliente</p>
               <p className="font-medium">{sel.customer_name}</p>
               {sel.customer_phone && (isValidWhatsapp(sel.customer_phone)
                 ? <a className="text-stone-600 underline" href={whatsappUrl(sel.customer_phone, '')} target="_blank" rel="noopener noreferrer">{fmtPhone(sel.customer_phone)}</a>
                 : <span className="text-stone-600">{fmtPhone(sel.customer_phone)}</span>)}
             </div>
-            <div className="rounded-lg border border-stone-200 p-2.5">
+            <div className="rounded-control border border-line p-2.5">
               <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Recebimento</p>
               <p className="flex items-center gap-1.5 font-medium"><FIcon className="size-4 text-stone-500" aria-hidden />{FULFILLMENT[sel.fulfillment] ?? sel.fulfillment}</p>
-              {sel.fulfillment === 'delivery' ? (addr ? <p className="text-stone-700">{addr}</p> : <p className="text-amber-800">Sem endereço informado</p>)
+              {sel.fulfillment === 'delivery' ? (addr ? <p className="text-stone-700">{addr}</p> : <p className="text-warning-800">Sem endereço informado</p>)
                 : <p className="text-stone-600">{sel.fulfillment === 'dine_in' ? 'Consumo no local' : 'Cliente retira no balcão'}</p>}
               {sel.address?.reference && <p className="text-xs text-stone-500">Ref.: {sel.address.reference}</p>}
             </div>
-            <div className="rounded-lg border border-stone-200 p-2.5">
+            <div className="rounded-control border border-line p-2.5">
               <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Pagamento</p>
               <p className="font-medium">{PAYMENT_METHODS[sel.payment_method] ?? sel.payment_method}</p>
               {sel.payment_status === 'paid' ? <Badge tone="green">pago</Badge> : sel.payment_status === 'refunded' ? <Badge tone="red">estornado</Badge> : <Badge tone="amber">a receber</Badge>}
@@ -221,7 +221,7 @@ function OrdersInner() {
             </div>
           </div>
           {sel.status !== 'cancelled' && isValidWhatsapp(sel.customer_phone) && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2">
+            <div className="rounded-control border border-success-200 bg-success-50 p-2">
               <p className="mb-1.5 flex items-center gap-1 text-xs font-medium text-emerald-800"><MessageCircle className="size-3.5" aria-hidden />Avisar o cliente no WhatsApp</p>
               <div className="flex flex-wrap gap-2">
                 {noticesFor(sel.fulfillment).map((k) => (
@@ -236,11 +236,11 @@ function OrdersInner() {
               {sel.order_items.map((i) => (
                 <li key={i.id} className="flex justify-between gap-3 py-2"><span><span className="tabular font-semibold">{i.quantity}x</span> {i.name}
                   {i.addons?.length > 0 && <span className="block text-xs text-stone-500">+ {i.addons.map((a) => a.name).join(', ')}</span>}
-                  {i.notes && <span className="block text-xs font-medium text-amber-800">Obs.: {i.notes}</span>}</span>
+                  {i.notes && <span className="block text-xs font-medium text-warning-800">Obs.: {i.notes}</span>}</span>
                   <span className="tabular shrink-0">{money(i.total)}</span></li>
               ))}
             </ul>
-            <dl className="tabular mt-2 space-y-0.5 border-t border-stone-200 pt-2 text-sm">
+            <dl className="tabular mt-2 space-y-0.5 border-t border-line pt-2 text-sm">
               <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(sel.subtotal)}</dd></div>
               {Number(sel.discount) > 0 && <div className="flex justify-between"><dt>Desconto {sel.coupon_code && `(${sel.coupon_code})`}</dt><dd>- {money(sel.discount)}</dd></div>}
               {sel.fulfillment === 'delivery' && <div className="flex justify-between"><dt>Entrega</dt><dd>{money(sel.delivery_fee)}</dd></div>}
@@ -273,7 +273,7 @@ function OrderCard({ o, now, printed, action, autoPrint, printReady, busy, locke
   const FIcon = FULFILLMENT_ICON[o.fulfillment] ?? ShoppingBag
   const finished = DONE.includes(o.status)
   return (
-    <li className={cn('overflow-hidden rounded-xl border border-l-4 border-stone-200 bg-white transition-shadow hover:shadow-sm', URGENCY_CARD[age.urgency])}>
+    <li className={cn('overflow-hidden rounded-card border border-l-4 border-line bg-white transition-shadow hover:shadow-sm', URGENCY_CARD[age.urgency])}>
       <button type="button" onClick={onOpen} className="block w-full p-3 text-left">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-base font-bold tracking-tight">#{o.number}</span>

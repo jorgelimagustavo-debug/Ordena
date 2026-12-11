@@ -156,7 +156,7 @@ function SimTenant({ tenantId, plans, onChanged, toast }: { tenantId: string; pl
                 <tr key={k}><td className="px-3 py-1 font-mono text-xs">{k}</td>
                   {matrix.data!.map((m) => { const p = m.permissions[k]
                     return <td key={m.member_id} className="px-3 py-1 text-center text-xs" title={`papel: ${p.role ? 'sim' : 'não'} · plano: ${p.plan ? 'sim' : 'não'}`}>
-                      {p.effective ? <><Check aria-hidden className="mx-auto size-4 text-success-700" /><span className="sr-only">sim</span></> : p.role && !p.plan ? <span className="font-medium text-warning-800">plano</span> : <span className="text-stone-400" aria-label="não">—</span>}</td> })}</tr>))}
+                      {p.effective ? <><Check aria-hidden className="mx-auto size-4 text-success-700" /><span className="sr-only">sim</span></> : p.role && !p.plan ? <span className="font-medium text-warning-800">plano</span> : <span className="text-stone-500" aria-label="não">—</span>}</td> })}</tr>))}
             </Table>
           </div>
         )}

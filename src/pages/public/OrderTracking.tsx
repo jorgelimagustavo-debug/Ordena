@@ -135,7 +135,7 @@ export default function OrderTracking() {
               <div className="flex flex-col items-center">
                 <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold',
                   s.state === 'done' ? 'border-success-600 bg-success-600 text-white'
-                    : s.state === 'current' ? 'border-brand-600 bg-white text-brand-700' : 'border-line bg-white text-stone-400')}>
+                    : s.state === 'current' ? 'border-brand-600 bg-white text-brand-700' : 'border-line bg-white text-stone-500')}>
                   {s.state === 'done' ? <Check className="size-4" strokeWidth={3} aria-hidden /> : i + 1}
                 </span>
                 {i < steps.length - 1 && <span className={cn('min-h-5 w-0.5 flex-1', s.state === 'done' ? 'bg-success-600' : 'bg-line')} />}

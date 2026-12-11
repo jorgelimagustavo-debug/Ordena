@@ -15,7 +15,7 @@ function LegalLayout({ title, children }: { title: string; children: ReactNode }
   }, [title])
   return (
     <div className="min-h-dvh bg-stone-50">
-      <header className="border-b border-stone-200 bg-white">
+      <header className="border-b border-line bg-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
           <Link to="/" aria-label="Página inicial do ORDENA"><Logo size="sm" /></Link>
           <nav aria-label="Documentos legais" className="flex gap-4 text-sm">
@@ -26,20 +26,20 @@ function LegalLayout({ title, children }: { title: string; children: ReactNode }
       </header>
       <main className="mx-auto max-w-3xl px-5 py-10">
         <article className="legal space-y-4 text-[15px] leading-relaxed text-stone-700">
-          <h1 className="text-2xl font-semibold text-stone-900">{title}</h1>
+          <h1 className="text-2xl font-semibold text-ink">{title}</h1>
           <p className="text-sm text-stone-500">Última atualização: {UPDATED}</p>
           {children}
         </article>
       </main>
-      <LegalFooter className="border-t border-stone-200" />
+      <LegalFooter className="border-t border-line" />
     </div>
   )
 }
 
 const H2 = ({ id, children }: { id?: string; children: ReactNode }) =>
-  <h2 id={id} className="scroll-mt-6 pt-4 text-lg font-semibold text-stone-900">{children}</h2>
+  <h2 id={id} className="scroll-mt-6 pt-4 text-lg font-semibold text-ink">{children}</h2>
 const UL = ({ children }: { children: ReactNode }) => <ul className="list-disc space-y-1.5 pl-5">{children}</ul>
-const Mail = () => <a href={`mailto:${SUPPORT_EMAIL}`} className="font-medium text-stone-900 underline">{SUPPORT_EMAIL}</a>
+const Mail = () => <a href={`mailto:${SUPPORT_EMAIL}`} className="font-medium text-ink underline">{SUPPORT_EMAIL}</a>
 
 function LegalFooter({ className = '' }: { className?: string }) {
   return (
@@ -58,8 +58,8 @@ export function Privacy() {
         compartilha e como você exerce seus direitos previstos na Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018).
       </p>
 
-      <nav aria-label="Nesta página" className="rounded-xl border border-stone-200 bg-white p-4 text-sm">
-        <p className="font-medium text-stone-900">Nesta página</p>
+      <nav aria-label="Nesta página" className="rounded-card border border-line bg-white p-4 text-sm">
+        <p className="font-medium text-ink">Nesta página</p>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
           <li><a className="underline" href="#papeis">Quem é responsável pelos dados</a></li>
           <li><a className="underline" href="#dados">Quais dados coletamos</a></li>
@@ -128,12 +128,12 @@ export function Privacy() {
 
       <H2 id="direitos">7. Seus direitos e como pedir exclusão ou correção</H2>
       <p>Pela LGPD (art. 18) você pode pedir: confirmação de que tratamos seus dados; acesso; <strong>correção</strong> de dados incompletos ou errados; anonimização, bloqueio ou <strong>exclusão</strong> de dados desnecessários ou tratados com consentimento; portabilidade; informação sobre compartilhamento; e revogação do consentimento.</p>
-      <div className="rounded-xl border border-stone-200 bg-white p-4">
-        <p className="font-medium text-stone-900">Você fez um pedido em uma loja</p>
+      <div className="rounded-card border border-line bg-white p-4">
+        <p className="font-medium text-ink">Você fez um pedido em uma loja</p>
         <p className="mt-1">Fale primeiro com o estabelecimento (ele é o responsável pelos seus dados). Pelo painel do ORDENA a loja consegue corrigir seus dados e excluí-los: o cadastro é apagado e os pedidos são anonimizados. Se não conseguir resolver com a loja, escreva para <Mail /> informando o nome da loja e o telefone usado no pedido, e nós encaminharemos e acompanharemos o pedido.</p>
       </div>
-      <div className="rounded-xl border border-stone-200 bg-white p-4">
-        <p className="font-medium text-stone-900">Você tem conta no painel (estabelecimento ou equipe)</p>
+      <div className="rounded-card border border-line bg-white p-4">
+        <p className="font-medium text-ink">Você tem conta no painel (estabelecimento ou equipe)</p>
         <p className="mt-1">Os dados da loja podem ser corrigidos no próprio painel, em Configurações, e a senha pode ser trocada pela opção “Esqueci minha senha” na tela de entrada. Para corrigir nome ou e-mail da conta, excluir a conta ou fazer outros pedidos, escreva para <Mail /> a partir do e-mail cadastrado.</p>
       </div>
       <p>Responderemos em até 15 dias. Podemos pedir uma confirmação de identidade antes de atender, para proteger você. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD), em <a className="underline" href="https://www.gov.br/anpd" target="_blank" rel="noopener noreferrer">gov.br/anpd</a>.</p>

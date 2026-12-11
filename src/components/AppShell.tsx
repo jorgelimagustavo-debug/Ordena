@@ -53,7 +53,7 @@ export function AppShell() {
   const brand = (
     <div className="px-4 py-4">
       <Link to="/" className="-my-2 inline-flex min-h-11 items-center"><Logo size="sm" /></Link>
-      <p className="mt-1 truncate font-semibold text-stone-900">{t.tenant.name}</p>
+      <p className="mt-1 truncate font-semibold text-ink">{t.tenant.name}</p>
       <p className="text-xs text-stone-500">{role}</p>
       {session?.user.email && <p className="truncate text-xs text-stone-400" title={session.user.email}>{session.user.email}</p>}
       {(ctx?.memberships.length ?? 0) > 1 && (
@@ -71,7 +71,7 @@ export function AppShell() {
         { label: 'Sair', icon: LogOut, onClick: async () => { await signOut(); nav('/entrar') } },
       ]}>
       {t.tenant.tenant_status !== 'active' && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div className="mb-4 rounded-control border border-danger-200 bg-danger-50 px-4 py-3 text-sm text-red-800">
           Este estabelecimento está {t.tenant.tenant_status === 'suspended' ? 'suspenso' : 'cancelado'} pela administração da plataforma.
           Os dados estão preservados.
         </div>

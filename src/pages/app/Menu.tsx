@@ -243,7 +243,7 @@ function MenuInner() {
                       aria-label={`Selecionar ${p.name}`} onChange={(e) => toggle([p.id], e.target.checked)} />}
                     {p.image_path ? <img src={publicAssetUrl(p.image_path)!} alt="" className={`hidden size-12 shrink-0 rounded-control object-cover min-[400px]:block ${p.is_active ? '' : 'opacity-50 grayscale'}`} />
                       : <div className="hidden size-12 shrink-0 rounded-control bg-stone-100 min-[400px]:block" />}
-                    <div className="min-w-0 flex-1"><p className={`line-clamp-2 break-words font-medium leading-snug ${p.is_active ? 'text-stone-900' : 'text-stone-500'}`}>{p.name}</p>
+                    <div className="min-w-0 flex-1"><p className={`line-clamp-2 break-words font-medium leading-snug ${p.is_active ? 'text-ink' : 'text-stone-500'}`}>{p.name}</p>
                       <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-stone-500"><span className={`tabular text-sm font-medium sm:hidden ${p.is_active ? 'text-stone-800' : 'text-stone-500'}`}>{money(p.price)}</span>
                         {!p.is_active && <Badge>inativo</Badge>}{p.is_featured && <Badge tone="orange">destaque</Badge>}
                         <span className="hidden truncate sm:inline">{p.description}</span></p></div>
@@ -266,7 +266,7 @@ function MenuInner() {
         <div role="toolbar" aria-label="Ações em massa" className="sticky bottom-[calc(var(--panel-bottom,0px)+0.75rem)] z-20 rounded-sheet border border-line bg-white p-3 shadow-lg">
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="text-sm font-semibold" aria-live="polite">{sel.size} selecionado(s)</p>
-            <button type="button" className="-my-2 flex min-h-10 items-center gap-1 text-sm text-stone-600 hover:text-stone-900" onClick={() => setSel(new Set())}>
+            <button type="button" className="-my-2 flex min-h-10 items-center gap-1 text-sm text-stone-600 hover:text-ink" onClick={() => setSel(new Set())}>
               <X className="size-3.5" />Limpar seleção</button>
           </div>
           <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap [&>button]:px-2 sm:[&>button]:px-3.5">
@@ -371,7 +371,7 @@ function MenuInner() {
                 <tbody className="divide-y divide-stone-100">{preview.items.map((it) => (
                   <tr key={it.id}><td className="p-2">{it.name}</td><td className="tabular p-2 text-right text-stone-500">{money(it.price)}</td>
                     <td className="tabular p-2 text-right font-medium">{money(it.new_price)}</td>
-                    <td className={`tabular p-2 text-right text-xs ${it.new_price > it.price ? 'text-success-700' : it.new_price < it.price ? 'text-danger-700' : 'text-stone-400'}`}>
+                    <td className={`tabular p-2 text-right text-xs ${it.new_price > it.price ? 'text-success-700' : it.new_price < it.price ? 'text-danger-700' : 'text-stone-500'}`}>
                       {it.new_price === it.price ? '=' : `${it.new_price > it.price ? '+' : '−'}${money(Math.abs(it.new_price - it.price))}`}</td></tr>))}</tbody>
               </table>
             </div>

@@ -19,12 +19,12 @@ export default function TenantPicker() {
       <h1 className="mt-8 text-2xl font-semibold">Escolha onde trabalhar</h1>
       <ul className="mt-6 space-y-2">
         {ctx.platform_role && (
-          <li><Link to="/master" className="flex items-center gap-3 rounded-xl border border-stone-900 bg-stone-900 p-4 text-white">
+          <li><Link to="/master" className="flex items-center gap-3 rounded-card border border-stone-900 bg-ink p-4 text-white">
             <FlaskConical className="size-5" /><span className="flex-1 font-medium">Painel MASTER da plataforma</span></Link></li>
         )}
         {[...real, ...ctx.memberships.filter((m) => m.is_test)].map((m) => (
           <li key={m.tenant_id}>
-            <Link to={`/app/${m.slug}`} className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-4 hover:border-stone-400">
+            <Link to={`/app/${m.slug}`} className="flex items-center gap-3 rounded-card border border-line bg-white p-4 hover:border-stone-400">
               <Building2 className="size-5 text-stone-500" />
               <span className="flex-1"><span className="font-medium">{m.name}</span><span className="block text-xs text-stone-500">{m.role_name}</span></span>
               {m.is_test && <Badge tone="violet">teste</Badge>}
@@ -32,7 +32,7 @@ export default function TenantPicker() {
             </Link>
           </li>
         ))}
-        <li><Link to="/onboarding" className="flex items-center gap-3 rounded-xl border border-dashed border-stone-300 p-4 text-stone-600 hover:border-stone-400">
+        <li><Link to="/onboarding" className="flex items-center gap-3 rounded-card border border-dashed border-stone-300 p-4 text-stone-600 hover:border-stone-400">
           <Plus className="size-5" /> Cadastrar novo estabelecimento</Link></li>
       </ul>
     </div>

@@ -14,7 +14,7 @@ interface KOrder { id: string; number: number; status: string; fulfillment: stri
 // mesma leitura da fila de Pedidos: ícone + nome da modalidade (pedido de mesa/balcão = "No local", nunca "retirada")
 const FULFILLMENT_ICON: Record<string, typeof Bike> = { delivery: Bike, pickup: ShoppingBag, dine_in: Utensils }
 const URGENCY_CARD: Record<Urgency, string> = { normal: 'border-l-stone-200', attention: 'border-l-amber-400', late: 'border-l-red-500' }
-const URGENCY_TEXT: Record<Urgency, string> = { normal: 'text-stone-500', attention: 'text-amber-700', late: 'font-semibold text-red-700' }
+const URGENCY_TEXT: Record<Urgency, string> = { normal: 'text-stone-500', attention: 'text-amber-700', late: 'font-semibold text-danger-700' }
 const SECTIONS = [
   { status: 'confirmed', title: 'A preparar' },
   { status: 'preparing', title: 'Em preparo' },

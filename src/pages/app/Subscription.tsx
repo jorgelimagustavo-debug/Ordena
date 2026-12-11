@@ -163,7 +163,7 @@ function Inner() {
         <ul className="grid gap-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {Object.values(t.catalog).filter((f) => f.kind === 'feature').map((f) => (
             <li key={f.key} className="flex items-center gap-2">{t.hasFeature(f.key) ? <Check className="size-4 shrink-0 text-success-600" aria-label="Incluído" /> : <X className="size-4 shrink-0 text-stone-400" aria-label="Não incluído" />}
-              <span className={t.hasFeature(f.key) ? '' : 'text-stone-400'}>{f.name}</span>
+              <span className={t.hasFeature(f.key) ? '' : 'text-stone-500'}>{f.name}</span>
               {t.entitlements[f.key]?.source === 'exception' && <Badge tone="violet">especial</Badge>}</li>))}
         </ul>
       </Card>
@@ -231,7 +231,7 @@ function Banner({ tone, title, text, action }: { tone: 'blue' | 'amber' | 'red' 
   const tones = { blue: 'border-info-200 bg-info-50', amber: 'border-warning-200 bg-warning-50', red: 'border-danger-200 bg-danger-50', green: 'border-success-200 bg-success-50' }
   return (
     <div role="status" className={cn('flex flex-wrap items-center justify-between gap-3 rounded-card border p-4', tones[tone])}>
-      <div className="min-w-0"><p className="font-semibold text-stone-900">{title}</p><p className="text-sm text-stone-700">{text}</p></div>
+      <div className="min-w-0"><p className="font-semibold text-ink">{title}</p><p className="text-sm text-stone-700">{text}</p></div>
       {action}
     </div>
   )

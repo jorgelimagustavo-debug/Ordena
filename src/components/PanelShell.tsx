@@ -32,9 +32,9 @@ interface Props {
 }
 
 const toneCls = {
-  light: { side: 'bg-white text-stone-700 border-line', head: 'text-stone-500', item: 'text-stone-700 hover:bg-stone-100 hover:text-stone-900',
+  light: { side: 'bg-white text-stone-700 border-line', head: 'text-stone-500', item: 'text-stone-700 hover:bg-stone-100 hover:text-ink',
     active: 'bg-ink text-white hover:bg-ink hover:text-white', rule: 'border-line', bar: 'bg-white/95 border-line text-stone-600' },
-  dark: { side: 'bg-stone-900 text-stone-300 border-stone-800', head: 'text-stone-500', item: 'text-stone-300 hover:bg-white/10 hover:text-white',
+  dark: { side: 'bg-ink text-stone-300 border-stone-800', head: 'text-stone-500', item: 'text-stone-300 hover:bg-white/10 hover:text-white',
     active: 'bg-white/15 text-white', rule: 'border-stone-800', bar: 'bg-stone-900/95 border-stone-800 text-stone-300' },
 }
 
@@ -121,7 +121,7 @@ export function PanelShell(p: Props) {
         <header className={cn('sticky top-0 z-30 flex min-h-14 items-center gap-3 border-b px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden', c.bar)}>
           <span className="md:hidden">{p.brandCompact}</span>
           <div className="min-w-0 flex-1">
-            <p className={cn('truncate font-semibold', dark ? 'text-white' : 'text-stone-900')}>{p.title}</p>
+            <p className={cn('truncate font-semibold', dark ? 'text-white' : 'text-ink')}>{p.title}</p>
             {p.subtitle && <p className="truncate text-xs opacity-80">{p.subtitle}</p>}
           </div>
         </header>

@@ -62,7 +62,7 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 }
 
 // 16 px em telas de toque (abaixo disso o iPhone/iPad dá zoom ao focar o campo); 14 px só com mouse a partir de sm.
-const inputCls = 'w-full rounded-control border border-line-strong bg-white px-3 py-2 text-base sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base placeholder:text-stone-400 focus:border-ink focus-visible:outline-offset-0 aria-[invalid=true]:border-danger-600 disabled:border-stone-300 disabled:bg-stone-100'
+const inputCls = 'w-full rounded-control border border-line-strong bg-white px-3 py-2 text-base sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base placeholder:text-stone-500 focus:border-ink focus-visible:outline-offset-0 aria-[invalid=true]:border-danger-600 disabled:border-stone-300 disabled:bg-stone-100'
 export const Input = (p: ComponentProps<'input'>) => <input {...p} className={cn(inputCls, p.className)} />
 export const Textarea = (p: ComponentProps<'textarea'>) => <textarea rows={3} {...p} className={cn(inputCls, p.className)} />
 export const Select = (p: ComponentProps<'select'>) => <select {...p} className={cn(inputCls, p.className)} />
@@ -243,7 +243,7 @@ export function Modal({ open, onClose, title, children, footer, wide }:
         className={cn('ui-sheet max-h-[92vh] w-full overflow-y-auto rounded-t-sheet bg-white shadow-e3 outline-none sm:rounded-sheet', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
         <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-stone-100 bg-white py-2 pl-5 pr-3">
           <h2 className="font-semibold">{title}</h2>
-          <button type="button" onClick={() => closeRef.current()} aria-label="Fechar" className="grid size-10 shrink-0 place-items-center rounded-control text-stone-600 hover:bg-stone-100 hover:text-stone-900"><X className="size-5" aria-hidden /></button>
+          <button type="button" onClick={() => closeRef.current()} aria-label="Fechar" className="grid size-10 shrink-0 place-items-center rounded-control text-stone-600 hover:bg-stone-100 hover:text-ink"><X className="size-5" aria-hidden /></button>
         </header>
         <div className="space-y-4 p-5">{children}</div>
         {footer && <footer className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-stone-100 bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</footer>}
@@ -335,7 +335,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-stone-900">{title}</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-ink">{title}</h1>
         {subtitle && <p className="mt-0.5 text-sm text-stone-500">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -409,7 +409,7 @@ export function Menu({ label, items, trigger, align = 'end' }:
 export function SegmentedControl<T extends string>({ label, value, onChange, options, className }:
   { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; className?: string }) {
   return (
-    <div role="group" aria-label={label} className={cn('inline-flex rounded-control border border-stone-200 bg-white p-0.5', className)}>
+    <div role="group" aria-label={label} className={cn('inline-flex rounded-control border border-line bg-white p-0.5', className)}>
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}
           className={cn('rounded-[calc(var(--radius-control)-2px)] px-3 py-1.5 text-sm font-medium transition-colors duration-150',
@@ -461,7 +461,7 @@ function ToastItem({ t, onClose }: { t: Toast; onClose: () => void }) {
     <div className={cn('ui-pop pointer-events-auto flex max-w-md items-start gap-2 rounded-card py-2.5 pl-4 pr-1.5 text-sm font-medium shadow-e2', s.box)}>
       {s.icon}
       <span className="min-w-0 flex-1 py-px">{t.text}</span>
-      <button type="button" onClick={onClose} aria-label="Fechar aviso" className="-my-1 grid size-7 shrink-0 place-items-center rounded-control opacity-70 hover:bg-white/10 hover:opacity-100">
+      <button type="button" onClick={onClose} aria-label="Fechar aviso" className="-my-1 grid size-7 shrink-0 pointer-coarse:-my-2.5 pointer-coarse:size-11 place-items-center rounded-control opacity-70 hover:bg-white/10 hover:opacity-100">
         <X className="size-4" aria-hidden />
       </button>
     </div>

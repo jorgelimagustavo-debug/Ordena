@@ -14,7 +14,7 @@ export function FeatureGate({ feature, permission, children, title }:
   if (feature && !t.hasFeature(feature)) return <LockedFeature feature={feature} title={title} />
   if (permission && !t.hasPermission(permission)) {
     return (
-      <div className="rounded-xl border border-stone-200 bg-white p-8 text-center">
+      <div className="rounded-card border border-line bg-white p-8 text-center">
         <Lock className="mx-auto size-6 text-stone-400" />
         <p className="mt-2 font-medium">Seu perfil não tem acesso a esta área</p>
         <p className="mt-1 text-sm text-stone-500">Peça ao proprietário ou gerente para liberar a permissão necessária.</p>
@@ -30,15 +30,15 @@ export function LockedFeature({ feature, title }: { feature: string; title?: str
   const source = t.entitlements[feature]?.source
   const noSub = source === 'no_valid_subscription' || source?.startsWith('tenant_')
   return (
-    <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-8 text-center">
-      <Sparkles className="mx-auto size-6 text-amber-600" />
-      <p className="mt-2 font-semibold text-stone-900">{title ?? info?.name ?? 'Recurso'} não está disponível {noSub ? 'no momento' : 'no seu plano'}</p>
+    <div className="rounded-card border border-warning-200 bg-warning-50/60 p-8 text-center">
+      <Sparkles className="mx-auto size-6 text-warning-600" />
+      <p className="mt-2 font-semibold text-ink">{title ?? info?.name ?? 'Recurso'} não está disponível {noSub ? 'no momento' : 'no seu plano'}</p>
       <p className="mx-auto mt-1 max-w-md text-sm text-stone-600">
         {noSub ? 'Sua assinatura não está ativa. Regularize para voltar a usar os recursos. Seus dados estão preservados.'
                : info?.description ?? 'Este recurso pertence a outro plano.'}
       </p>
       {t.hasPermission('subscription.view') && (
-        <Link to={`/app/${t.tenant.slug}/assinatura${noSub ? '' : `?recurso=${encodeURIComponent(feature)}`}`} className="mt-4 inline-flex rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800">
+        <Link to={`/app/${t.tenant.slug}/assinatura${noSub ? '' : `?recurso=${encodeURIComponent(feature)}`}`} className="mt-4 inline-flex rounded-control bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-stone-800">
           {noSub ? 'Ver assinatura' : 'Ver planos e fazer upgrade'}
         </Link>
       )}
@@ -90,10 +90,10 @@ export function ActionProvider({ upgradePath, children }: { upgradePath?: string
         footer={<>
           <Button variant="secondary" onClick={() => setBlocked(null)}>Fechar</Button>
           {upgradePath && <Link to={`${upgradePath}?recurso=${encodeURIComponent(blocked?.kind === 'limit_reached' ? blocked.limit : blocked?.kind === 'feature_locked' ? blocked.feature : '')}`} onClick={() => setBlocked(null)}
-            className="inline-flex rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-medium text-white">Ver planos</Link>}
+            className="inline-flex rounded-control bg-ink px-3.5 py-2 text-sm font-medium text-white">Ver planos</Link>}
         </>}>
         <p className="text-sm text-stone-700">{blocked?.message}</p>
-        {blocked && 'hint' in blocked && blocked.hint && <p className="text-sm font-medium text-stone-900">{blocked.hint}</p>}
+        {blocked && 'hint' in blocked && blocked.hint && <p className="text-sm font-medium text-ink">{blocked.hint}</p>}
         {blocked?.kind === 'limit_reached' && <p className="text-xs text-stone-500">Os dados já cadastrados continuam preservados.</p>}
       </Modal>
     </ActionCtx.Provider>

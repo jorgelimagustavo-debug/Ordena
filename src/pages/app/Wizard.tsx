@@ -126,16 +126,16 @@ function Inner() {
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
         <p className="text-sm font-medium text-stone-500">Etapa {step} de {TOTAL_STEPS}</p>
-        <h1 className="mt-1 text-2xl font-semibold text-stone-900">{meta.title}</h1>
+        <h1 className="mt-1 text-2xl font-semibold text-ink">{meta.title}</h1>
         <p className="text-sm text-stone-600">{meta.hint}</p>
         <div className="mt-4 grid grid-cols-6 gap-1.5" aria-hidden>
-          {WIZARD_STEPS.map((x) => <div key={x.n} className={cn('h-1.5 rounded-full', x.n <= step ? 'bg-stone-900' : 'bg-stone-200')} />)}
+          {WIZARD_STEPS.map((x) => <div key={x.n} className={cn('h-1.5 rounded-full', x.n <= step ? 'bg-ink' : 'bg-stone-200')} />)}
         </div>
         <nav aria-label="Etapas" className="mt-3 flex flex-wrap gap-1.5">
           {WIZARD_STEPS.map((x) => (
             <button key={x.n} type="button" disabled={x.n === 1 || saving} onClick={() => jump(x.n)} aria-current={x.n === step ? 'step' : undefined}
               className={cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs',
-                x.n === step ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 bg-white text-stone-600 disabled:opacity-60')}>
+                x.n === step ? 'border-stone-900 bg-ink text-white' : 'border-line bg-white text-stone-600 disabled:opacity-60')}>
               {(x.n === 1 || done.has(x.key)) && <Check className="size-3" aria-label="concluída" />}{x.n}. {x.title}
             </button>
           ))}
@@ -143,7 +143,7 @@ function Inner() {
       </div>
 
       {!s.storefront_published && (
-        <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p className="flex items-start gap-2 rounded-card bg-warning-50 px-4 py-3 text-sm text-amber-900">
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           Sua loja está em preparação: os clientes ainda não veem o cardápio nem fazem pedidos. Você pode sair e continuar depois de onde parou.
         </p>
@@ -154,14 +154,14 @@ function Inner() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Logo" hint="Quadrado, PNG ou JPG até 5 MB">
               <div className="flex items-center gap-3">
-                {s.logo_path ? <img src={publicAssetUrl(s.logo_path)!} alt="Logo atual" className="size-16 rounded-xl object-cover" />
-                  : <div className="flex size-16 items-center justify-center rounded-xl bg-stone-100 text-stone-400"><ImagePlus className="size-6" /></div>}
+                {s.logo_path ? <img src={publicAssetUrl(s.logo_path)!} alt="Logo atual" className="size-16 rounded-card object-cover" />
+                  : <div className="flex size-16 items-center justify-center rounded-card bg-stone-100 text-stone-400"><ImagePlus className="size-6" /></div>}
                 <input type="file" aria-label="Enviar logo" accept="image/png,image/jpeg,image/webp" disabled={sending !== null} onChange={(e) => img('logo', e.currentTarget)} className="text-sm" />
               </div>
               {sending === 'logo' && <span className="text-xs text-stone-500">Enviando…</span>}
             </Field>
             <Field label="Foto de capa" hint="Horizontal, aparece no topo da loja">
-              {s.cover_path && <img src={publicAssetUrl(s.cover_path)!} alt="Capa atual" className="mb-2 h-20 w-full rounded-xl object-cover" />}
+              {s.cover_path && <img src={publicAssetUrl(s.cover_path)!} alt="Capa atual" className="mb-2 h-20 w-full rounded-card object-cover" />}
               <input type="file" aria-label="Enviar capa" accept="image/png,image/jpeg,image/webp" disabled={sending !== null} onChange={(e) => img('cover', e.currentTarget)} className="text-sm" />
               {sending === 'cover' && <span className="text-xs text-stone-500">Enviando…</span>}
             </Field>
@@ -223,8 +223,8 @@ function Inner() {
             </p>
           ) : <Spinner />}
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link to={`/app/${slug}/cardapio`} className="inline-flex items-center rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white">Cadastrar produtos</Link>
-            <Link to={`/app/${slug}/cardapio/importar`} className="inline-flex items-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800">Importar cardápio (planilha, PDF ou foto)</Link>
+            <Link to={`/app/${slug}/cardapio`} className="inline-flex items-center rounded-control bg-ink px-4 py-2 text-sm font-medium text-white">Cadastrar produtos</Link>
+            <Link to={`/app/${slug}/cardapio/importar`} className="inline-flex items-center rounded-control border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800">Importar cardápio (planilha, PDF ou foto)</Link>
             <Button variant="secondary" onClick={() => menu.reload()}>Atualizar contagem</Button>
           </div>
           <p className="mt-3 text-xs text-stone-500">
@@ -265,15 +265,15 @@ function Review({ s, ready, menu, zones, slug, publicUrl, justPublished, saving,
   if (s.storefront_published) return (
     <Card>
       <div className="flex items-start gap-3">
-        <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-emerald-600" />
+        <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-success-600" />
         <div>
-          <p className="text-lg font-semibold text-stone-900">{justPublished ? 'Sua loja está no ar!' : 'Sua loja está publicada'}</p>
+          <p className="text-lg font-semibold text-ink">{justPublished ? 'Sua loja está no ar!' : 'Sua loja está publicada'}</p>
           <p className="mt-1 text-sm text-stone-600">Os clientes já podem ver o cardápio e fazer pedidos em:</p>
-          <p className="mt-2 break-all font-medium text-stone-900">{publicUrl}</p>
+          <p className="mt-2 break-all font-medium text-ink">{publicUrl}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <a href={`/${slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white"><ExternalLink className="size-4" />Abrir a loja</a>
+            <a href={`/${slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-control bg-ink px-4 py-2 text-sm font-medium text-white"><ExternalLink className="size-4" />Abrir a loja</a>
             <Button variant="secondary" onClick={onCopy}>Copiar link</Button>
-            <Link to={`/app/${slug}/divulgacao`} className="inline-flex items-center rounded-lg border border-stone-300 px-4 py-2 text-sm">Mensagem de boas-vindas</Link>
+            <Link to={`/app/${slug}/divulgacao`} className="inline-flex items-center rounded-control border border-stone-300 px-4 py-2 text-sm">Mensagem de boas-vindas</Link>
           </div>
           {recs.length > 0 && <Recs recs={recs} onGo={onGo} />}
         </div>
@@ -285,12 +285,12 @@ function Review({ s, ready, menu, zones, slug, publicUrl, justPublished, saving,
     <div className="space-y-4">
       <Card title="Para publicar">
         {missing === null ? <Spinner /> : missing.length === 0 ? (
-          <p className="flex items-center gap-2 text-sm text-emerald-700"><Check className="size-4" />Tudo pronto para publicar.</p>
+          <p className="flex items-center gap-2 text-sm text-success-700"><Check className="size-4" />Tudo pronto para publicar.</p>
         ) : (
           <ul className="space-y-2">{missing.map((m) => {
             const x = missingLabel(m)
             return <li key={m} className="flex items-start justify-between gap-3 text-sm">
-              <span className="flex items-start gap-2 text-red-700"><AlertCircle className="mt-0.5 size-4 shrink-0" />{x.label}</span>
+              <span className="flex items-start gap-2 text-danger-700"><AlertCircle className="mt-0.5 size-4 shrink-0" />{x.label}</span>
               <button type="button" className="shrink-0 underline" onClick={() => onGo(x.step)}>Resolver</button>
             </li>
           })}</ul>
@@ -306,7 +306,7 @@ function Review({ s, ready, menu, zones, slug, publicUrl, justPublished, saving,
         {recs.length > 0 && <Recs recs={recs} onGo={onGo} />}
       </Card>
       <div className="flex flex-wrap items-center gap-2">
-        <a href={`/${slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-4 py-2 text-sm"><Store className="size-4" />Ver prévia da loja</a>
+        <a href={`/${slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-control border border-stone-300 px-4 py-2 text-sm"><Store className="size-4" />Ver prévia da loja</a>
         <Button loading={saving} disabled={!missing || missing.length > 0} onClick={onPublish}>Publicar loja</Button>
       </div>
       <p className="text-xs text-stone-500">Ao publicar, o cardápio fica visível para todos e a loja passa a receber pedidos. O período de teste do plano já está contando desde o cadastro.</p>

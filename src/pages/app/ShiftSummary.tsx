@@ -97,16 +97,16 @@ function Inner() {
           <Button onClick={printClose} disabled={!s || print.loading}><Printer className="size-4" aria-hidden />Imprimir fechamento</Button>
         </>} />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-stone-200 bg-white p-3">
+      <div className="flex flex-wrap items-end gap-3 rounded-card border border-line bg-white p-3">
         <div className="flex gap-1.5">
           <Button variant={day === today ? 'primary' : 'secondary'} className="px-3 py-1.5" aria-pressed={day === today} onClick={() => setDate(today)}>Hoje</Button>
           <Button variant={day === addDays(today, -1) ? 'primary' : 'secondary'} className="px-3 py-1.5" aria-pressed={day === addDays(today, -1)} onClick={() => setDate(addDays(today, -1))}>Ontem</Button>
         </div>
         <label className="text-sm"><span className="block text-xs font-medium text-stone-600">Data</span>
           <Input type="date" value={day} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="w-40 py-1.5" /></label>
-        <div className="inline-flex rounded-lg border border-stone-300 bg-white p-1 text-sm" role="group" aria-label="Período">
+        <div className="inline-flex rounded-control border border-stone-300 bg-white p-1 text-sm" role="group" aria-label="Período">
           {(['day', 'shift'] as const).map((k) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}
-            className={cn('rounded-md px-3 py-1', mode === k ? 'bg-stone-900 text-white' : '')}>{k === 'day' ? 'Dia inteiro' : 'Turno'}</button>)}
+            className={cn('rounded-md px-3 py-1', mode === k ? 'bg-ink text-white' : '')}>{k === 'day' ? 'Dia inteiro' : 'Turno'}</button>)}
         </div>
         {mode === 'shift' && (
           <div className="flex items-end gap-2">
@@ -119,12 +119,12 @@ function Inner() {
         )}
       </div>
 
-      {q.error ? <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">Não foi possível carregar o resumo: {q.error}</p>
+      {q.error ? <p className="rounded-control bg-danger-50 p-3 text-sm text-red-800">Não foi possível carregar o resumo: {q.error}</p>
         : !s ? <Spinner /> : s.orders + s.cancelled.count === 0 ? (
           <Empty title="Nenhum pedido neste período">Escolha outra data ou turno. Pedidos cancelados também aparecem aqui quando houver.</Empty>
         ) : <>
           {pendencias > 0 ? (
-            <div role="status" className="flex gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            <div role="status" className="flex gap-2 rounded-card border border-amber-300 bg-warning-50 p-3 text-sm text-amber-950">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden />
               <div>
                 <p className="font-semibold">Antes de fechar, confira:</p>
@@ -134,8 +134,8 @@ function Inner() {
               </div>
             </div>
           ) : (
-            <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-              <CheckCircle2 className="size-4 text-emerald-600" aria-hidden />Tudo conferido: nenhum pedido em andamento e nenhum concluído sem pagamento.</p>
+            <p role="status" className="flex items-center gap-2 rounded-card border border-success-200 bg-success-50 p-3 text-sm text-emerald-900">
+              <CheckCircle2 className="size-4 text-success-600" aria-hidden />Tudo conferido: nenhum pedido em andamento e nenhum concluído sem pagamento.</p>
           )}
 
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Números do período">
@@ -151,7 +151,7 @@ function Inner() {
                 {s.payments.map((p) => (
                   <li key={p.method} className="py-2"><div className="flex justify-between font-medium"><span>{p.label} <span className="font-normal text-stone-500">({p.orders})</span></span>
                     <span className="tabular">{money(p.total)}</span></div>
-                    <p className="tabular text-xs"><span className="text-emerald-700">pago {money(p.paid)}</span> · <span className={p.toReceive > 0 ? 'font-medium text-amber-800' : 'text-stone-500'}>a receber {money(p.toReceive)}</span>
+                    <p className="tabular text-xs"><span className="text-success-700">pago {money(p.paid)}</span> · <span className={p.toReceive > 0 ? 'font-medium text-warning-800' : 'text-stone-500'}>a receber {money(p.toReceive)}</span>
                       {p.refunded > 0 && <span className="text-stone-500"> · estornado {money(p.refunded)}</span>}</p></li>
                 ))}
                 <li className="flex justify-between py-2 font-semibold"><span>Total</span><span className="tabular">{money(s.sales)}</span></li>
@@ -164,7 +164,7 @@ function Inner() {
                 <tbody className="divide-y divide-stone-100">
                   {s.payments.map((p) => (
                     <tr key={p.method}><th scope="row" className="py-1.5 text-left font-medium">{p.label}</th><td className="text-right">{p.orders}</td><td className="text-right">{money(p.total)}</td>
-                      <td className="text-right text-emerald-700">{money(p.paid)}</td><td className={cn('text-right', p.toReceive > 0 && 'font-medium text-amber-800')}>{money(p.toReceive)}</td>
+                      <td className="text-right text-success-700">{money(p.paid)}</td><td className={cn('text-right', p.toReceive > 0 && 'font-medium text-warning-800')}>{money(p.toReceive)}</td>
                       {s.refunded > 0 && <td className="text-right">{money(p.refunded)}</td>}</tr>
                   ))}
                 </tbody>
@@ -173,9 +173,9 @@ function Inner() {
                   <td className="text-right">{money(s.paid)}</td><td className="text-right">{money(s.toReceive)}</td>{s.refunded > 0 && <td className="text-right">{money(s.refunded)}</td>}</tr></tfoot>
               </table></div>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <div className="rounded-lg bg-stone-50 p-2.5 text-sm"><p className="text-xs text-stone-500">Dinheiro pago (caixa)</p>
+                <div className="rounded-control bg-stone-50 p-2.5 text-sm"><p className="text-xs text-stone-500">Dinheiro pago (caixa)</p>
                   <p className="tabular text-lg font-semibold">{money(s.cashExpected)}</p><p className="text-xs text-stone-500">Pedidos em dinheiro marcados como pagos</p></div>
-                <div className="rounded-lg bg-stone-50 p-2.5 text-sm"><p className="text-xs text-stone-500">Troco levado em entregas</p>
+                <div className="rounded-control bg-stone-50 p-2.5 text-sm"><p className="text-xs text-stone-500">Troco levado em entregas</p>
                   <p className="tabular text-lg font-semibold">{money(s.changeOut)}</p><p className="text-xs text-stone-500">Sai do fundo de troco e volta com o pagamento</p></div>
               </div>
             </Card>
@@ -189,7 +189,7 @@ function Inner() {
                     <span className="tabular font-medium">{money(f.total)}</span></li>
                 ))}
               </ul>
-              <dl className="tabular mt-3 space-y-0.5 border-t border-stone-200 pt-2 text-sm">
+              <dl className="tabular mt-3 space-y-0.5 border-t border-line pt-2 text-sm">
                 <div className="flex justify-between"><dt>Itens</dt><dd>{money(s.subtotal)}</dd></div>
                 {s.discount > 0 && <div className="flex justify-between"><dt>Descontos</dt><dd>- {money(s.discount)}</dd></div>}
                 <div className="flex justify-between"><dt>Taxas de entrega</dt><dd>{money(s.deliveryFees)}</dd></div>
@@ -206,7 +206,7 @@ function Inner() {
                     {s.open.map((o) => <li key={`o${o.number}`} className="flex justify-between gap-2 py-1.5"><span><span className="font-semibold">#{o.number}</span> {o.customer}
                       <span className="block text-xs text-stone-500">{ORDER_STATUS[o.status]?.label ?? o.status}</span></span><span className="tabular">{money(o.total)}</span></li>)}
                     {s.unpaidDone.map((o) => <li key={`u${o.number}`} className="flex justify-between gap-2 py-1.5"><span><span className="font-semibold">#{o.number}</span> {o.customer}
-                      <span className="block text-xs text-amber-800">Concluído · {o.method} a receber</span></span><span className="tabular">{money(o.total)}</span></li>)}
+                      <span className="block text-xs text-warning-800">Concluído · {o.method} a receber</span></span><span className="tabular">{money(o.total)}</span></li>)}
                   </ul>
                 </Card>
               )}
@@ -228,9 +228,9 @@ function Inner() {
 
 function Kpi({ label, value, hint, strong, tone }: { label: string; value: string; hint?: string; strong?: boolean; tone?: 'red' }) {
   return (
-    <div className={cn('rounded-xl border bg-white p-3', strong ? 'border-stone-900' : 'border-stone-200')}>
+    <div className={cn('rounded-card border bg-white p-3', strong ? 'border-stone-900' : 'border-line')}>
       <dt className="text-xs font-medium uppercase tracking-wide text-stone-500">{label}</dt>
-      <dd className={cn('tabular mt-0.5 text-xl font-semibold sm:text-2xl', tone === 'red' ? 'text-red-700' : 'text-stone-900')}>{value}</dd>
+      <dd className={cn('tabular mt-0.5 text-xl font-semibold sm:text-2xl', tone === 'red' ? 'text-danger-700' : 'text-ink')}>{value}</dd>
       {hint && <dd className="text-xs text-stone-500">{hint}</dd>}
     </div>
   )

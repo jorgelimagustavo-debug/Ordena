@@ -32,7 +32,7 @@ export function Logo({ tone = 'light', size = 'md', className }: { tone?: Tone; 
   return (
     <span className={cn('inline-flex items-center', s.gap, className)}>
       <LogoMark tone={tone} className={s.mark} />
-      <span aria-hidden="true" className={cn('font-logo leading-none font-extrabold tracking-[-0.04em]', s.text, tone === 'light' ? 'text-stone-900' : 'text-stone-50')}>
+      <span aria-hidden="true" className={cn('font-logo leading-none font-extrabold tracking-[-0.04em]', s.text, tone === 'light' ? 'text-ink' : 'text-stone-50')}>
         ordena<span className="text-brand-600">.</span>
       </span>
       <span className="sr-only">ORDENA</span>

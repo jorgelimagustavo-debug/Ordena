@@ -126,7 +126,7 @@ function Inner() {
                     <label key={p.key} className="flex items-center gap-2 py-0.5 text-sm">
                       <input type="checkbox" className="accent-stone-900" checked={editRole.keys.has(p.key)}
                         onChange={(e) => { const k = new Set(editRole.keys); if (e.target.checked) k.add(p.key); else k.delete(p.key); setEditRole({ ...editRole, keys: k }) }} />
-                      <span className={planOk ? '' : 'text-stone-400'}>{p.description}</span>{!planOk && <Badge tone="amber">fora do plano</Badge>}
+                      <span className={planOk ? '' : 'text-stone-500'}>{p.description}</span>{!planOk && <Badge tone="amber">fora do plano</Badge>}
                     </label>
                   )
                 })}

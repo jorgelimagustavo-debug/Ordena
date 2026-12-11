@@ -136,7 +136,7 @@ function MenuImportInner() {
             <p className="text-xs text-stone-500">Os nomes das colunas podem ser outros (ex.: "Item", "Valor"): você confirma no próximo passo.
               Fórmulas não são executadas. Nada é gravado antes da sua revisão.</p>
             <div className="flex flex-wrap gap-2">
-              <label className={`inline-flex cursor-pointer items-center gap-2 rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white ${reading ? 'opacity-60' : ''}`}>
+              <label className={`inline-flex cursor-pointer items-center gap-2 rounded-control bg-ink px-4 py-2 text-sm font-medium text-white ${reading ? 'opacity-60' : ''}`}>
                 <Upload className="size-4" />{reading ? 'Lendo…' : 'Escolher arquivo'}
                 <input type="file" className="sr-only" disabled={reading} aria-label="Arquivo da planilha"
                   accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => onFile(e.currentTarget)} />
@@ -157,15 +157,15 @@ function MenuImportInner() {
               <li>O arquivo é lido pelo Google Gemini e <b>apagado</b> logo depois da leitura.</li>
             </ul>
             {aiStep ? (
-              <div role="status" className="flex items-center gap-3 rounded-lg bg-stone-50 p-3">
+              <div role="status" className="flex items-center gap-3 rounded-control bg-stone-50 p-3">
                 <Spinner />
                 <span>{aiStep === 'preparing' ? 'Preparando o arquivo…' : aiStep === 'uploading' ? 'Enviando o arquivo…' : 'Lendo o cardápio com IA… isso pode levar até 1 minuto.'}</span>
               </div>
             ) : aiBlocked ? (
-              <p role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-900">{aiBlocked} {AI_FALLBACK}{' '}
+              <p role="alert" className="rounded-control bg-warning-50 p-3 text-amber-900">{aiBlocked} {AI_FALLBACK}{' '}
                 <Link className="underline" to={`/app/${slug}/cardapio`}>Ir ao cardápio</Link></p>
             ) : (
-              <label className={`inline-flex cursor-pointer items-center gap-2 rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white ${!ai ? 'opacity-60' : ''}`}>
+              <label className={`inline-flex cursor-pointer items-center gap-2 rounded-control bg-ink px-4 py-2 text-sm font-medium text-white ${!ai ? 'opacity-60' : ''}`}>
                 <ScanText className="size-4" />{ai ? 'Enviar PDF ou foto' : 'Verificando…'}
                 <input type="file" className="sr-only" disabled={!ai || !!aiStep} aria-label="Arquivo PDF ou foto do cardápio"
                   accept={AI_EXT.map((e) => '.' + e).join(',') + ',application/pdf,image/jpeg,image/png,image/webp'} onChange={(e) => onFile(e.currentTarget)} />
@@ -191,10 +191,10 @@ function MenuImportInner() {
               ))}
             </div>
             <Checkbox label="A primeira linha é o cabeçalho (nomes das colunas)" checked={skipHeader} onChange={setSkipHeader} />
-            {map.name < 0 && <p role="alert" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-800">Escolha a coluna com o nome do produto.</p>}
+            {map.name < 0 && <p role="alert" className="rounded-control bg-warning-50 p-2 text-sm text-warning-800">Escolha a coluna com o nome do produto.</p>}
             <div>
               <p className="mb-1 text-xs font-medium text-stone-500">Prévia ({plural(rows.length, 'linha', 'linhas')} com dados)</p>
-              <div className="overflow-x-auto rounded-lg border border-stone-200">
+              <div className="overflow-x-auto rounded-control border border-line">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-stone-50 text-xs text-stone-500"><tr>{FIELDS.map((f) => <th key={f} className="p-2">{FIELD_LABELS[f]}</th>)}</tr></thead>
                   <tbody className="divide-y divide-stone-100">{rows.slice(0, 5).map((r, i) => (
@@ -263,7 +263,7 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
         <PageHeader title="Importação concluída" />
         <Card>
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="mt-0.5 size-6 text-emerald-600" />
+            <CheckCircle2 className="mt-0.5 size-6 text-success-600" />
             <div className="space-y-1 text-sm">
               <p className="font-semibold">{plural(Number(done.created), 'produto criado', 'produtos criados')}{done.activated ? '' : ' (desativados)'}.</p>
               {Number(done.updated) > 0 && <p>{plural(Number(done.updated), 'preço atualizado', 'preços atualizados')}.</p>}
@@ -275,7 +275,7 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link to={`/app/${slug}/cardapio`} className="inline-flex items-center rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white">Ver cardápio</Link>
+            <Link to={`/app/${slug}/cardapio`} className="inline-flex items-center rounded-control bg-ink px-4 py-2 text-sm font-medium text-white">Ver cardápio</Link>
             <Button variant="secondary" onClick={onClose}>Importar outra planilha</Button>
           </div>
         </Card>
@@ -295,7 +295,7 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
     <div className="space-y-6 pb-4">
       <PageHeader title="Revisar importação" subtitle={imp.data?.file_name} />
       {isAi && (
-        <div role="note" className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+        <div role="note" className="rounded-card border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
           <p className="font-medium">Lido por IA: confira cada item com o trecho lido do arquivo.</p>
           <p className="mt-1">A IA só copia o que está escrito. Preço que ela não conseguiu confirmar no arquivo ficou em branco.
             {(imp.data?.skipped_rows ?? 0) > 0 && ` ${plural(imp.data!.skipped_rows, 'item foi descartado', 'itens foram descartados')} por não conferir com o arquivo.`}</p>
@@ -305,15 +305,15 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
         <div className="grid gap-2 text-sm sm:grid-cols-2">
           <p><b>{summary.create}</b> a criar · <b>{summary.update}</b> a atualizar · <b>{summary.skip}</b> ignorados</p>
           <p>{summary.new_categories > 0 ? plural(summary.new_categories, 'categoria nova', 'categorias novas') : 'Nenhuma categoria nova'}</p>
-          <p className={summary.fits_products ? '' : 'font-semibold text-red-700'}>
+          <p className={summary.fits_products ? '' : 'font-semibold text-danger-700'}>
             Produtos no plano: {summary.products_used} → {after}{summary.products_max >= 0 ? ` de ${summary.products_max}` : ' (sem limite)'}</p>
           {summary.skipped_rows > 0 && !isAi && <p className="text-stone-500">{plural(summary.skipped_rows, 'linha sem nome foi descartada', 'linhas sem nome foram descartadas')}.</p>}
         </div>
         <ul className="mt-3 space-y-1 text-sm">
-          {summary.missing_price > 0 && <li className="flex gap-2 text-amber-800"><AlertTriangle className="size-4 shrink-0" />{plural(summary.missing_price, 'produto precisa', 'produtos precisam')} de preço (ou marque "Ignorar").</li>}
-          {summary.unconfirmed_duplicates > 0 && <li className="flex gap-2 text-amber-800"><AlertTriangle className="size-4 shrink-0" />O cardápio mudou desde o envio: revise os itens marcados como duplicados.</li>}
-          {!summary.fits_products && <li className="flex gap-2 text-red-700"><AlertTriangle className="size-4 shrink-0" />Passa do limite de produtos do plano. Marque alguns como "Ignorar" ou <Link className="underline" to={`/app/${slug}/assinatura`}>veja os planos</Link>.</li>}
-          {!summary.fits_categories && <li className="flex gap-2 text-red-700"><AlertTriangle className="size-4 shrink-0" />Passa do limite de categorias do plano.</li>}
+          {summary.missing_price > 0 && <li className="flex gap-2 text-warning-800"><AlertTriangle className="size-4 shrink-0" />{plural(summary.missing_price, 'produto precisa', 'produtos precisam')} de preço (ou marque "Ignorar").</li>}
+          {summary.unconfirmed_duplicates > 0 && <li className="flex gap-2 text-warning-800"><AlertTriangle className="size-4 shrink-0" />O cardápio mudou desde o envio: revise os itens marcados como duplicados.</li>}
+          {!summary.fits_products && <li className="flex gap-2 text-danger-700"><AlertTriangle className="size-4 shrink-0" />Passa do limite de produtos do plano. Marque alguns como "Ignorar" ou <Link className="underline" to={`/app/${slug}/assinatura`}>veja os planos</Link>.</li>}
+          {!summary.fits_categories && <li className="flex gap-2 text-danger-700"><AlertTriangle className="size-4 shrink-0" />Passa do limite de categorias do plano.</li>}
         </ul>
       </Card>
 
@@ -329,10 +329,10 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
           const skip = it.decision === 'skip'
           const needsPrice = !skip && it.decision === 'create' && it.issues.some((x) => x.endsWith('price'))
           return (
-            <li key={it.id} className={`rounded-xl border bg-white p-3 ${skip ? 'border-stone-200 bg-stone-50' : needsPrice ? 'border-amber-400 ring-1 ring-amber-200' : 'border-stone-200'}`}>
+            <li key={it.id} className={`rounded-card border bg-white p-3 ${skip ? 'border-line bg-stone-50' : needsPrice ? 'border-amber-400 ring-1 ring-warning-200' : 'border-line'}`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className={`font-semibold ${skip ? 'text-stone-500 line-through decoration-stone-300' : 'text-stone-900'}`}>{it.name}</p>
+                  <p className={`font-semibold ${skip ? 'text-stone-500 line-through decoration-stone-300' : 'text-ink'}`}>{it.name}</p>
                   <p className="text-xs text-stone-600">Linha {it.row_number}{it.category ? ` · ${it.category}` : ' · sem categoria'}{it.description ? ` · ${it.description}` : ''}</p>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {it.issues.includes('duplicate_existing') && <Badge tone="orange">Já existe{dup ? `: ${dup.name} (${money(dup.price)}${dup.is_active ? '' : ', inativo'})` : ''}</Badge>}
@@ -346,7 +346,7 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
                   </div>
                   {it.sizes.length > 0 && <p className="mt-1 text-xs text-stone-700">Tamanhos: {it.sizes.map((z) => `${z.label} ${money(z.price)}`).join(' · ')}
                     <span className="text-stone-500"> (vira o grupo "Tamanho"; mudar o preço desfaz os tamanhos)</span></p>}
-                  {it.source_text && <p className="mt-2 break-words rounded-lg border-l-2 border-sky-300 bg-sky-50/60 px-2.5 py-1.5 text-xs text-stone-700"><span className="font-medium text-sky-900">Lido no arquivo:</span> “{it.source_text}”</p>}
+                  {it.source_text && <p className="mt-2 break-words rounded-control border-l-2 border-sky-300 bg-sky-50/60 px-2.5 py-1.5 text-xs text-stone-700"><span className="font-medium text-sky-900">Lido no arquivo:</span> “{it.source_text}”</p>}
                 </div>
                 <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[110px_190px]">
                   <Input aria-label={`Preço de ${it.name}`} inputMode="decimal" placeholder={needsPrice ? 'Falta o preço' : 'Preço'} defaultValue={priceField(it.price)}
@@ -365,7 +365,7 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
         })}
       </ul>
 
-      <div className="sticky bottom-[calc(var(--panel-bottom,0px)+0.75rem)] z-20 space-y-2 rounded-2xl border border-stone-200 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur">
+      <div className="sticky bottom-[calc(var(--panel-bottom,0px)+0.75rem)] z-20 space-y-2 rounded-sheet border border-line bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur">
         <Checkbox label={<>Mostrar os novos produtos na loja agora{preparing && <span className="text-stone-500"> (a loja ainda está em preparação)</span>}</>} checked={activate} onChange={setActivate} />
         {blockers.length > 0 && (
           <p className="flex items-start gap-1.5 text-xs font-medium text-amber-900">

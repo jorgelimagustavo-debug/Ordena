@@ -97,7 +97,7 @@ export default function Plans() {
               <tr key={f.key} className="border-t border-stone-100"><td className="p-2">{f.name}</td>
                 {plans.data!.filter((p) => p.current_version_id).map((p) => {
                   const e = ents.data!.find((x) => x.plan_version_id === p.current_version_id && x.feature_key === f.key)
-                  return <td key={p.id} className="tabular p-2">{!e?.enabled ? <span className="text-stone-400" aria-label="não incluso">—</span> : f.kind === 'limit' ? (e.limit_value ?? '∞') : <><Check aria-hidden className="size-4 text-success-700" /><span className="sr-only">incluso</span></>}</td>
+                  return <td key={p.id} className="tabular p-2">{!e?.enabled ? <span className="text-stone-500" aria-label="não incluso">—</span> : f.kind === 'limit' ? (e.limit_value ?? '∞') : <><Check aria-hidden className="size-4 text-success-700" /><span className="sr-only">incluso</span></>}</td>
                 })}</tr>))}</tbody>
           </table>
         </div>
