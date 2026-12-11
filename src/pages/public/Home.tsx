@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { ClipboardList, MessageCircle, ShoppingBag, Store, Utensils } from 'lucide-react'
 import { LogoMark } from '@/components/Logo'
 import { MerchantSection } from '@/components/discovery/merchants'
+import { YourStores } from '@/components/discovery/yourStores'
 import { NightFooter, NightHeader, NightPage, useNightChrome } from '@/components/discovery/shell'
 import {
   BenefitStrip, ComandaEdge, Eyebrow, NightLink, SectionHeader, Steps, nightButtonClass,
@@ -89,6 +90,9 @@ export default function Home() {
           </div>
           <div className="mx-auto max-w-6xl px-5"><BenefitStrip items={BENEFITS} /></div>
         </section>
+
+        {/* Suas lojas: só aparece para quem já pediu neste aparelho (histórico local) */}
+        <YourStores />
 
         {/* Como funciona */}
         <section aria-labelledby="como-title" className="mx-auto max-w-6xl px-5 py-14 sm:py-20">

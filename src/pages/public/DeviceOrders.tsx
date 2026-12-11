@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, ClipboardList, RefreshCw, Smartphone, Store, Trash2, WifiOff } from 'lucide-react'
+import { ChevronRight, ClipboardList, RefreshCw, RotateCcw, Smartphone, Store, Trash2, WifiOff } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { dateTime, FULFILLMENT, money, ORDER_STATUS } from '@/lib/format'
-import { readDeviceOrders, removeDeviceOrder, type DeviceOrder } from '@/lib/deviceOrders'
+import { readDeviceOrders, removeDeviceOrder, reorderHref, type DeviceOrder } from '@/lib/deviceOrders'
 import { cn } from '@/components/ui'
 import { Eyebrow, NightButton, NightLink } from '@/components/discovery/night'
 import { NightFooter, NightHeader, NightPage, Notice, useNightChrome } from '@/components/discovery/shell'
@@ -62,7 +62,10 @@ function OrderCard({ order, live, onRemove }: { order: DeviceOrder; live: LiveSt
               Acompanhar pedido<ChevronRight className="size-4" aria-hidden />
             </NightLink>
           )}
-          <NightLink to={`/${slug}`} variant="ghost"><Store className="size-4" aria-hidden />Ver cardápio</NightLink>
+          {/* com os itens guardados neste aparelho, "Pedir de novo" abre o cardápio já com o resumo do pedido */}
+          {order.items
+            ? <NightLink to={reorderHref(order)} variant="ghost" aria-label={`Pedir de novo o pedido nº ${order.number} de ${name}`}><RotateCcw className="size-4" aria-hidden />Pedir de novo</NightLink>
+            : <NightLink to={`/${slug}`} variant="ghost"><Store className="size-4" aria-hidden />Ver cardápio</NightLink>}
           {confirming ? (
             <span className="ml-auto inline-flex items-center gap-1">
               <NightButton variant="ghost" className="text-red-300 hover:text-red-200" onClick={onRemove}>Remover</NightButton>

@@ -208,6 +208,39 @@ console.log('# Pedidos neste aparelho (histórico local + andamento do servidor)
   await shot('06c-pedidos-neste-aparelho')
 }
 
+console.log('# Pedir de novo (itens guardados só neste aparelho, remontados com o cardápio real)')
+{
+  const local = await page.evaluate(() => JSON.parse(localStorage.getItem('ordena:pedidos') ?? '[]'))
+  const l1 = local.find((l) => l.number === o1.number)
+  const names = (l1?.items ?? []).map((i) => `${i.quantity}x ${i.name}`).join(', ')
+  ok('itens do pedido 1 guardados no aparelho', names === '2x Pizza Calabresa, 1x Hambúrguer da Casa, 1x Refrigerante lata', names)
+  ok('itens guardam opções e observação, sem dado pessoal', l1?.items?.[0]?.addon_names?.join() === 'Grande (8 fatias),Catupiry' && l1.items[0].notes === 'sem cebola, por favor'
+    && !JSON.stringify(l1.items).includes('Cliente QA') && !JSON.stringify(l1.items).includes('90000'))
+  // página inicial: "Suas lojas" só com o histórico deste aparelho
+  await page.goto(`${BASE}/`); await page.getByRole('heading', { name: 'Suas lojas' }).waitFor({ timeout: 15000 })
+  const yours = page.locator('#suas-lojas')
+  ok('inicial: "Suas lojas" com esta loja e 3 pedidos', (await yours.innerText()).includes('3 pedidos') && (await yours.locator('li').count()) === 1, await yours.innerText())
+  const again = yours.getByRole('link', { name: /Pedir de novo/ })
+  ok('inicial: "Pedir de novo" leva ao último pedido com itens', (await again.getAttribute('href')) === `/${SLUG}?repetir=${local.find((l) => l.number === o3.number).token}`)
+  // /pedidos → "Pedir de novo" do pedido 1
+  await page.goto(`${BASE}/pedidos`); await page.getByText(`Pedido nº ${o1.number}`).waitFor({ timeout: 15000 })
+  await page.getByRole('link', { name: new RegExp(`^Pedir de novo o pedido nº ${o1.number} de `) }).click()
+  await page.getByRole('dialog').getByText(`Pedir de novo: pedido nº ${o1.number}`).waitFor({ timeout: 15000 })
+  const rd = await page.getByRole('dialog').innerText()
+  ok('resumo com os 3 itens e o preço de hoje', rd.includes('2x Pizza Calabresa') && rd.includes('1x Hambúrguer da Casa') && rd.includes('1x Refrigerante lata') && rd.replace(/\s/g, '').includes(`Itens${brl(167.1)}`.replace(/\s/g, '')), rd)
+  ok('nada mudou: sem avisos', !rd.includes('O que mudou'))
+  ok('endereço limpo (sem ?repetir)', !page.url().includes('repetir'))
+  await shot('06d-pedir-de-novo')
+  await page.getByRole('dialog').getByRole('button', { name: 'Colocar no carrinho' }).click()
+  await page.getByRole('dialog').getByRole('radio', { name: 'Retirada' }).click()
+  await page.getByRole('dialog').getByText('Total', { exact: true }).waitFor()
+  ok('cotação do servidor igual ao pedido original (167,10)', (await page.getByRole('dialog').locator('dl').innerText()).replace(/\s/g, '').includes(`Total${brl(167.1)}`.replace(/\s/g, '')))
+  ok('carrinho com opções e observação de volta', (await page.getByRole('dialog').innerText()).includes('Grande (8 fatias), Catupiry') && (await page.getByRole('dialog').innerText()).includes('Obs: sem cebola, por favor'))
+  await page.keyboard.press('Escape')
+  // não envia nada: limpa o carrinho para os próximos testes
+  await page.evaluate((k) => localStorage.removeItem(k), `ordena:cart:${SLUG}`)
+}
+
 console.log('# Conferência no banco (como proprietário, RLS)')
 const { data: orders } = await owner.from('orders').select('number, status, source, fulfillment, payment_method, subtotal, delivery_fee, total, change_for, order_items(name, quantity, unit_price, addons, addons_total, notes, total)').eq('tenant_id', TID).in('number', [o1.number, o2.number, o3.number]).order('number')
 const [d1, d2, d3] = orders ?? []

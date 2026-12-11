@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, Bike, Check, ChevronDown, Clock, ImageOff, MapPin, MessageCircle, Minus, Plus, RefreshCw, Search, Share2, ShoppingBag, Store as StoreIcon, Trash2, WifiOff, X } from 'lucide-react'
 import { publicAssetUrl, supabase } from '@/lib/supabase'
 import { errorMessage } from '@/lib/errors'
 import { FULFILLMENT, money, PAYMENT_METHODS, phoneMask } from '@/lib/format'
 import { isValidBrWhatsapp, whatsappUrl } from '@/lib/whatsapp'
 import { changeIssue, parseMoney, phoneIssue } from '@/lib/checkout'
-import { addDeviceOrder } from '@/lib/deviceOrders'
+import { addDeviceOrder, findDeviceOrder } from '@/lib/deviceOrders'
+import { linesFromCart, mergeIntoCart, rebuildLines, type ReorderChange, type ReorderLine } from '@/lib/reorder'
 import { describeHours, type OpeningHours } from '@/lib/welcome'
 import { bestSellers, displayPrice, etaLabel, hasPromo, matches, onColor, optionPrice, todayHours, type SfGroup, type SfProduct } from '@/lib/storefront'
 import { Button, buttonClass, cn, Field, Input, Modal, Select, Textarea } from '@/components/ui'
@@ -151,6 +152,9 @@ export default function Storefront() {
   const [shared, setShared] = useState(false)
   const [active, setActive] = useState('')
   const [added, setAdded] = useState<{ text: string; n: number } | null>(null)
+  // "Pedir de novo" (/:slug?repetir=<token>): itens guardados só neste aparelho, remontados com o cardápio de agora
+  const [params, setParams] = useSearchParams()
+  const [reorder, setReorder] = useState<{ number?: number; lines: ReorderLine[]; changes: ReorderChange[]; found: boolean } | null>(null)
   const chipsRef = useRef<HTMLElement>(null)
   // enquanto a página rola até a categoria tocada, o destaque não "pula" pelas seções do caminho
   const lockUntil = useRef(0)
@@ -179,6 +183,16 @@ export default function Storefront() {
     })
   }, [slug, attempt])
   useEffect(() => { localStorage.setItem(cartKey(slug), JSON.stringify(cart)) }, [cart, slug])
+  useEffect(() => {
+    const token = params.get('repetir')
+    if (!store || !token) return
+    const next = new URLSearchParams(params); next.delete('repetir'); setParams(next, { replace: true })
+    if (store.preview) return
+    const order = findDeviceOrder(token, store.tenant.slug)
+    if (!order?.items) { setReorder({ lines: [], changes: [], found: false }); return }
+    const r = rebuildLines(order.items, { products: store.products, combos: store.combos, combosEnabled: store.features.combos })
+    setReorder({ number: order.number, ...r, found: true })
+  }, [store, params, setParams])
   useEffect(() => {
     if (!store) return
     document.title = `${store.tenant.name} — Cardápio e pedidos online`
@@ -485,6 +499,8 @@ export default function Storefront() {
 
       {selected && <ProductModal product={selected} open={store.is_open} closedNote={today && today !== 'Hoje: fechado' ? today : null} onClose={() => setSelected(null)}
         onAdd={(l) => { addLine(l); setSelected(null) }} />}
+      {reorder && <ReorderModal data={reorder} isOpen={store.is_open} cartCount={cart.length} onClose={() => setReorder(null)}
+        onConfirm={() => { setCart((c) => mergeIntoCart(c, reorder.lines)); setReorder(null); setCartOpen(true) }} />}
       {cartOpen && <Checkout store={store} cart={cart} setCart={setCart} onClose={() => setCartOpen(false)} />}
     </div>
   )
@@ -559,6 +575,64 @@ function ProductModal({ product, open, closedNote, onClose, onAdd }:
       ))}
       <Field label="Alguma observação?" hint="Ex.: sem cebola, ponto da carne, cortar em 8 pedaços"><Textarea maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Escreva aqui" /></Field>
       {invalid && open && <p className="text-sm font-medium text-stone-700">Escolha {invalid.name.toLowerCase()} para adicionar.</p>}
+    </Modal>
+  )
+}
+
+function changeText(c: ReorderChange): string {
+  switch (c.kind) {
+    case 'gone': return `${c.name} saiu do cardápio`
+    case 'sold_out': return `${c.name} está esgotado agora`
+    case 'options': return `${c.name}: as opções mudaram, escolha de novo no cardápio`
+    case 'addon_gone': return `${c.name}: "${c.addon}" não está mais disponível e ficou de fora`
+    case 'price': return `${c.name} mudou de preço: ${money(c.from)} → ${money(c.to)}`
+  }
+}
+
+/** Resumo do "Pedir de novo": o que entra no carrinho (preço de agora) e o que mudou. Nada é enviado à loja aqui. */
+function ReorderModal({ data, isOpen, cartCount, onClose, onConfirm }: {
+  data: { number?: number; lines: ReorderLine[]; changes: ReorderChange[]; found: boolean }
+  isOpen: boolean; cartCount: number; onClose: () => void; onConfirm: () => void
+}) {
+  const title = data.number ? `Pedir de novo: pedido nº ${data.number}` : 'Pedir de novo'
+  if (!data.found || data.lines.length === 0) return (
+    <Modal open onClose={onClose} title={title} footer={<Button className="w-full sm:w-auto" onClick={onClose}>Ver cardápio</Button>}>
+      <p className="text-sm text-stone-700">{data.found
+        ? 'Nenhum item desse pedido está disponível no cardápio agora.'
+        : 'Não encontramos os itens desse pedido neste aparelho. Monte o pedido pelo cardápio.'}</p>
+      {data.changes.length > 0 && <ul className="space-y-1.5 text-sm text-stone-700">{data.changes.map((c, i) =>
+        <li key={i} className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-600" aria-hidden />{changeText(c)}</li>)}</ul>}
+    </Modal>
+  )
+  const total = data.lines.reduce((sum, l) => sum + l.unit * l.quantity, 0)
+  return (
+    <Modal open onClose={onClose} title={title} footer={<>
+      <Button variant="secondary" className="min-h-11 flex-1 whitespace-nowrap sm:flex-none" onClick={onClose}>Agora não</Button>
+      <Button className="min-h-11 flex-[2] whitespace-nowrap sm:flex-none" onClick={onConfirm}><ShoppingBag className="size-4" aria-hidden />Colocar no carrinho</Button>
+    </>}>
+      <p className="text-sm text-stone-700">Itens com o preço de hoje. O valor final, com entrega e descontos, aparece antes de enviar.</p>
+      <ul className="divide-y divide-stone-100 rounded-card border border-stone-200 text-sm">
+        {data.lines.map((l, i) => (
+          <li key={i} className="flex items-start justify-between gap-3 px-3 py-2.5">
+            <div className="min-w-0">
+              <p className="font-semibold text-ink">{l.quantity}x {l.name}</p>
+              {l.addon_names.length > 0 && <p className="text-stone-500">{l.addon_names.join(', ')}</p>}
+              {l.notes && <p className="text-stone-500">Obs.: {l.notes}</p>}
+            </div>
+            <span className="tabular shrink-0 font-semibold">{money(l.unit * l.quantity)}</span>
+          </li>
+        ))}
+        <li className="flex justify-between px-3 py-2.5 font-semibold"><span>Itens</span><span className="tabular">{money(total)}</span></li>
+      </ul>
+      {data.changes.length > 0 && (
+        <div role="status" className="rounded-card border border-warning-200 bg-warning-50 p-3">
+          <p className="text-sm font-semibold text-warning-800">O que mudou desde o seu pedido</p>
+          <ul className="mt-1.5 space-y-1.5 text-sm text-warning-800">{data.changes.map((c, i) =>
+            <li key={i} className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{changeText(c)}</li>)}</ul>
+        </div>
+      )}
+      {cartCount > 0 && <p className="text-sm text-stone-600">Os itens serão somados ao que já está no seu carrinho.</p>}
+      {!isOpen && <p className="text-sm text-stone-600">A loja está fechada agora. Os itens ficam no carrinho para quando ela abrir.</p>}
     </Modal>
   )
 }
@@ -640,7 +714,7 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
     setCart([])
     // Guarda só neste navegador o atalho para o acompanhamento ("Pedidos neste aparelho"); nada vai para o servidor.
     addDeviceOrder({ token: r.public_token, number: r.number, store_slug: store.tenant.slug, store_name: store.tenant.name,
-      placed_at: new Date().toISOString(), total: quote?.total ?? 0, fulfillment })
+      placed_at: new Date().toISOString(), total: quote?.total ?? 0, fulfillment, items: linesFromCart(cart) })
     setDone({ number: r.number, token: r.public_token, url, total: quote?.total ?? 0, fulfillment, payment })
   }
 
