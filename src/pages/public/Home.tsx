@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useMemo, useState } from 'react'
 import { ClipboardList, MessageCircle, RefreshCw, Search, ShoppingBag, Store, Utensils, X } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
-import { categoriesOf, matchesStore, sortStores, type PublicStore } from '@/lib/discovery'
+import { categoriesOf, matchesStore } from '@/lib/discovery'
 import { cn } from '@/components/ui'
-import { Logo, LogoMark } from '@/components/Logo'
+import { LogoMark } from '@/components/Logo'
+import { NightFooter, NightHeader, Notice, StoresSkeleton, useNightChrome, usePublicStores } from '@/components/discovery/shell'
 import {
   BenefitStrip, CategoryTile, ComandaEdge, Eyebrow, NightButton, NightLink, SectionHeader, Steps, StoreCard, nightButtonClass,
 } from '@/components/discovery/night'
@@ -14,8 +13,6 @@ import {
  * Dados: só public.list_public_stores() (lojas ativas, publicadas, com cardápio digital e não de teste).
  * Imagens: só capas e logotipos reais das lojas, ou a comanda da marca. Nada de nota, distância ou foto ilustrativa.
  */
-
-type Load = { state: 'loading' } | { state: 'error' } | { state: 'ready'; stores: PublicStore[] }
 
 const BENEFITS = [
   { icon: Utensils, title: 'Cardápio com preços atualizados pela própria loja' },
@@ -28,60 +25,6 @@ const STEPS = [
   { icon: ShoppingBag, title: 'Monte o pedido', text: 'Escolha no cardápio, ajuste os detalhes e confira o total antes de enviar.' },
   { icon: MessageCircle, title: 'Envie e acompanhe', text: 'O pedido chega direto à loja e você acompanha cada etapa pelo link.' },
 ]
-
-/** Fundo escuro também na área de rolagem elástica do iPhone e na barra do navegador. */
-function useNightChrome(title: string) {
-  useEffect(() => {
-    const prevTitle = document.title
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-    const prevTheme = meta?.content
-    document.title = title
-    document.documentElement.style.backgroundColor = '#0c0a09'
-    meta?.setAttribute('content', '#0c0a09')
-    return () => {
-      document.title = prevTitle
-      document.documentElement.style.backgroundColor = ''
-      if (meta && prevTheme) meta.setAttribute('content', prevTheme)
-    }
-  }, [title])
-}
-
-export function NightHeader() {
-  return (
-    <header className="sticky top-0 z-30 border-b border-night-line/70 bg-night-950/90 backdrop-blur supports-[backdrop-filter]:bg-night-950/75">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-2.5">
-        <Link to="/" aria-label="ORDENA, página inicial" className="-ml-1 inline-flex min-h-11 items-center rounded-control px-1"><Logo tone="dark" size="sm" /></Link>
-        <nav aria-label="Principal" className="flex items-center gap-1">
-          <Link to="/para-lojistas" className={nightButtonClass('secondary', 'px-4')}>
-            <Store className="size-4 text-brand-400" aria-hidden />Para lojistas
-          </Link>
-        </nav>
-      </div>
-    </header>
-  )
-}
-
-export function NightFooter() {
-  return (
-    <footer className="border-t border-night-line bg-night-900">
-      <div className="mx-auto grid max-w-6xl gap-6 px-5 py-10 sm:grid-cols-[1fr_auto] sm:items-start">
-        <div>
-          <Link to="/" aria-label="ORDENA, página inicial" className="-ml-1 inline-flex min-h-11 items-center rounded-control px-1"><Logo tone="dark" size="sm" /></Link>
-          <p className="mt-2 max-w-sm text-sm text-night-muted">Cardápio digital, pedidos e gestão para restaurantes e deliveries.</p>
-        </div>
-        <nav aria-label="Rodapé" className="grid grid-cols-2 gap-x-6 text-sm sm:flex sm:flex-wrap sm:gap-x-2">
-          <Link to="/para-lojistas" className="inline-flex min-h-11 items-center font-bold text-brand-400 hover:text-brand-500 sm:px-2">Para lojistas</Link>
-          <Link to="/entrar" className="inline-flex min-h-11 items-center text-night-soft hover:text-night-text sm:px-2">Entrar no painel</Link>
-          <Link to="/termos" className="inline-flex min-h-11 items-center text-night-soft hover:text-night-text sm:px-2">Termos de uso</Link>
-          <Link to="/privacidade" className="inline-flex min-h-11 items-center text-night-soft hover:text-night-text sm:px-2">Privacidade</Link>
-        </nav>
-      </div>
-      <p className="mx-auto max-w-6xl px-5 pb-8 text-xs text-night-muted">
-        © {new Date().getFullYear()} ORDENA® · <a href="mailto:suporte@ordenaapp.com.br" className="inline-flex min-h-11 items-center underline-offset-2 hover:underline">suporte@ordenaapp.com.br</a>
-      </p>
-    </footer>
-  )
-}
 
 /** Composição gráfica da marca: a comanda do logotipo, em grande, como um pedido saindo. Decorativa. */
 function HeroComanda() {
@@ -109,50 +52,11 @@ function HeroComanda() {
   )
 }
 
-function StoresSkeleton() {
-  return (
-    <div role="status" aria-label="Carregando lojas" className="grid gap-3 sm:grid-cols-2">
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="flex items-center gap-4 rounded-sheet border border-night-line bg-night-800 p-4">
-          <span className="size-16 shrink-0 animate-pulse rounded-full bg-night-700 motion-reduce:animate-none" />
-          <span className="flex-1 space-y-2">
-            <span className="block h-4 w-2/3 animate-pulse rounded-full bg-night-700 motion-reduce:animate-none" />
-            <span className="block h-3 w-1/2 animate-pulse rounded-full bg-night-700 motion-reduce:animate-none" />
-          </span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function Notice({ title, children, action }: { title: string; children?: React.ReactNode; action?: React.ReactNode }) {
-  return (
-    <div className="overflow-hidden rounded-sheet border border-night-line bg-night-800">
-      <div className="flex flex-col items-center px-6 py-10 text-center">
-        <LogoMark tone="dark" className="h-10" />
-        <p className="mt-4 text-lg font-extrabold text-night-text">{title}</p>
-        {children && <p className="mt-1 max-w-md text-sm text-night-soft">{children}</p>}
-        {action && <div className="mt-5">{action}</div>}
-      </div>
-      <ComandaEdge tone="night-950" />
-    </div>
-  )
-}
-
 export default function Home() {
   useNightChrome('ORDENA — Peça direto das lojas')
-  const [load, setLoad] = useState<Load>({ state: 'loading' })
+  const { load, reload: fetchStores } = usePublicStores()
   const [segment, setSegment] = useState<string>('todas')
   const [term, setTerm] = useState('')
-
-  const fetchStores = useCallback(() => {
-    setLoad({ state: 'loading' })
-    supabase.rpc('list_public_stores').then(({ data, error }) => {
-      if (error) setLoad({ state: 'error' })
-      else setLoad({ state: 'ready', stores: sortStores((data ?? []) as PublicStore[]) })
-    }, () => setLoad({ state: 'error' }))
-  }, [])
-  useEffect(() => { fetchStores() }, [fetchStores])
 
   const stores = load.state === 'ready' ? load.stores : []
   const categories = useMemo(() => categoriesOf(stores), [stores])
@@ -191,7 +95,7 @@ export default function Home() {
 
         {/* Lojas */}
         <section aria-labelledby="lojas-title" id="lojas" className="mx-auto max-w-6xl scroll-mt-20 px-5 pt-12 sm:pt-16">
-          <SectionHeader id="lojas-title" title="Lojas no ORDENA" />
+          <SectionHeader id="lojas-title" title="Lojas no ORDENA" action={load.state === 'ready' && load.stores.length > 1 ? { label: 'Ver todas', to: '/lojas' } : undefined} />
           {load.state === 'ready' && stores.length > 0 && (
             <p className="mt-1 text-sm text-night-muted" aria-live="polite">
               {stores.length} {stores.length === 1 ? 'loja' : 'lojas'} · {openCount} {openCount === 1 ? 'aberta' : 'abertas'} agora
@@ -230,7 +134,7 @@ export default function Home() {
                     <span className="sr-only">Buscar loja por nome, tipo, bairro ou cidade</span>
                     <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-night-muted" aria-hidden />
                     <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Buscar loja, tipo ou bairro"
-                      className="min-h-12 w-full rounded-full border border-night-line bg-night-800 pl-12 pr-4 text-base text-night-text placeholder:text-night-muted focus:border-brand-600 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600" />
+                      className="min-h-12 w-full rounded-full border border-night-line bg-night-800 pl-12 pr-4 text-base text-night-text placeholder:text-night-muted focus:border-brand-600 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 [&::-webkit-search-cancel-button]:appearance-none" />
                   </label>
                 )}
 

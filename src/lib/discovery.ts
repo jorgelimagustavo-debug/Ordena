@@ -44,9 +44,12 @@ export function placeLabel(s: Pick<PublicStore, 'neighborhood' | 'city' | 'state
   return [s.neighborhood, city].filter(Boolean).join(' · ') || null
 }
 
+/** "Cidade – UF" da loja, ou "" quando não cadastrou cidade. */
+export const cityOf = (s: Pick<PublicStore, 'city' | 'state'>): string => (s.city ? [s.city, s.state].filter(Boolean).join(' – ') : '')
+
 /** Cidades reais das lojas ("Cidade – UF"), em ordem alfabética, para o filtro de região. */
 export function citiesOf(stores: PublicStore[]): string[] {
-  const set = new Set(stores.map((s) => [s.city, s.state].filter(Boolean).join(' – ')).filter(Boolean))
+  const set = new Set(stores.map(cityOf).filter(Boolean))
   return [...set].sort((a, b) => a.localeCompare(b, 'pt-BR'))
 }
 
@@ -73,3 +76,27 @@ export function storeFacts(s: PublicStore): string[] {
   else if (s.accepts_pickup) out.push('Retirada no local')
   return out
 }
+
+/** Filtros da página de lojas. Todos opcionais; combinados com "e". */
+export interface StoreFilter {
+  segment?: Segment | null
+  city?: string | null
+  term?: string
+  openNow?: boolean
+  delivery?: boolean
+  pickup?: boolean
+}
+
+/** Aplica os filtros e devolve as lojas abertas primeiro (mesma ordem de sortStores). */
+export function filterStores(stores: PublicStore[], f: StoreFilter): PublicStore[] {
+  return sortStores(stores.filter((s) =>
+    (!f.segment || (s.segment ?? 'outro') === f.segment)
+    && (!f.city || cityOf(s) === f.city)
+    && (!f.openNow || s.is_open)
+    && (!f.delivery || s.accepts_delivery)
+    && (!f.pickup || s.accepts_pickup)
+    && matchesStore(s, f.term ?? '')))
+}
+
+/** Segmento vindo da URL (?categoria=), só se for um dos oficiais. */
+export const parseSegment = (v: string | null): Segment | null => (v && (SEGMENT_ORDER as string[]).includes(v) ? (v as Segment) : null)

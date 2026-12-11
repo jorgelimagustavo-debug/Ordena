@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categoriesOf, citiesOf, matchesStore, placeLabel, segmentLabel, sortStores, storeFacts, type PublicStore } from './discovery'
+import { categoriesOf, citiesOf, cityOf, filterStores, matchesStore, parseSegment, placeLabel, segmentLabel, sortStores, storeFacts, type PublicStore } from './discovery'
 
 const base: PublicStore = { slug: 'a', name: 'Loja A', segment: 'pizzaria', description: null, logo_path: null, cover_path: null,
   neighborhood: null, city: null, state: null, is_open: true, estimated_minutes: null, accepts_delivery: true, accepts_pickup: false }
@@ -44,5 +44,31 @@ describe('descoberta de lojas', () => {
     expect(storeFacts(s({ estimated_minutes: 40, accepts_pickup: true }))).toEqual(['30–45 min', 'Entrega e retirada'])
     expect(storeFacts(s({ estimated_minutes: 40, accepts_delivery: false, accepts_pickup: true }))).toEqual(['Retirada no local'])
     expect(storeFacts(s({ accepts_delivery: false }))).toEqual([])
+  })
+
+  it('cidade só quando cadastrada', () => {
+    expect(cityOf(s({ city: 'Lapa', state: 'PR' }))).toBe('Lapa – PR')
+    expect(cityOf(s({ state: 'PR' }))).toBe('')
+    expect(citiesOf([s({ state: 'PR' })])).toEqual([])
+  })
+  it('filtros combinados, sempre com as abertas primeiro', () => {
+    const list = [
+      s({ slug: 'z', name: 'Zeta', is_open: true, city: 'Lapa', state: 'PR', accepts_pickup: true }),
+      s({ slug: 'a', name: 'Alfa', is_open: false, city: 'Lapa', state: 'PR' }),
+      s({ slug: 'b', name: 'Beta', is_open: true, segment: 'cafeteria', city: 'Curitiba', state: 'PR', accepts_delivery: false, accepts_pickup: true }),
+    ]
+    expect(filterStores(list, {}).map((x) => x.slug)).toEqual(['b', 'z', 'a'])
+    expect(filterStores(list, { city: 'Lapa – PR' }).map((x) => x.slug)).toEqual(['z', 'a'])
+    expect(filterStores(list, { openNow: true }).map((x) => x.slug)).toEqual(['b', 'z'])
+    expect(filterStores(list, { delivery: true }).map((x) => x.slug)).toEqual(['z', 'a'])
+    expect(filterStores(list, { pickup: true, segment: 'pizzaria' }).map((x) => x.slug)).toEqual(['z'])
+    expect(filterStores(list, { term: 'curitiba' }).map((x) => x.slug)).toEqual(['b'])
+    expect(filterStores(list, { term: 'cafe' }).map((x) => x.slug)).toEqual(['b'])
+    expect(filterStores(list, { city: 'Lapa – PR', openNow: true, pickup: false, term: 'zzz' })).toEqual([])
+  })
+  it('categoria da URL só se for oficial', () => {
+    expect(parseSegment('pizzaria')).toBe('pizzaria')
+    expect(parseSegment('boate')).toBeNull()
+    expect(parseSegment(null)).toBeNull()
   })
 })

@@ -10,6 +10,7 @@ import { AppShell } from '@/components/AppShell'
 
 const Home = lazy(() => import('@/pages/public/Home'))
 const Landing = lazy(() => import('@/pages/public/Landing'))
+const Stores = lazy(() => import('@/pages/public/Stores'))
 const Login = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.Login })))
 const Signup = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.Signup })))
 const ResetPassword = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.ResetPassword })))
@@ -113,8 +114,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/para-lojistas" element={<Landing />} />
-              {/* Fase H.4 traz a página própria de lojas; até lá, /lojas mostra a mesma descoberta da página inicial. */}
-              <Route path="/lojas" element={<Home />} />
+              <Route path="/lojas" element={<Stores />} />
               <Route path="/entrar" element={<Login />} />
               <Route path="/cadastro" element={<Signup />} />
               <Route path="/recuperar-senha" element={<ForgotPassword />} />

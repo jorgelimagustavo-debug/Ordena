@@ -137,6 +137,8 @@ O logotipo oficial (comanda + "ordena.") não muda.
 **Páginas** (Fase H.3):
 - `/` é a página inicial de descoberta (`src/pages/public/Home.tsx`): hero com a comanda da marca, benefícios, lojas reais com filtro por categoria e busca, "Como funciona" e chamada para lojistas. Exporta `NightHeader` e `NightFooter`, que têm "Para lojistas" no topo e no rodapé;
 - `/para-lojistas` é a página de vendas com os planos (`Landing.tsx`, no tema claro);
+- `/lojas` é a página de categorias e lojas (`Stores.tsx`, Fase H.4): busca sem acento (nome, tipo, bairro, cidade), categorias reais com contagem exata, filtro de cidade só quando há mais de uma cidade real, filtros rápidos "Abertas agora", "Entrega" e "Retirada" (com contagem que respeita os demais filtros), grupos "Abertas agora"/"Fechadas agora". Os filtros ficam na URL (`?categoria=&cidade=&q=&aberto=1&entrega=1&retirada=1`); valores que não existem nas lojas reais são ignorados. Regras em `filterStores` (`src/lib/discovery.ts`), cobertas por `scripts/ui-mock/stores.mjs`;
+- a moldura comum (cabeçalho com "Lojas" e "Para lojistas", rodapé, carregamento, esqueleto e avisos) fica em `src/components/discovery/shell.tsx`;
 - os dados vêm só de `list_public_stores()` (migração 0029, somente leitura): lojas ativas, publicadas, com cardápio digital e **não de teste**. Imagens só da própria loja (capa e logotipo) ou da marca;
 - estados obrigatórios: carregando (esqueleto), erro com "Tentar de novo", vazio honesto ("As primeiras lojas estão chegando"), 1 loja (cartão destacado, sem filtros) e várias. Coberto por `scripts/ui-mock/home.mjs`.
 
