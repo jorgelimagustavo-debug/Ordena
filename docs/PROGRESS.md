@@ -632,3 +632,18 @@ Testes:
 - em produção, sem simulação: `/lojas` lista só a `morge` em iPhone, iPad e desktop, sem erros de JS, sem escritas e sem rolagem horizontal.
 Limpeza: 7 lojas e 9 contas `qa.dsh.*` (só as de produção) removidas após backup fora do repositório; 0 lojas e 0 contas de QA restantes; `morge` com os mesmos hashes (configurações, loja, produtos, 3 pedidos, 5 arquivos) e 0 escritas. Observação: o backup de QA usa o nome `<slug>-<data>`, então os backups destas 7 lojas substituíram os de lojas de QA com o mesmo nome apagadas mais cedo no mesmo dia (eram só dados de teste).
 Backup do código anterior: `pre-fase-h4-19dd46f.bundle`.
+
+**11/12/2026 — Fase H.5 e nova página inicial publicadas (commits `00bdd4d`, `00a4712`, `a81f6d8`; build `index-DFZv6p7p.js` em ordenaapp.com.br) + 0031 (morge fora da listagem).**
+Banco (migrações aditivas aplicadas em produção, impressão digital do esquema conferida antes e depois):
+- 0030: reserva o endereço `pedidos` (só dados; funções, colunas, políticas, índices, gatilhos e RLS idênticos);
+- 0031 (commit `06e0c7b`, pedido do proprietário): tabela `public.directory_hidden` (RLS ligada, sem acesso para anon/authenticated) e `list_public_stores()` ignorando as lojas dessa tabela. A `morge` entrou na tabela: sai de "Lojas no ORDENA" (`/` e `/lojas` mostram o vazio honesto "As primeiras lojas estão chegando"), mas continua no ar em `/morge`, recebendo pedidos normalmente. Nenhuma linha da morge foi alterada (mesmos hashes). Para voltar a listar: `delete from public.directory_hidden where tenant_id = '<id da loja>'`.
+Site:
+- Fase H.5: barra inferior Início · Lojas · Pedidos no celular e tablet (área segura do iPhone, alvos de 64 px, some com o teclado) e `/pedidos` ("Pedidos neste aparelho", só pedidos feitos neste aparelho, guardados no próprio navegador, com status real do servidor, estado vazio e aviso sem conexão);
+- página inicial: a antiga página clara `/para-lojistas` foi incorporada à `/` (seção escura "Para lojistas" com os mesmos textos, os 4 benefícios e os planos reais do banco, Mensal/Anual e comparativo). Sem botão de demonstração e sem "Ver lojas" no topo: "Conhecer o ORDENA" vai direto a `/cadastro`, "Ver planos" rola até os planos. `/para-lojistas` redireciona para `/#para-lojistas`. Planos e preços não foram alterados (hash dos planos idêntico antes e depois: BASIC R$ 79,90, PRO R$ 149,90, MASTER R$ 249,90 por mês).
+Testes:
+- typecheck, vitest 221, `test:db` ALL OK (633 asserções, com 8 novas para a 0031: some da descoberta sem alterar a loja, cardápio em `/slug` continua, lojista e anônimo não leem nem mexem na tabela, RLS ligada);
+- simulados locais: home 398/398, pedidos 407/407, lojas 382/382, divulgação 21/21, MASTER 124/124;
+- E2E em ordenaapp.com.br: nav 180/180, ui 70/70, owner vazia 53/53, shift 32/32, print 32/32, orders 34/34, storefront 62/62, menu 38/38, import 62/62, wizard 30/30, staff 49/49, owner com dados 39/39, public 77/77, todos na primeira execução. Prévia do link 24/24 (agora inclui `/pedidos`);
+- em produção, sem simulação: sem "Ver lojas"/demonstração, os 2 "Conhecer o ORDENA" apontam para `/cadastro`, planos reais exibidos, `/para-lojistas` cai na seção, sem rolagem horizontal, sem erros de JS e sem escritas (iPhone e desktop). Depois da 0031: `/` e `/lojas` sem a morge, `/morge` abre normalmente.
+Limpeza: 7 lojas e 9 contas `qa.dsh.*` removidas após backup fora do repositório (pastas `<slug>-20261211-1558/1559`); 0 lojas e 0 contas de QA restantes; `morge` com os mesmos hashes (configurações, loja, produtos, 3 pedidos, 5 arquivos) e 0 escritas.
+Backup do código anterior: `pre-fase-h5-ec3a554.bundle` (e `fase-h-wip-a81f6d8.bundle`).
