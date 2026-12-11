@@ -9,3 +9,6 @@ supabase/.temp
 supabase/.branches
 *.tsbuildinfo
 *.bundle
+
+# capturas da verificação da morge (scripts de QA fora do repositório)
+morge-prod-*.png
