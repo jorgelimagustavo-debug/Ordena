@@ -811,3 +811,13 @@ Despacho de Entregas em Lote + Código no Talão, etapa 2 (site; sem migração 
 - `morge`: configurações, loja, produtos (nenhum esgotado), 3 pedidos (`3c437f8e…`), 5 arquivos e permissões (`949c6787…`) com os mesmos hashes; sem pausa, oculta da lista pública; morge-check sem escritas.
 - Planos (`32646ca6…`), entitlements (`bafbfa97…`) e os 20 recursos iguais; `morgr` com 58 permissões; 36 migrações. Main não alterado (`2a17084`).
 - Os 1970 registros antigos de auditoria sem loja continuam como estavam (achado de ciclos anteriores).
+
+Publicação do Despacho de Entregas em Lote (etapas 1 e 2):
+- Main: backup `pre-despacho-2a17084.bundle` (fora do repositório); main avançado por fast-forward de `2a17084` para `946231e`. A migração 0036 já estava aplicada; nenhuma migração nova.
+- Produção: implantação `dpl_6VH1gjkALbmUUQkfW5C2LDBHbpAU` pronta; ordenaapp.com.br serve o build `index-C3kqEENF.js`, o mesmo validado no local e na prévia.
+- E2E em ordenaapp.com.br, todas na 1ª execução, sem falha: nav 180/180, ui 70/70, owner vazia 53/53, shift 32/32, print 32/32, orders 48/48, storefront 71/71, menu 38/38, import 62/62, wizard 30/30, staff 49/49, owner com dados 39/39, public 77/77, pausa/esgotado 32/32, mesas 52/52, saídas 55/55; prévia do link 24/24.
+  - O QR impresso no talão em produção foi lido pelo OpenCV e devolveu exatamente o link de conferência (`https://ordenaapp.com.br/app/<loja>/minhas-entregas?conferir=1-8`).
+- Limpeza: 10 lojas e 14 contas `qa.dsh.*` removidas após backup (`*-20261212-181*`). Ficaram 0 QA, 0 saídas, 0 entregas, 0 entregadores, 0 mesas e 0 comandas. Arquivos locais com senhas de QA apagados.
+- `morge`: configurações, loja, produtos (nenhum esgotado), 3 pedidos (`3c437f8e…`), 5 arquivos e permissões (`949c6787…`) com os mesmos hashes; sem pausa, oculta da lista pública; morge-check sem escritas.
+- Planos (`32646ca6…`), entitlements (`bafbfa97…`) e os 20 recursos iguais; `morgr` com 58 permissões; 36 migrações.
+- Os 1970 registros antigos de auditoria sem loja continuam como estavam.
