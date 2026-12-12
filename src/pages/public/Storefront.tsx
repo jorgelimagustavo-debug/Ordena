@@ -9,7 +9,7 @@ import { changeIssue, parseMoney, phoneIssue } from '@/lib/checkout'
 import { addDeviceOrder, findDeviceOrder } from '@/lib/deviceOrders'
 import { linesFromCart, mergeIntoCart, rebuildLines, type ReorderChange, type ReorderLine } from '@/lib/reorder'
 import { describeHours, type OpeningHours } from '@/lib/welcome'
-import { bestSellers, displayPrice, etaLabel, hasPromo, matches, onColor, optionPrice, todayHours, type SfGroup, type SfProduct } from '@/lib/storefront'
+import { bestSellers, displayPrice, etaLabel, hasPromo, matches, missingGroup, onColor, optionPrice, todayHours, toggleChoice, type SfGroup, type SfProduct } from '@/lib/storefront'
 import { storePausedNote } from '@/lib/availability'
 import { Button, buttonClass, cn, Field, Input, Modal, Select, Textarea } from '@/components/ui'
 import { Logo, PoweredBy } from '@/components/Logo'
@@ -522,16 +522,10 @@ function ProductModal({ product, open, closedNote, onClose, onAdd }:
   const all = product.addon_groups.flatMap((g) => g.addons)
   const ids = Object.values(chosen).flat()
   const addonsTotal = all.filter((a) => ids.includes(a.id)).reduce((s, a) => s + a.price, 0)
-  const invalid = product.addon_groups.find((g) => (chosen[g.id]?.length ?? 0) < g.min_select)
+  const invalid = missingGroup(product.addon_groups, chosen)
 
   function toggle(g: AddonGroup, id: string) {
-    setChosen((c) => {
-      const cur = c[g.id] ?? []
-      if (cur.includes(id)) return { ...c, [g.id]: cur.filter((x) => x !== id) }
-      if (g.max_select === 1) return { ...c, [g.id]: [id] }
-      if (cur.length >= g.max_select) return c
-      return { ...c, [g.id]: [...cur, id] }
-    })
+    setChosen((c) => toggleChoice(c, g, id))
   }
 
   return (

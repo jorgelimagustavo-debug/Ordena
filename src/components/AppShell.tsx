@@ -2,7 +2,7 @@ import type { ComponentType } from 'react'
 import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { BarChart3, Bike, Boxes, ChefHat, ClipboardList, CreditCard, FlaskConical, Gift, HeartHandshake,
   LayoutDashboard, LogOut, MessageCircle, Package, Percent, Settings, ShieldCheck, Store, Tag, Rocket, TrendingUp, Users,
-  Wallet, ClipboardCheck } from 'lucide-react'
+  Wallet, ClipboardCheck, UtensilsCrossed } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { useTenant } from '@/lib/tenant'
 import { PanelShell } from './PanelShell'
@@ -15,6 +15,7 @@ export const NAV_GROUPS: NavGroup[] = ['Operação', 'Cardápio', 'Vendas & Clie
 export const NAV: NavItem[] = [
   { to: '', label: 'Início', icon: LayoutDashboard, perm: 'dashboard.view' },
   { to: 'pedidos', label: 'Pedidos', icon: ClipboardList, perm: 'orders.view', feature: 'order_management', group: 'Operação' },
+  { to: 'mesas', label: 'Mesas', icon: UtensilsCrossed, perm: 'tables.view', feature: 'order_management', group: 'Operação' },
   { to: 'resumo', label: 'Resumo do dia', icon: ClipboardCheck, perm: 'orders.view', feature: 'order_management', group: 'Operação' },
   { to: 'cozinha', label: 'Cozinha', icon: ChefHat, perm: 'kitchen.view', feature: 'order_management', group: 'Operação' },
   { to: 'entregas', label: 'Entregas', icon: Bike, perm: 'deliveries.view', feature: 'delivery_management', group: 'Operação' },
@@ -36,7 +37,7 @@ export const NAV: NavItem[] = [
   { to: 'assinatura', label: 'Plano e assinatura', icon: CreditCard, perm: 'subscription.view', group: 'Loja & Equipe' },
 ]
 // atalhos da barra inferior do celular, na ordem de prioridade (só os liberados pelo perfil e pelo plano)
-const SHORTCUTS = ['', 'pedidos', 'cardapio', 'resumo', 'cozinha', 'minhas-entregas']
+const SHORTCUTS = ['', 'pedidos', 'cardapio', 'resumo', 'cozinha', 'minhas-entregas', 'mesas']
 
 export function AppShell() {
   const t = useTenant()

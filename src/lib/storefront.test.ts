@@ -83,3 +83,21 @@ describe('optionPrice', () => {
     expect(optionPrice({ final_price: 0 }, { min_select: 1 }, 0, fmt)).toBe('')
   })
 })
+
+describe('escolha de opções (vitrine e mesa)', () => {
+  const one = { id: 'g1', max_select: 1 }, two = { id: 'g2', max_select: 2 }
+  it('grupo de 1 troca; demais marcam até o máximo e desmarcam', async () => {
+    const { toggleChoice } = await import('./storefront')
+    let c = toggleChoice({}, one, 'a'); c = toggleChoice(c, one, 'b')
+    expect(c.g1).toEqual(['b'])
+    c = toggleChoice(c, two, 'x'); c = toggleChoice(c, two, 'y'); c = toggleChoice(c, two, 'z')
+    expect(c.g2).toEqual(['x', 'y'])
+    expect(toggleChoice(c, two, 'x').g2).toEqual(['y'])
+  })
+  it('grupo obrigatório pendente', async () => {
+    const { missingGroup } = await import('./storefront')
+    const groups = [{ id: 'g1', name: 'Massa', min_select: 1, max_select: 1, addons: [] }, { id: 'g2', name: 'Extras', min_select: 0, max_select: 3, addons: [] }]
+    expect(missingGroup(groups, {})?.name).toBe('Massa')
+    expect(missingGroup(groups, { g1: ['a'] })).toBeUndefined()
+  })
+})

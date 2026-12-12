@@ -24,7 +24,7 @@ export interface TicketOptions { storeName: string; paper: Paper; copies?: numbe
   /** id do adicional -> nome do grupo (ex.: "Tamanho"), quando conhecido */
   addonGroups?: Record<string, string>; timeZone?: string }
 
-export const PAYMENT: Record<string, string> = { pix: 'Pix', cash: 'Dinheiro', credit_card: 'Cartão de crédito', debit_card: 'Cartão de débito', meal_voucher: 'Vale-refeição' }
+export const PAYMENT: Record<string, string> = { pix: 'Pix', cash: 'Dinheiro', credit_card: 'Cartão de crédito', debit_card: 'Cartão de débito', meal_voucher: 'Vale-refeição', tab: 'Na conta da mesa' }
 
 const num = (v: number | string | null | undefined) => Number(v ?? 0)
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })

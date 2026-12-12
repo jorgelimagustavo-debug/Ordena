@@ -42,6 +42,9 @@ export const PAYMENT_METHODS: Record<string, string> = {
   pix: 'Pix', cash: 'Dinheiro', credit_card: 'Cartão de crédito', debit_card: 'Cartão de débito',
   meal_voucher: 'Vale-refeição',
 }
+/** Nome para exibir (inclui 'tab': rodada de mesa ainda sem pagamento; a forma real entra no fechamento da conta).
+ *  Listas de escolha continuam usando PAYMENT_METHODS, que não tem 'tab'. */
+export const paymentLabel = (k: string | null | undefined) => (k === 'tab' ? 'Na conta da mesa' : k ? PAYMENT_METHODS[k] ?? k : '—')
 
 /** Situação da entrega (tabela deliveries), sempre em português para a loja e o entregador. */
 export const DELIVERY_STATUS: Record<string, { label: string; tone: string }> = {

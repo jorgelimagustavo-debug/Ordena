@@ -9,7 +9,7 @@ import { Badge, Button, cn, Empty, PageHeader, SkeletonList } from '@/components
 import { FeatureGate, useAction } from '@/components/gates'
 
 interface KOrder { id: string; number: number; status: string; fulfillment: string; notes: string | null; created_at: string
-  customer_first_name: string; items: { name: string; quantity: number; addons: { name: string }[]; notes: string | null }[] }
+  customer_first_name: string; table_label?: string | null; items: { name: string; quantity: number; addons: { name: string }[]; notes: string | null }[] }
 
 // mesma leitura da fila de Pedidos: ícone + nome da modalidade (pedido de mesa/balcão = "No local", nunca "retirada")
 const FULFILLMENT_ICON: Record<string, typeof Bike> = { delivery: Bike, pickup: ShoppingBag, dine_in: Utensils }
@@ -78,7 +78,7 @@ function KitchenInner() {
                             <span className="flex items-center gap-1 font-medium text-stone-700"><FIcon className="size-4" aria-hidden />{FULFILLMENT[o.fulfillment] ?? o.fulfillment}</span>
                             <span className={cn('flex items-center gap-1', URGENCY_TEXT[age.urgency])}><Clock className="size-4" aria-hidden />
                               <span data-testid="espera">{age.label}{age.urgency === 'late' ? ' · atrasado' : ''}</span></span>
-                            <span className="text-stone-500">{o.customer_first_name}</span>
+                            {o.table_label ? <span className="font-semibold text-ink">{o.table_label}</span> : <span className="text-stone-500">{o.customer_first_name}</span>}
                           </p>
                           <ul className="mt-3 space-y-1.5">
                             {o.items.map((i, k) => (

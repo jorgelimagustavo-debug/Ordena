@@ -205,6 +205,8 @@ O item atual recebe `aria-current="page"`.
 9. **Barras de uso** usam `role="progressbar"` com `aria-valuenow`.
 10. **Dados fictícios** só existem dentro dos testes com Supabase simulado no navegador. Em produção, a interface mostra somente dados reais.
 
+11. **Telas de operação no celular (Mesas):** cartões de mesa de pelo menos 100 px de altura em grade de 2 colunas no celular, com o estado inteiro no `aria-label` ("Mesa 1, ocupada há 35 min, 2 rodadas, R$ 76,00, 1 pronta para servir"). Lançamento em um toque por item; item com opção obrigatória abre as opções na mesma janela ("Voltar ao cardápio") e só adiciona com a escolha feita. O botão principal fica no rodapé fixo e resume a ação ("Enviar para a cozinha · 3 itens · R$ 70,00"); vazio, explica o que falta ("Escolha os itens da rodada"). Valores mostrados antes do envio são estimativa; o total da comanda vem sempre do servidor.
+
 ## 5. Acessibilidade (critérios verificados nos E2E)
 
 | Critério | Regra | Como é garantido |
@@ -222,7 +224,7 @@ O item atual recebe `aria-current="page"`.
 ## 6. Contratos dos testes E2E
 
 Os testes dependem de **textos e nomes acessíveis**, não de classes CSS. Ao mudar o visual:
-- **Mantenha** os rótulos dos campos (`Senha`, `E-mail`…), os nomes dos itens de navegação (`Indicadores`, `Estabelecimentos`, `Planos e recursos`, `Simulador`, `Auditoria`, `Parâmetros`…), `navLabel` ("Menu MASTER"), botões como "Tentar de novo", "Entregue" e "Peguei o pedido", e os títulos `h1` das páginas.
+- **Mantenha** os rótulos dos campos (`Senha`, `E-mail`…), os nomes dos itens de navegação (`Indicadores`, `Estabelecimentos`, `Planos e recursos`, `Simulador`, `Auditoria`, `Parâmetros`…), `navLabel` ("Menu MASTER"), botões como "Tentar de novo", "Entregue", "Peguei o pedido", "Abrir mesa", "Lançar itens", "Fechar conta", "Marcar como servida" e "Liberar mesa", as listas "Mesas do salão", "Rodadas da mesa" e "Cardápio", o `data-testid="total-mesa"`, e os títulos `h1` das páginas.
 - **Suítes:** `scripts/e2e-*.mjs`, rodadas em lojas `qa-*` isoladas, nunca na morge. O painel MASTER e a tela de divulgação são testados com o **Supabase simulado no navegador** (`scripts/ui-mock/master.mjs` e `divulgacao.mjs`): nenhum acesso de administrador é dado a nenhuma conta e nenhuma chamada sai para o projeto real.
 
 ## 7. Checklist para uma tela nova

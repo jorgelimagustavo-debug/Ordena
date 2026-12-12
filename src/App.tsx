@@ -25,6 +25,7 @@ const OrderTracking = lazy(() => import('@/pages/public/OrderTracking'))
 const Dashboard = lazy(() => import('@/pages/app/Dashboard'))
 const Orders = lazy(() => import('@/pages/app/Orders'))
 const Kitchen = lazy(() => import('@/pages/app/Kitchen'))
+const Tables = lazy(() => import('@/pages/app/Tables'))
 const Deliveries = lazy(() => import('@/pages/app/Deliveries'))
 const CourierPanel = lazy(() => import('@/pages/app/CourierPanel'))
 const Menu = lazy(() => import('@/pages/app/Menu'))
@@ -132,6 +133,7 @@ export default function App() {
                   <Route path="pedidos" element={<Orders />} />
                   <Route path="resumo" element={<ShiftSummary />} />
                   <Route path="cozinha" element={<Kitchen />} />
+                  <Route path="mesas" element={<Tables />} />
                   <Route path="entregas" element={<Deliveries />} />
                   <Route path="minhas-entregas" element={<CourierPanel />} />
                   <Route path="cardapio" element={<Menu />} />

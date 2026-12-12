@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
-import { FULFILLMENT, isoDate, money, PAYMENT_METHODS } from '@/lib/format'
+import { FULFILLMENT, isoDate, money, paymentLabel } from '@/lib/format'
 import { Card, Input, LoadError, PageHeader, SkeletonList, Stat } from '@/components/ui'
 import { FeatureGate, LockedFeature } from '@/components/gates'
 
@@ -52,7 +52,7 @@ function Inner() {
           <div className="grid gap-5 lg:grid-cols-2">
             <Card title="Produtos mais vendidos"><Bars rows={(data.by_product ?? []).map((p) => ({ label: p.name, value: Number(p.sales), display: `${p.qty} un · ${money(p.sales)}` }))} /></Card>
             <Card title="Por categoria"><Bars rows={(data.by_category ?? []).map((p) => ({ label: p.name, value: Number(p.sales), display: money(p.sales) }))} /></Card>
-            <Card title="Por forma de pagamento"><Bars rows={(data.by_payment ?? []).map((p) => ({ label: PAYMENT_METHODS[p.method] ?? p.method, value: Number(p.sales), display: `${p.orders} · ${money(p.sales)}` }))} /></Card>
+            <Card title="Por forma de pagamento"><Bars rows={(data.by_payment ?? []).map((p) => ({ label: paymentLabel(p.method), value: Number(p.sales), display: `${p.orders} · ${money(p.sales)}` }))} /></Card>
             <Card title="Entrega x retirada"><Bars rows={(data.by_fulfillment ?? []).map((p) => ({ label: FULFILLMENT[p.type] ?? p.type, value: Number(p.sales), display: `${p.orders} · ${money(p.sales)}` }))} /></Card>
             <Card title="Pedidos por horário" className="lg:col-span-2"><Bars rows={(data.by_hour ?? []).map((h) => ({ label: `${h.hour}h`, value: h.orders, display: String(h.orders) }))} /></Card>
           </div>

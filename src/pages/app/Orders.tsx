@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
-import { dateTime, FULFILLMENT, money, ORDER_STATUS, PAYMENT_METHODS } from '@/lib/format'
+import { dateTime, FULFILLMENT, money, ORDER_STATUS, PAYMENT_METHODS, paymentLabel } from '@/lib/format'
 import { Badge, Button, cn, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, useToast } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 import { isValidWhatsapp, noticesFor, statusMessage, STATUS_NOTICES, whatsappUrl } from '@/lib/whatsapp'
@@ -17,6 +17,7 @@ import { loadSeen, markSeen, playAlert, REPEAT_MS, setSoundEnabled, soundEnabled
 interface Order { id: string; number: number; customer_name: string; customer_phone: string; fulfillment: string; address: Record<string, string> | null; zone_id: string | null
   subtotal: number; discount: number; delivery_fee: number; total: number; payment_method: string; payment_status: string; change_for: number | null
   status: string; notes: string | null; created_at: string; coupon_code: string | null; whatsapp_opened_at: string | null; source: string
+  table_session_id?: string | null
   order_items: { id: string; name: string; quantity: number; total: number; addons: { id?: string; name: string }[]; notes: string | null }[] }
 
 const OPEN = ['pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery']
@@ -253,7 +254,7 @@ function OrdersInner() {
             {nextActions(sel, can).map((n) => <Button key={n.to} className="grow sm:grow-0" loading={isBusy(sel, n.to)} disabled={!!busy || (n.to === 'confirmed' && !printReady)} onClick={() => move(sel, n.to)}>{n.label}</Button>)}
           </>}>
           <div className="flex flex-wrap items-center gap-2"><Badge tone={ORDER_STATUS[sel.status].tone}>{ORDER_STATUS[sel.status].label}</Badge>
-            <Badge>{FULFILLMENT[sel.fulfillment]}</Badge>{sel.source === 'manual' && <Badge>lançado no balcão</Badge>}
+            <Badge>{FULFILLMENT[sel.fulfillment]}</Badge>{sel.source === 'manual' && <Badge>{sel.table_session_id ? 'lançado na mesa' : 'lançado no balcão'}</Badge>}
             {sel.whatsapp_opened_at && <Badge tone="green">cliente abriu o WhatsApp</Badge>}
             {printed.includes(sel.id) && <Badge><Printer className="size-3" aria-hidden />comanda impressa{lastPrint[sel.id] ? ` às ${hhmm(lastPrint[sel.id])}` : ''}</Badge>}
             <span className={cn('ml-auto flex items-center gap-1 text-xs', URGENCY_TEXT[age.urgency])}><Clock className="size-3.5" aria-hidden />
@@ -287,7 +288,7 @@ function OrdersInner() {
             </div>
             <div className="rounded-control border border-line p-2.5">
               <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Pagamento</p>
-              <p className="font-medium">{PAYMENT_METHODS[sel.payment_method] ?? sel.payment_method}</p>
+              <p className="font-medium">{paymentLabel(sel.payment_method)}</p>
               {sel.payment_status === 'paid' ? <Badge tone="green">pago</Badge> : sel.payment_status === 'refunded' ? <Badge tone="red">estornado</Badge> : <Badge tone="amber">a receber</Badge>}
               {sel.change_for ? <p className="tabular mt-1 text-stone-700">Troco para {money(sel.change_for)}{change ? <> · <strong>levar {money(change)}</strong></> : ' · sem troco'}</p> : null}
             </div>
@@ -363,7 +364,7 @@ function OrderCard({ o, timing: age, isNew, printed, action, autoPrint, printRea
         <div className="mt-1.5 flex flex-wrap gap-1">
           {finished && <Badge tone={ORDER_STATUS[o.status].tone}>{ORDER_STATUS[o.status].label}</Badge>}
           {o.payment_status === 'paid' ? <Badge tone="green">pago</Badge> : <Badge tone="amber">a receber</Badge>}
-          <Badge>{PAYMENT_METHODS[o.payment_method] ?? o.payment_method}</Badge>
+          <Badge>{paymentLabel(o.payment_method)}</Badge>
           {change && <Badge tone="orange">levar troco {money(change)}</Badge>}
           {hasNotes(o) && <Badge tone="violet"><MessageSquareText className="size-3" aria-hidden />obs.</Badge>}
           {printed && <Badge tone="stone"><Printer className="size-3" aria-hidden />impressa</Badge>}

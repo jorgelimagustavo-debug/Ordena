@@ -81,3 +81,17 @@ export function optionPrice(product: Pick<SfProduct, 'final_price'>, group: Pick
   if (price <= 0) return ''
   return group.min_select > 0 && product.final_price === 0 ? fmt(price) : `+ ${fmt(price)}`
 }
+
+/** Escolha de opções de um grupo (mesma regra na vitrine e no Garçom Mesa): grupo de 1 troca a escolha;
+ *  nos demais, marca/desmarca até o máximo. O servidor revalida mínimo e máximo ao calcular o pedido. */
+export function toggleChoice(chosen: Record<string, string[]>, g: Pick<SfGroup, 'id' | 'max_select'>, id: string): Record<string, string[]> {
+  const cur = chosen[g.id] ?? []
+  if (cur.includes(id)) return { ...chosen, [g.id]: cur.filter((x) => x !== id) }
+  if (g.max_select === 1) return { ...chosen, [g.id]: [id] }
+  if (cur.length >= g.max_select) return chosen
+  return { ...chosen, [g.id]: [...cur, id] }
+}
+
+/** Primeiro grupo obrigatório ainda sem a quantidade mínima escolhida (ou undefined). */
+export const missingGroup = (groups: SfGroup[], chosen: Record<string, string[]>) =>
+  groups.find((g) => (chosen[g.id]?.length ?? 0) < g.min_select)
