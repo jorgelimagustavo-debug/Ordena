@@ -834,3 +834,32 @@ Despacho em Lote — especificação oficial registrada (12/12/2026; só documen
   - registro de avisos; histórico e indicadores;
   - leitor de QR embutido e PIN (a decidir).
 - Decisões pendentes e etapas 3 a 7 propostas (parte C). Nenhum código, banco ou dado alterado; morge intocada.
+
+Despacho em Lote, etapa 3 (banco, migração 0037; só local, não aplicada em produção):
+- Decisões aprovadas aplicadas:
+  - nomes `delivery_runs`/`deliveries` mantidos;
+  - despacho pela loja (só com a conferência concluída) ou pelo entregador, sempre com quem despachou;
+  - 4 motivos de ocorrência, estado parcialmente concluído e resolução (nova tentativa, voltar para a loja, cancelar);
+  - sem PIN e sem leitor embutido;
+  - capacidade por loja com o padrão de hoje.
+- Migração `20261214010000_ordena_0037_dispatch_batches.sql`, aditiva:
+  - `delivery_runs`: `seq` e `code` (LOTE-0001 por loja, gerado no banco; LOTE-10000 sem cortar), `dispatched_by`, `dispatch_channel` (`store`/`courier`), `updated_at`; estado novo `partial`;
+  - `deliveries`: `occurrence` (`customer_absent`, `wrong_address`, `refused`, `delivery_problem`) e `occurrence_at`;
+  - tabela `delivery_run_events` (histórico: montagem, troca de entregador, conferência, despacho com a foto das paradas, desfecho de cada parada, resolução, avisos), RLS só leitura;
+  - tabela `delivery_dispatch_settings` (máx. de paradas 1–50, padrão 20; montar a próxima com outra na rua, padrão sim), RLS só leitura, escrita por `set_dispatch_settings` (`settings.edit`);
+  - funções novas: `store_dispatch_run`, `delivery_run_set_courier`, `courier_report_occurrence`, `resolve_run_stop`, `log_run_notice` (só registra a abertura do aviso; nada é enviado), `delivery_runs_summary` (indicadores reais), `get/set_dispatch_settings`;
+  - gatilho novo `orders_run_recheck`: pedido cancelado ou entregue pela tela Pedidos resolve a parada pendente.
+- O que não muda:
+  - nenhuma permissão, papel, plano ou recurso novo;
+  - nenhuma função, política, índice ou gatilho anterior à 0036 alterado (conferido por comparação de esquema);
+  - só as 10 funções da própria 0036 foram atualizadas, com as mesmas assinaturas e respostas compatíveis (só chaves novas);
+  - erros "não encontrado" das funções novas respondem 404 (`PT404`); as da 0036 ficaram como estavam.
+- Mudança de regra (decisão 3): parada "não entregue" deixa a saída parcialmente concluída em vez de encerrada. A tela atual só lista saídas em montagem e na rua, então nada muda nela. Reatribuir pelo seletor de sempre continua resolvendo e conclui a saída. Quando a 0037 for aplicada, o `e2e-dispatch` precisa esperar `partial` nesse passo (ajuste previsto para a etapa 4).
+- Testes: `test:db` ALL OK, 948 asserções.
+  - 99 novas em `99_delivery_runs_batches.sql`: código por loja, histórico, capacidade, troca de entregador, despacho pela loja e pelo entregador, clique repetido, ocorrências, parcial, as 3 resoluções, resolução pela tela Pedidos e pelo seletor, avisos, indicadores, permissões por papel, 404 entre lojas, fluxo individual e lojas vizinhas intactos;
+  - 1 asserção da 0036 atualizada para a regra nova.
+- Rollback `ordena-backups/pre-0037-rollback.sql` (fora do repositório), testado:
+  - esquema volta idêntico ao da 0036 (funções, colunas, restrições, índices, gatilhos, políticas, permissões e comentários);
+  - o teste original da 0036 passa de novo (79);
+  - com dados, a saída parcial vira concluída e a parada em nova tentativa volta a ser individual, como na regra da 0036.
+- Produção: 0 saídas e 36 migrações (só leitura); 0037 não aplicada. Main em `1669568`; morge intocada.

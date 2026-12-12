@@ -258,3 +258,9 @@ Sem GPS, rastreamento, distância, rota otimizada, previsão de chegada, mapa pr
 
 ### C4. Evoluções futuras (fora do escopo)
 GPS e rastreamento, distância, otimização de rotas, previsão de chegada, mapa próprio, geolocalização compartilhada, multiparadas no app de mapas, WhatsApp pela API oficial. Nenhuma dependência será adicionada para elas agora.
+
+---
+
+## Parte D — Andamento
+- 12/12/2026: decisões C1 aprovadas (manter nomes; despacho pela loja ou pelo entregador; 4 motivos + parcial + resolução; sem PIN; câmera nativa; capacidade por loja; Central como página própria).
+- Etapa 3 (0037) escrita e testada localmente; detalhes em PROGRESS. Falta aplicar em produção (com aprovação) e seguir para a etapa 4.

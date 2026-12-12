@@ -221,15 +221,16 @@ select public.courier_update_delivery((test.dr_del('o3')).id, 'delivered');
 select test.ok('parada entregue: pedido concluído e saída continua na rua',
   test.dr_ost('o3') = 'delivered' and (test.dr_run('R1')).status = 'dispatched');
 select public.courier_update_delivery((test.dr_del('o1')).id, 'failed', 'Cliente ausente');
-select test.ok('última parada "não entregue": saída encerrada sozinha; pedido fica para a loja decidir',
-  (test.dr_run('R1')).status = 'closed' and (test.dr_run('R1')).closed_at is not null
+-- regra da 0037 (decisão aprovada): com parada não entregue a saída fica parcialmente concluída até a loja resolver
+select test.ok('última parada "não entregue": saída parcialmente concluída; pedido fica para a loja decidir',
+  (test.dr_run('R1')).status = 'partial' and (test.dr_run('R1')).closed_at is null
   and test.dr_ost('o1') = 'out_for_delivery' and (test.dr_del('o1')).status = 'failed');
 select public.dispatch_delivery_run(test.get('R2')::uuid);
 select test.ok('com a anterior encerrada, a próxima sai', (test.dr_run('R2')).status = 'dispatched');
 
 call test.login('dr.att@t.local');
 select public.assign_delivery(test.get('o1')::uuid, test.get('dr_C2')::uuid);
-select test.ok('reatribuir o "não entregue" pelo seletor de sempre: vira entrega individual, fora da saída encerrada',
+select test.ok('reatribuir o "não entregue" pelo seletor de sempre: vira entrega individual e resolve a saída (concluída)',
   (test.dr_del('o1')).run_id is null and (test.dr_del('o1')).run_position is null and (test.dr_del('o1')).status = 'assigned'
   and (test.dr_del('o1')).courier_id = test.get('dr_C2')::uuid and (test.dr_run('R1')).status = 'closed');
 

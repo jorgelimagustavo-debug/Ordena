@@ -58,4 +58,10 @@ Migrations em `supabase/migrations` (aplicar em ordem). Testes em `supabase/test
 - Gatilhos: `deliveries_run_detach` (reatribuição tira da saída; impede "Peguei o pedido" avulso em saída em montagem) e `deliveries_run_close` (encerra a saída).
 - RPCs: loja (`deliveries.manage`) `create_delivery_run`, `delivery_run_add`, `delivery_run_remove`, `delivery_run_reorder`, `cancel_delivery_run`; entregador (`deliveries.update_own`) `courier_my_runs`, `courier_check_code`, `dispatch_delivery_run`. Privadas: `dispatch_check_digit`, `dispatch_code`, `parse_dispatch_code`.
 - Correspondência com a especificação: `delivery_batches` = `delivery_runs`; `delivery_batch_orders` = `deliveries` com `run_id`; `establishment_id` = `tenant_id`.
-- Planejado (0037, aditiva, aguarda aprovação): código público do lote por loja, `dispatched_by`, `updated_at`, motivo de ocorrência em `deliveries`, tabela de eventos do lote e estado "parcialmente concluído". Ver `DESPACHO_EM_LOTE.md`.
+- 0037 (escrita e testada localmente; aplicação em produção aguarda aprovação):
+  - `delivery_runs`: `seq`/`code` (LOTE-0001 por loja), `dispatched_by`, `dispatch_channel`, `updated_at`; estado `partial` (parada não entregue sem resolução);
+  - `deliveries`: `occurrence`, `occurrence_at`;
+  - `delivery_run_events` (histórico, RLS só leitura) e `delivery_dispatch_settings` (capacidade por loja);
+  - RPCs `store_dispatch_run`, `delivery_run_set_courier`, `courier_report_occurrence`, `resolve_run_stop` (`retry`/`return`/`cancel`), `log_run_notice`, `delivery_runs_summary`, `get/set_dispatch_settings`;
+  - gatilho `orders_run_recheck`.
+  Ver `DESPACHO_EM_LOTE.md`.
