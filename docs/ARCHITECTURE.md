@@ -45,7 +45,7 @@ Supabase
 ## Despacho em Lote (saídas)
 Detalhes e plano em [`DESPACHO_EM_LOTE.md`](DESPACHO_EM_LOTE.md).
 - **Um só sistema de entregas:** a saída (`delivery_runs`) agrupa linhas de `deliveries`; não há tabela paralela de "pedidos do lote". Montar, ordenar e confirmar reaproveitam `assign_delivery` e `courier_update_delivery`, então status do pedido, histórico e acompanhamento seguem as mesmas regras do despacho individual.
-- **Telas:** Entregas (`DeliveryRuns`: montar, ordenar, imprimir folha, avisar) e Minhas entregas (`CourierPanel`: conferir por código/QR, confirmar a saída, paradas na ordem da loja). Tempo real em `deliveries` e `delivery_runs`.
+- **Telas:** Central de Despacho (`pages/app/Dispatch.tsx`, rota `despacho`: filtros, sugestões por bairro/região, revisão, montar, ordenar, trocar entregador, despachar pela loja, imprimir folha com LOTE, avisar, resolver pendências, concluídas do dia), Entregas (atribuição individual, entregadores e um resumo com acesso à Central; leitura comum em `components/DeliveryRuns.tsx`), capacidade em Configurações e Minhas entregas (`CourierPanel`: conferir por código/QR, confirmar a saída, paradas na ordem da loja). Tempo real em `deliveries` e `delivery_runs`.
 - **Código do talão:** número do pedido + dígito Luhn, calculado igual no banco (`private.dispatch_code`) e no app (`src/lib/dispatchCode.ts`). QR gerado pelo próprio app (`src/lib/qr.ts`, sem dependência), levando só `/app/<loja>/minhas-entregas?conferir=<código>`.
 - **Sem GPS:** a ordem das paradas é a da loja; navegação por link do app de mapas a partir do endereço digitado.
 - **Planejado (etapas 3–7):** Central de Despacho como página própria, eventos do lote, ocorrências por parada, histórico; nenhuma dependência nova sem aprovação.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dispatchCheckDigit, dispatchCode, dispatchLink, orderedStops, parseDispatchCode, runNoticeMessage, runSheetHtml, runTotals, stopAddress,
+import { courierState, dispatchCheckDigit, groupSuggestions, inAgeBucket, minutesSince, runStage, stopPending, dispatchCode, dispatchLink, orderedStops, parseDispatchCode, runNoticeMessage, runSheetHtml, runTotals, stopAddress,
   stopToCollect, type Run, type RunStop } from './dispatch'
 import { ticketHtml, type TicketOrder } from './ticket'
 
@@ -123,5 +123,54 @@ describe('talão: código + QR só na entrega', () => {
   })
   it('entrega sem link (ex.: reimpressão antiga) segue como antes', () => {
     expect(ticketHtml(base, { storeName: 'Loja', paper: '80mm' })).not.toContain('<svg')
+  })
+})
+
+describe('Central de Despacho: helpers de exibição', () => {
+  const now = new Date('2026-12-12T12:00:00Z')
+  it('faixas de horário pelo tempo desde o pedido', () => {
+    expect(minutesSince('2026-12-12T11:50:00Z', now)).toBe(10)
+    expect(minutesSince('2026-12-12T12:05:00Z', now)).toBe(0)
+    expect(inAgeBucket('2026-12-12T11:50:00Z', 'lt15', now)).toBe(true)
+    expect(inAgeBucket('2026-12-12T11:40:00Z', '15to30', now)).toBe(true)
+    expect(inAgeBucket('2026-12-12T11:20:00Z', 'gt30', now)).toBe(true)
+    expect(inAgeBucket('2026-12-12T11:20:00Z', 'lt15', now)).toBe(false)
+    expect(inAgeBucket('2020-01-01T00:00:00Z', 'all', now)).toBe(true)
+  })
+  it('estado do entregador: na rua > avulsa > montando > livre', () => {
+    const runs = [
+      { id: 'r1', status: 'open' as const, courier_id: 'a', code: 'LOTE-0003' },
+      { id: 'r2', status: 'dispatched' as const, courier_id: 'b', code: 'LOTE-0002' },
+      { id: 'r3', status: 'partial' as const, courier_id: 'c', code: 'LOTE-0001', pending: 2 },
+      { id: 'r4', status: 'open' as const, courier_id: 'b', code: 'LOTE-0004' },
+    ]
+    const singles = [{ courier_id: 'd', status: 'picked_up', run_id: null }, { courier_id: 'e', status: 'assigned', run_id: null }]
+    expect(courierState('a', runs, singles)).toMatchObject({ kind: 'assembling', label: 'Montando LOTE-0003', runId: 'r1' })
+    expect(courierState('b', runs, singles)).toMatchObject({ kind: 'out', label: 'Na rua · LOTE-0002' })
+    expect(courierState('c', runs, singles)).toMatchObject({ kind: 'free', pending: 2 })
+    expect(courierState('d', runs, singles).kind).toBe('single')
+    expect(courierState('e', runs, singles).kind).toBe('free')
+  })
+  it('agrupa por bairro sem acento/caixa e ignora bairros únicos ou vazios', () => {
+    const g = groupSuggestions(['Centro', 'centro ', 'Jardim', 'São José', 'Sao jose', 'Sao José', ''], (x) => x)
+    expect(g.map((x) => [x.key, x.items.length])).toEqual([['São José', 3], ['Centro', 2]])
+  })
+  it('estágio e pendência da saída', () => {
+    const st = (status: string, checked = true, os = 'out_for_delivery') => ({ delivery_id: status, position: 1, status, checked, code: '1-8',
+      order: { id: 'o', number: 1, customer_name: 'A', address: null, total: 10, payment_method: 'pix', change_for: null, status: os } })
+    expect(runStage({ status: 'open', stops: [st('assigned', false)] })).toBe('Em montagem')
+    expect(runStage({ status: 'open', stops: [st('assigned')] })).toBe('Aguardando despacho')
+    expect(runStage({ status: 'dispatched', stops: [st('picked_up')] })).toBe('Despachada')
+    expect(runStage({ status: 'dispatched', stops: [st('picked_up'), st('delivered')] })).toBe('Em andamento')
+    expect(runStage({ status: 'partial', stops: [] })).toBe('Parcialmente concluída')
+    expect(stopPending(st('failed'))).toBe(true)
+    expect(stopPending(st('failed', true, 'cancelled'))).toBe(false)
+    expect(stopPending(st('delivered'))).toBe(false)
+  })
+  it('folha impressa mostra o código LOTE', () => {
+    const html = runSheetHtml({ id: 'r', status: 'open', created_at: '2026-12-12T12:00:00Z', dispatched_at: null, closed_at: null, stops: [], code: 'LOTE-0007' },
+      { storeName: 'Loja', courierName: 'Ana', paper: '80mm' })
+    expect(html).toContain('LOTE-0007')
+    expect(html).toContain('<title>Saída LOTE-0007 - Ana</title>')
   })
 })

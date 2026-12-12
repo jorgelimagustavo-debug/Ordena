@@ -12,7 +12,7 @@ const { createClient } = require('@supabase/supabase-js')
 
 const [SLUG, OUT = '.'] = process.argv.slice(2)
 const BASE = (process.env.BASE_URL ?? 'http://localhost:4173').replace(/\/$/, '')
-const env = Object.fromEntries(fs.readFileSync(new URL('../.env.local', import.meta.url), 'utf8').split('\n').filter((l) => l.includes('='))
+const env = Object.fromEntries(fs.readFileSync(process.env.ENV_FILE ?? new URL('../.env.local', import.meta.url), 'utf8').split('\n').filter((l) => l.includes('='))
   .map((l) => [l.split('=')[0].trim(), l.slice(l.indexOf('=') + 1).trim()]))
 const MORGE = '2ea6de69-6406-473a-b9bf-fef3956b01e7'
 const die = (m) => { console.error('ABORTADO:', m); process.exit(2) }

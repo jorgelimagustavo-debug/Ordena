@@ -263,4 +263,5 @@ GPS e rastreamento, distância, otimização de rotas, previsão de chegada, map
 
 ## Parte D — Andamento
 - 12/12/2026: decisões C1 aprovadas (manter nomes; despacho pela loja ou pelo entregador; 4 motivos + parcial + resolução; sem PIN; câmera nativa; capacidade por loja; Central como página própria).
-- Etapa 3 (0037) escrita e testada localmente; detalhes em PROGRESS. Falta aplicar em produção (com aprovação) e seguir para a etapa 4.
+- Etapa 3 (0037) escrita e testada localmente; detalhes em PROGRESS. A aplicação em produção foi adiada para sair junto com a etapa 4.
+- Etapa 4 (Central de Despacho) pronta no `fase-h-wip` e validada no Supabase local com a 0037 (E2E 125/125 em duas lojas novas; `e2e-staff` 49/49 e `e2e-owner` 53/53). Montagem, conferência, despacho e pendências saíram da tela Entregas para a Central (nada foi removido: a atribuição individual e o cadastro de entregadores continuam em Entregas). Falta: publicar (0037 + site) com aprovação, rodar a bateria em produção e seguir para a etapa 5 (tela do entregador).

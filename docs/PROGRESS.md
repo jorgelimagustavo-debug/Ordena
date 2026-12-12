@@ -863,3 +863,21 @@ Despacho em Lote, etapa 3 (banco, migração 0037; só local, não aplicada em p
   - o teste original da 0036 passa de novo (79);
   - com dados, a saída parcial vira concluída e a parada em nova tentativa volta a ser individual, como na regra da 0036.
 - Produção: 0 saídas e 36 migrações (só leitura); 0037 não aplicada. Main em `1669568`; morge intocada.
+
+Despacho em Lote, etapa 4 (Central de Despacho; site + E2E; sem migração nova; só no `fase-h-wip`):
+- Página própria `Central de Despacho` (`/app/<loja>/despacho`, menu Operação, permissão `deliveries.view`, recurso `delivery_management`), no Design System:
+  - indicadores do dia (prontos, em montagem, na rua, com pendência, concluídas hoje via `delivery_runs_summary`);
+  - "Prontos para sair" com filtros de bairro (sem repetir por caixa/acento), região (`delivery_zones`), status (Prontos / Em preparo / Todos), horário (até 15 min, 15 a 30, mais de 30) e pagamento (a cobrar, já pago, por forma); cada pedido mostra código do talão, pagamento, horário, região e observação;
+  - sugestões de agrupamento pelo bairro/região digitados (grupos de 2 ou mais), sem distância nem GPS; respeitam a capacidade;
+  - entregadores livres/ocupados (livre, montando LOTE, na rua LOTE, em entrega avulsa, pendências, sem login);
+  - revisão antes de criar (entregador com situação, reordenar, tirar, totais, aviso de capacidade e da regra "próxima saída"), criando a saída ou adicionando à saída em montagem do entregador;
+  - saídas em montagem com LOTE-XXXX, "x de y conferidos", reordenar/tirar, trocar entregador (`delivery_run_set_courier`; a conferência recomeça), despachar pela loja (`store_dispatch_run`, só com tudo conferido e com confirmação), imprimir folha e desfazer;
+  - na rua e pendências: situação e motivo da ocorrência por parada, aviso wa.me registrado (`log_run_notice`, "Avisado (N×)"), e resolução de cada parada não entregue: nova tentativa (escolhe o entregador), voltar para a loja (exige `orders.edit`) e cancelar pedido (exige `orders.cancel`, motivo opcional);
+  - concluídas hoje com LOTE, entregador, paradas e desfecho, horários, quem despachou (loja e nome, ou entregador) e reimpressão.
+- Folha impressa com o código LOTE-XXXX no topo e no título.
+- Configurações: cartão "Saídas em lote" com máximo de paradas (1 a 50, padrão 20) e "próxima saída com outra na rua" (`get/set_dispatch_settings`; grava só quem tem `settings.edit`).
+- Entregas: o cartão de montagem virou um resumo com link para a Central; a atribuição individual, o "Reatribuir" e o cadastro de entregadores continuam iguais; o selo da parada mostra o LOTE.
+- Testes: unitários 318 (5 novos para os auxiliares da Central e o LOTE na folha); banco 948 asserções; `e2e-dispatch` reescrito (capacidade, filtros, sugestões, revisão, troca de entregador, despacho pelo entregador e pela loja, parcial, voltar para a loja, nova tentativa, cancelamento, concluídas, indicadores, permissões) com `ENV_FILE` para apontar a outro backend e `QA_COURIER2_FILE` opcional para a troca pela tela.
+- Validação no Supabase local (Docker, Postgres 17, 37 migrações com a 0037), app compilado apontando para ele: `e2e-dispatch` 125/125 em duas lojas novas, `e2e-staff` 49/49, `e2e-owner` 53/53. Contas e lojas de QA só no banco local; nenhuma chave local no repositório.
+- Produção intocada: 0037 não aplicada, main em `1669568`, morge intocada. Na publicação, a bateria precisa passar uma 2ª conta de entregador (`QA_COURIER2_FILE`) para a suíte de despacho.
+

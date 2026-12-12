@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Printer, Trash2 } from 'lucide-react'
+import { Printer, Route, Trash2 } from 'lucide-react'
 import { publicAssetUrl, supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
@@ -175,6 +175,7 @@ function Inner() {
           )}
         </Card>
         <PrintCard tenantId={tid} storeName={t.tenant.name} canEdit={canEdit} />
+        {t.hasFeature('delivery_management') && <DispatchCard tenantId={tid} canEdit={canEdit} />}
       </fieldset>
     </div>
   )
@@ -213,6 +214,43 @@ function PrintCard({ tenantId, storeName, canEdit }: { tenantId: string; storeNa
         <Button type="button" variant="ghost" className="-ml-2"
           onClick={() => printHtml(testPageHtml(storeName, form.paper), { kind: 'test', paper: form.paper, copies: 1 }, preparePrintFrame())}>
           <Printer className="size-4" aria-hidden />Imprimir página de teste</Button>
+      </div>
+    </Card>
+  )
+}
+
+/** Capacidade das saídas em lote (0037): máximo de paradas e se a próxima saída pode ser montada com outra na rua.
+ *  Padrão igual às regras de antes (20 paradas; pode montar a próxima). Gravado só por quem tem settings.edit (RPC). */
+function DispatchCard({ tenantId, canEdit }: { tenantId: string; canEdit: boolean }) {
+  const run = useAction()
+  const cur = useData<{ max_stops: number; allow_next_while_out: boolean }>(() => supabase.rpc('get_dispatch_settings', { p_tenant: tenantId }), [tenantId])
+  const [form, setForm] = useState<{ max_stops: string; allow_next_while_out: boolean } | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (cur.data) setForm({ max_stops: String(cur.data.max_stops), allow_next_while_out: cur.data.allow_next_while_out }) }, [cur.data])
+  if (cur.error) return <LoadError message={cur.error} onRetry={cur.reload} />
+  if (!form || !cur.data) return null
+  const n = Number(form.max_stops)
+  const valid = Number.isInteger(n) && n >= 1 && n <= 50
+  const dirty = n !== cur.data.max_stops || form.allow_next_while_out !== cur.data.allow_next_while_out
+  async function save() {
+    if (!form || !valid) return
+    setBusy(true)
+    const r = await run(() => supabase.rpc('set_dispatch_settings', { p_tenant: tenantId, p_max_stops: n, p_allow_next_while_out: form.allow_next_while_out }),
+      'Capacidade das saídas salva')
+    setBusy(false)
+    if (r) cur.setData(r as { max_stops: number; allow_next_while_out: boolean })
+  }
+  return (
+    <Card title={<span className="flex items-center gap-2"><Route className="size-4" aria-hidden />Saídas em lote (Central de Despacho)</span>}
+      actions={canEdit && <Button variant="secondary" loading={busy} disabled={!dirty || !valid} onClick={save}>Salvar capacidade</Button>}>
+      <div className="space-y-3">
+        <Field label="Máximo de paradas por saída" hint="De 1 a 50. Padrão: 20." error={valid ? undefined : 'Informe um número inteiro de 1 a 50.'}>
+          <Input type="number" inputMode="numeric" min={1} max={50} step={1} className="w-32" value={form.max_stops}
+            aria-invalid={!valid} onChange={(e) => setForm({ ...form, max_stops: e.target.value })} />
+        </Field>
+        <Checkbox label="Permitir montar a próxima saída de um entregador enquanto outra está na rua" checked={form.allow_next_while_out}
+          onChange={(v) => setForm({ ...form, allow_next_while_out: v })} />
+        <p className="text-xs text-stone-500">A próxima saída só é despachada quando a da rua terminar, em qualquer caso. Saídas já montadas não mudam.</p>
       </div>
     </Card>
   )

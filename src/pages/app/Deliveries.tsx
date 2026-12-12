@@ -3,11 +3,12 @@ import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { dateTime, DELIVERY_STATUS, money, ORDER_STATUS } from '@/lib/format'
-import { Bike, UserRound } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Bike, Route, UserRound } from 'lucide-react'
 import { fmtPhone } from '@/lib/ticket'
-import { Badge, Button, Card, Checkbox, Empty, Field, Input, Modal, PageHeader, Select, SkeletonList, Table } from '@/components/ui'
+import { Badge, Button, buttonClass, Card, Checkbox, Empty, Field, Input, Modal, PageHeader, Select, SkeletonList, Table } from '@/components/ui'
 import { FeatureGate, LimitMeter, useAction } from '@/components/gates'
-import { DeliveryRuns, RUN_SELECT, type RunRow } from '@/components/DeliveryRuns'
+import { RUN_SELECT, type RunRow } from '@/components/DeliveryRuns'
 
 interface Courier { id: string; name: string; phone: string | null; vehicle: string | null; is_active: boolean; tenant_user_id: string | null }
 type DRow = { id: string; status: string; courier_id: string; assigned_at: string; run_id?: string | null; run_position?: number | null }
@@ -29,8 +30,8 @@ function DeliveriesInner() {
     .eq('tenant_id', tid).eq('fulfillment', 'delivery').in('status', ['confirmed', 'preparing', 'ready', 'out_for_delivery']).order('created_at'), [tid])
   const members = useData<{ id: string; display_name: string | null; roles: { base_role: string; name: string } }[]>(() =>
     supabase.from('tenant_users').select('id, display_name, roles(base_role, name)').eq('tenant_id', tid).eq('status', 'active'), [tid])
-  // saídas em montagem e na rua (0036); RLS: deliveries.view
-  const runs = useData<RunRow[]>(() => supabase.from('delivery_runs').select(RUN_SELECT).eq('tenant_id', tid).in('status', ['open', 'dispatched']).order('created_at'), [tid])
+  // saídas ativas (0036/0037; montagem e despacho ficam na Central de Despacho); RLS: deliveries.view
+  const runs = useData<RunRow[]>(() => supabase.from('delivery_runs').select(RUN_SELECT).eq('tenant_id', tid).in('status', ['open', 'dispatched', 'partial']).order('created_at'), [tid])
   const [edit, setEdit] = useState<Partial<Courier> | null>(null)
 
   useEffect(() => {
@@ -56,12 +57,20 @@ function DeliveriesInner() {
     const d = one(o)
     return o.status === 'ready' && d?.status !== 'picked_up' && !(d?.run_id && activeRuns.has(d.run_id))
   })
-  const reloadAll = () => { orders.reload(); runs.reload() }
   return (
     <div className="space-y-6">
       <PageHeader title="Entregas" actions={<><LimitMeter limitKey="max_couriers" />
         {t.can('couriers.manage') && <Button onClick={() => setEdit({ is_active: true })}>Novo entregador</Button>}</>} />
-      <DeliveryRuns runs={runs.data ?? []} ready={ready} couriers={couriers.data ?? []} onChanged={reloadAll} />
+      <Card title={<span className="flex items-center gap-2"><Route className="size-4" aria-hidden />Saídas em lote</span>}
+        actions={<Link to="../despacho" className={buttonClass('secondary')}>Abrir a Central de Despacho</Link>}>
+        <p className="text-sm text-stone-700">
+          <span className="tabular font-semibold">{ready.length}</span> {ready.length === 1 ? 'pedido pronto' : 'pedidos prontos'} para sair ·{' '}
+          <span className="tabular font-semibold">{(runs.data ?? []).filter((r) => r.status === 'open').length}</span> em montagem ·{' '}
+          <span className="tabular font-semibold">{(runs.data ?? []).filter((r) => r.status === 'dispatched').length}</span> na rua ·{' '}
+          <span className="tabular font-semibold">{(runs.data ?? []).filter((r) => r.status === 'partial').length}</span> com pendência
+        </p>
+        <p className="mt-1 text-xs text-stone-500">Montar, conferir, despachar e resolver pendências das saídas (LOTE) fica na Central de Despacho. Aqui você atribui entregas uma a uma e cadastra entregadores.</p>
+      </Card>
       <Card title="Pedidos para entrega">
         {orders.loading && !orders.data ? <SkeletonList rows={3} label="Carregando entregas…" /> : !orders.data?.length ? <Empty icon={Bike} title="Nenhuma entrega pendente">Pedidos de entrega confirmados aparecem aqui para você atribuir a um entregador.</Empty> : (
           <ul className="divide-y divide-stone-100">
@@ -73,7 +82,7 @@ function DeliveriesInner() {
                   <span className="min-w-40 flex-1">{o.customer_name}<span className="block text-xs text-stone-500">{[o.address?.street, o.address?.number, o.address?.neighborhood].filter(Boolean).join(', ')}</span></span>
                   <Badge tone={ORDER_STATUS[o.status].tone}>{ORDER_STATUS[o.status].label}</Badge>
                   {d && <Badge tone={DELIVERY_STATUS[d.status]?.tone ?? 'sky'}>{DELIVERY_STATUS[d.status]?.label ?? d.status} · {couriers.data?.find((c) => c.id === d.courier_id)?.name}</Badge>}
-                  {d?.run_id && activeRuns.has(d.run_id) && <Badge tone="violet">Saída · parada {d.run_position}</Badge>}
+                  {d?.run_id && activeRuns.has(d.run_id) && <Badge tone="violet">{activeRuns.get(d.run_id)?.code ?? 'Saída'} · parada {d.run_position}</Badge>}
                   {t.can('deliveries.manage') && (o.status !== 'out_for_delivery' || d?.status === 'failed') && (
                     <Select aria-label={`Entregador do pedido ${o.number}`} className="w-48" value={d?.status === 'failed' ? '' : d?.courier_id ?? ''}
                       onChange={async (e) => { if (e.target.value) { await run(() => supabase.rpc('assign_delivery', { p_order: o.id, p_courier: e.target.value }), 'Entrega atribuída'); orders.reload() } }}>

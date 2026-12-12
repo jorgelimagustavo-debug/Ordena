@@ -45,7 +45,7 @@ Referência completa (especificação, situação atual e plano): [`DESPACHO_EM_
 | 1. Banco | `delivery_runs`, colunas em `deliveries`, funções da loja e do entregador, código Luhn | Em produção |
 | 2. Telas e talão | Saídas em Entregas, conferência em Minhas entregas, QR próprio, folha, wa.me | Em produção |
 | 3. Banco (0037, aditiva) | Código LOTE-0001, quem despachou, ocorrências por parada, eventos do lote, parcialmente concluído, troca de entregador, capacidade por loja | Escrita e testada localmente (948 asserções, rollback testado); aplicação em produção aguarda aprovação |
-| 4. Central de Despacho | Página própria, filtros, sugestão por bairro, entregadores livres/ocupados, revisão, despacho pela loja | Planejada |
+| 4. Central de Despacho | Página própria, filtros, sugestão por bairro, entregadores livres/ocupados, revisão, despacho pela loja | Pronta localmente (E2E 125/125 no Supabase local com a 0037); publicação junto com a 0037 aguarda aprovação |
 | 5. Minhas rotas | Lotes do entregador, Google Maps / Waze / Copiar endereço, motivos de ocorrência | Planejada |
 | 6. Avisos e histórico | Registro de avisos sem duplicidade, histórico com filtros e indicadores reais | Planejada |
 | 7. Fechamento | PIN e leitor embutido (se aprovados), E2E cobrindo os 25 testes, publicação | Planejada |
