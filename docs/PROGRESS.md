@@ -717,3 +717,13 @@ Publicação de "Pausar a loja agora" e "Esgotado hoje": backup `pre-pausa-cd26a
 - `morge`: configurações, loja, produtos, 3 pedidos, 5 arquivos, permissões (`949c6787…`) com os mesmos hashes; 0 mesas, sem pausa, oculta da lista pública; morge-check sem escritas.
 - Planos, entitlements e os 20 recursos iguais; 35 migrações. `morgr` com 58 permissões e 0 mesas.
 - Achado sem ação: 1970 registros antigos de auditoria (5 a 7/12) de 15 lojas removidas em ciclos anteriores continuam sem loja. Não são deste ciclo e não foram apagados.
+
+Publicação do Garçom Mesa (etapas 1 e 2):
+- Main: backup `pre-mesas-8d43d16.bundle` (fora do repositório); main avançado por fast-forward de `8d43d16` para `c4394f6`. As migrações 0034 e 0035 já estavam aplicadas.
+- Produção: build `index-7gKZOwq8.js` (o mesmo validado na prévia), com a tela Mesas.
+- E2E em ordenaapp.com.br: nav 180/180, ui 70/70, owner vazia 53/53, shift 32/32, print 32/32, orders 48/48, storefront 71/71, menu 38/38, import 62/62, wizard 30/30, staff 49/49, owner com dados 39/39, public 77/77, pausa/esgotado 32/32, mesas 52/52; prévia do link 24/24.
+  - O staff falhou 2 verificações na 1ª execução, a mesma corrida já vista no local: o teste lia a tela de Entregas antes de a segunda consulta (nome e telefone do entregador) responder. A tela não muda desde a Fase E.
+  - Ajuste só no teste (`e2e-staff.mjs` espera a lista de entregadores carregar, com as mesmas verificações). Repetido em produção: 49/49.
+- Limpeza: 9 lojas e 12 contas de QA removidas após backup (`*-20261212-16*`); 0 QA, 0 mesas e 0 comandas.
+- `morge`: configurações, loja, produtos (nenhum esgotado), 3 pedidos, 5 arquivos e permissões com os mesmos hashes; sem pausa, oculta da lista pública; morge-check sem escritas.
+- Planos, entitlements e os 20 recursos iguais; 35 migrações.
