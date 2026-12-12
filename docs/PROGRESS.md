@@ -766,3 +766,48 @@ Despacho de Entregas em Lote + Código no Talão, etapa 1 (banco, migração 003
 - `morge`: configurações, loja, produtos, 3 pedidos (`3c437f8e…`), 5 arquivos e permissões (`949c6787…`) iguais. Planos, entitlements e os 20 recursos iguais.
 - Rollback testado localmente em `ordena-backups/pre-0036-rollback.sql`, fora do repositório; recusa rodar com saída na rua.
 - Próxima etapa (não iniciada): gerador de QR próprio com testes unitários, código só no talão de entrega, telas de saída em Entregas e no painel do entregador, folha da saída e E2E `e2e-dispatch.mjs`.
+
+Despacho de Entregas em Lote + Código no Talão, etapa 2 (site; sem migração nova):
+- QR próprio, sem dependência externa: `src/lib/qr.ts` (modo byte UTF-8, correção nível M, versões 1 a 40, escolha de máscara por penalidade) e SVG gerado pelo app.
+  - Testes unitários (`qr.test.ts`):
+    - tabelas do padrão, BCH de formato e versão, exemplo Reed-Solomon do padrão;
+    - 12 matrizes idênticas às de outra implementação (python-qrcode, versões 1 a 26);
+    - leitura de volta por um leitor próprio do teste (formato, máscara, blocos, síndromes zero, texto) em 14 textos até a versão 40;
+    - um módulo trocado é detectado.
+  - Na validação, os QRs impressos nos talões do E2E (local e prévia) foram lidos pelo OpenCV e devolveram exatamente o link de conferência.
+- Código do talão: `src/lib/dispatchCode.ts`, mesmo cálculo Luhn do banco.
+  - Testes (`dispatch.test.ts`):
+    - mesmos vetores do banco;
+    - aceita hífen, `#` e espaços;
+    - ida e volta de 1 a 99.999;
+    - troca de dígitos vizinhos recusada, exceto o par 09/90, limite conhecido do Luhn.
+- Talão (`ticket.ts`): bloco "CÓDIGO DA SAÍDA" com código grande e QR só no talão de entrega (26 mm em 80 mm, 22 mm em 58 mm, 30 mm em A4). Retirada, balcão e mesa saem como antes. O QR leva `/app/<loja>/minhas-entregas?conferir=<código>`.
+- Entregas (loja), componente `DeliveryRuns`:
+  - "Prontos para sair": só entregas no estado Pronto fora de saída ativa, com o código de cada uma;
+  - montar a saída escolhendo o entregador; só aparecem entregadores com login, e sem nenhum com login a tela explica e indica a atribuição um a um;
+  - "Adicionar à saída de <nome>", setas Subir/Descer, "Tirar da saída", "Desfazer saída" com confirmação própria e "x de y conferidos" em tempo real;
+  - "Imprimir folha da saída": paradas na ordem da loja com código, cliente, telefone, endereço, referência, o que cobrar, troco a levar e totais. A folha busca a saída no servidor no clique;
+  - depois da saída, "Avisar" (wa.me) por cliente: "Você é a próxima parada" ou "Você é a 2ª parada de 3 da rota", sem horário previsto. Nada é enviado automaticamente;
+  - a lista individual de sempre continua, com o selo "Saída · parada N".
+- Minhas entregas (entregador):
+  - quadro "Saída para conferir" com o campo "Código do talão" e as paradas conferidas;
+  - "Confirmar saída · N pacotes" só com tudo conferido ("Faltam N para conferir");
+  - o link do QR confere na hora e limpa o endereço;
+  - código inválido e pacote fora da saída são respondidos na tela, sem ida ao servidor, com o mesmo texto do banco;
+  - depois da saída, cards na ordem da loja com "Parada X de Y";
+  - entrega individual segue com "Peguei o pedido";
+  - o mapa continua por endereço digitado (sem GPS).
+- Login: o redirecionamento guarda também a busca do endereço (ex.: `?conferir=`), para o QR lido com o celular deslogado voltar à conferência depois de entrar.
+- Achado sem ação no banco: recusas "não encontrado" (P0002) voltam como HTTP 500 pelo PostgREST. Já era assim nas funções antigas (ex.: `courier_update_delivery`). Para o caso frequente no balcão, a tela valida antes.
+- Testes:
+  - vitest 313/313 (52 novos); typecheck;
+  - novo E2E `scripts/e2e-dispatch.mjs`, 55 verificações contra o Supabase real: dono no computador, entregador no iPhone 13, QR deslogado passando pelo login, wa.me, folha, encerramento automático e isolamento.
+- Bateria das 16 suítes, local (preview contra o Supabase real): nav 180, ui 70, owner vazia 53, shift 32, print 32, orders 48, storefront 71, menu 38, import 62, wizard 29, staff 49, owner com dados 39, public 77, pausa 32, mesas 52, saídas 55, todas sem falha.
+  - Durante o desenvolvimento, repetições seguidas do E2E de saídas esbarraram no limite anti-abuso da vitrine ("Muitos pedidos em sequência"). É a proteção do app, não uma falha.
+- Bateria das 16 suítes na prévia Vercel do ramo (`ordena-git-fase-h-wip-mj-sites.vercel.app`, build de `a98df7c`, o mesmo `index-C3kqEENF.js` do local): nav 180, ui 70, owner vazia 53, shift 32, print 32, orders 48, storefront 71, menu 38, import 62, wizard 30, staff 49, owner com dados 39, public 77, pausa 32, mesas 52, saídas 55; prévia do link 24/24.
+  - Na 1ª execução, saídas ficou em 54/55: o teste lia o seletor de entregadores antes de a segunda consulta responder, a mesma corrida já vista no e2e-staff.
+  - Ajuste só no teste (espera a opção carregar, mesma verificação). Repetida na prévia: 55/55.
+- Limpeza: 20 lojas e 28 contas `qa.dsh.*` removidas após backup (`*-20261212-172*`). Ficaram 0 QA, 0 saídas, 0 entregas, 0 entregadores, 0 mesas e 0 comandas. Arquivos locais com senhas de QA e o cookie da prévia apagados.
+- `morge`: configurações, loja, produtos (nenhum esgotado), 3 pedidos (`3c437f8e…`), 5 arquivos e permissões (`949c6787…`) com os mesmos hashes; sem pausa, oculta da lista pública; morge-check sem escritas.
+- Planos (`32646ca6…`), entitlements (`bafbfa97…`) e os 20 recursos iguais; `morgr` com 58 permissões; 36 migrações. Main não alterado (`2a17084`).
+- Os 1970 registros antigos de auditoria sem loja continuam como estavam (achado de ciclos anteriores).

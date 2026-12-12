@@ -149,6 +149,8 @@ ok('"Prontos para sair": só entregas no estado Pronto (sem a confirmada nem a r
   [D1, D2, D3].every((o) => rt.includes(`#${o.number}`)) && !rt.includes(`#${D4.number}`) && !rt.includes(`#${P.number}`), rt)
 ok('cada pronto mostra o código do talão', rt.includes(code(D2.number)))
 const sel = desk.getByLabel('Entregador da saída')
+// os entregadores vêm de outra consulta: espera a lista carregar antes de ler as opções
+await sel.locator('option', { hasText: 'Entregador Saída QA' }).waitFor({ state: 'attached', timeout: 20000 }).catch(() => {})
 const opts = await sel.locator('option').allInnerTexts()
 ok('saída só com entregador com login (o sem login fica de fora)', opts.includes('Entregador Saída QA') && !opts.includes('Moto Sem Login QA'), opts.join('|'))
 for (const o of [D1, D2, D3]) await readyList.getByLabel(`#${o.number}`).check()
