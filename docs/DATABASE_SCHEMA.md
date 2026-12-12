@@ -27,7 +27,7 @@ Migrations em `supabase/migrations` (aplicar em ordem). Testes em `supabase/test
 ## Operação
 `categories`, `products`, `product_addon_groups`, `product_addons`, `combos`, `combo_items`, `promotions`, `coupons`,
 `delivery_zones`, `customers`, `customer_addresses`, `customer_interactions`, `couriers`, `tenant_order_counters`,
-`orders` (com `public_token`), `order_items`, `order_status_history`, `deliveries`, `financial_transactions`,
+`orders` (com `public_token`), `order_items`, `order_status_history`, `deliveries`, `delivery_runs`, `financial_transactions`,
 `stock_movements`, `storage_assets`.
 
 ## Integridade entre estabelecimentos
@@ -51,3 +51,11 @@ Migrations em `supabase/migrations` (aplicar em ordem). Testes em `supabase/test
   `undo_scheduled_change`, `get_subscription_overview`, `get_my_entitlements`, `get_my_permissions`, `get_my_context`.
 - MASTER: `admin_*` (todas exigem motivo e geram auditoria). Simulador: `sim_*` (somente estabelecimentos de teste).
 - Serviço (só `service_role`): `service_apply_checkout`, `service_process_subscriptions`, `service_add_member`, `service_add_test_member`.
+
+## Despacho em Lote (migração 0036, em produção)
+- `delivery_runs`: uma saída de um entregador. `status` `open` (em montagem) → `dispatched` (na rua) → `closed` (encerrada sozinha quando nenhuma parada segue pendente); `open` → `cancelled`. `created_by`, `created_at`, `dispatched_at`, `closed_at`. Índices únicos: no máximo uma saída `open` e uma `dispatched` por entregador. RLS: leitura com `deliveries.view` ou pelo próprio entregador; sem política de escrita.
+- `deliveries` (já existia) ganhou `run_id`, `run_position` (1–99) e `checked_at`. Continua uma entrega por pedido (`unique (tenant_id, order_id)`), o que impede um pedido em dois lotes.
+- Gatilhos: `deliveries_run_detach` (reatribuição tira da saída; impede "Peguei o pedido" avulso em saída em montagem) e `deliveries_run_close` (encerra a saída).
+- RPCs: loja (`deliveries.manage`) `create_delivery_run`, `delivery_run_add`, `delivery_run_remove`, `delivery_run_reorder`, `cancel_delivery_run`; entregador (`deliveries.update_own`) `courier_my_runs`, `courier_check_code`, `dispatch_delivery_run`. Privadas: `dispatch_check_digit`, `dispatch_code`, `parse_dispatch_code`.
+- Correspondência com a especificação: `delivery_batches` = `delivery_runs`; `delivery_batch_orders` = `deliveries` com `run_id`; `establishment_id` = `tenant_id`.
+- Planejado (0037, aditiva, aguarda aprovação): código público do lote por loja, `dispatched_by`, `updated_at`, motivo de ocorrência em `deliveries`, tabela de eventos do lote e estado "parcialmente concluído". Ver `DESPACHO_EM_LOTE.md`.

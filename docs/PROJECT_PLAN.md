@@ -31,3 +31,24 @@ painel operacional por função, CRM, entregas, financeiro e um painel MASTER qu
 3. **WhatsApp v1** usa link `wa.me`: o pedido fica gravado, mas o envio depende do cliente tocar em "enviar".
 4. **Testes locais** rodam em Postgres 16 com um shim do Supabase; o projeto remoto usa Postgres 17 + Auth/Storage/Realtime reais. É preciso repetir os testes num projeto de homologação.
 5. Sem repositório GitHub conectado, o código só existe neste ambiente efêmero.
+
+## Roadmap — Despacho em Lote (especificação oficial de 12/12/2026)
+Referência completa (especificação, situação atual e plano): [`DESPACHO_EM_LOTE.md`](DESPACHO_EM_LOTE.md).
+
+- **Objetivo:** agrupar vários pedidos de delivery prontos em uma saída (lote) com um entregador, sequência de paradas definida pela loja, conferência por código/QR e conclusão individual de cada pedido. Navegação só por apps externos (Google Maps, Waze); **sem GPS, rastreamento ou cálculo de distância** nesta versão.
+- **Pré-requisito da especificação (concluído):** Garçom Mesa publicado, testado em produção, QA limpo e morge-check (ver PROGRESS).
+- **Já em produção (main `1669568`):** etapa 1 (migração 0036, `delivery_runs`) e etapa 2 (montagem e ordenação da saída em Entregas, talão com código e QR, conferência e confirmação pelo entregador, folha da saída, avisos wa.me manuais, E2E `e2e-dispatch`).
+- **Regras de negócio mantidas:** pedido nunca em dois lotes ativos; só pedidos de entrega Prontos; cada pedido mantém número, status e histórico; o despacho individual continua existindo; confirmação do lote é tudo ou nada.
+
+| Etapa | Escopo | Estado |
+|---|---|---|
+| 1. Banco | `delivery_runs`, colunas em `deliveries`, funções da loja e do entregador, código Luhn | Em produção |
+| 2. Telas e talão | Saídas em Entregas, conferência em Minhas entregas, QR próprio, folha, wa.me | Em produção |
+| 3. Banco (0037, aditiva) | Código LOTE-0001, quem despachou, ocorrências por parada, eventos do lote, parcialmente concluído, troca de entregador, capacidade por loja | **Planejada — aguarda decisões (DESPACHO_EM_LOTE.md, C1)** |
+| 4. Central de Despacho | Página própria, filtros, sugestão por bairro, entregadores livres/ocupados, revisão, despacho pela loja | Planejada |
+| 5. Minhas rotas | Lotes do entregador, Google Maps / Waze / Copiar endereço, motivos de ocorrência | Planejada |
+| 6. Avisos e histórico | Registro de avisos sem duplicidade, histórico com filtros e indicadores reais | Planejada |
+| 7. Fechamento | PIN e leitor embutido (se aprovados), E2E cobrindo os 25 testes, publicação | Planejada |
+
+- **Limitações da 1ª versão:** sem GPS, rastreamento, rota otimizada, previsão de chegada, mapa próprio ou envio automático de WhatsApp sem a API oficial validada.
+- **Evoluções futuras (fora do escopo):** rastreamento, distância, otimização de rotas, previsão de chegada, mapa próprio, multiparadas no app de mapas, WhatsApp pela API oficial.

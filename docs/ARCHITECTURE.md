@@ -41,3 +41,11 @@ Supabase
 - **Erros padronizados**: limite → SQLSTATE `P0402`, recurso fora do plano → `P0403` (detalhe JSON com plano sugerido),
   permissão → `42501`. O frontend abre o aviso de upgrade a partir desses códigos.
 - **Preço sempre recalculado no servidor** (`price_order`); o carrinho do navegador é só uma sugestão.
+
+## Despacho em Lote (saídas)
+Detalhes e plano em [`DESPACHO_EM_LOTE.md`](DESPACHO_EM_LOTE.md).
+- **Um só sistema de entregas:** a saída (`delivery_runs`) agrupa linhas de `deliveries`; não há tabela paralela de "pedidos do lote". Montar, ordenar e confirmar reaproveitam `assign_delivery` e `courier_update_delivery`, então status do pedido, histórico e acompanhamento seguem as mesmas regras do despacho individual.
+- **Telas:** Entregas (`DeliveryRuns`: montar, ordenar, imprimir folha, avisar) e Minhas entregas (`CourierPanel`: conferir por código/QR, confirmar a saída, paradas na ordem da loja). Tempo real em `deliveries` e `delivery_runs`.
+- **Código do talão:** número do pedido + dígito Luhn, calculado igual no banco (`private.dispatch_code`) e no app (`src/lib/dispatchCode.ts`). QR gerado pelo próprio app (`src/lib/qr.ts`, sem dependência), levando só `/app/<loja>/minhas-entregas?conferir=<código>`.
+- **Sem GPS:** a ordem das paradas é a da loja; navegação por link do app de mapas a partir do endereço digitado.
+- **Planejado (etapas 3–7):** Central de Despacho como página própria, eventos do lote, ocorrências por parada, histórico; nenhuma dependência nova sem aprovação.

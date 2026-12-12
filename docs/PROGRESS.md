@@ -821,3 +821,16 @@ Publicação do Despacho de Entregas em Lote (etapas 1 e 2):
 - `morge`: configurações, loja, produtos (nenhum esgotado), 3 pedidos (`3c437f8e…`), 5 arquivos e permissões (`949c6787…`) com os mesmos hashes; sem pausa, oculta da lista pública; morge-check sem escritas.
 - Planos (`32646ca6…`), entitlements (`bafbfa97…`) e os 20 recursos iguais; `morgr` com 58 permissões; 36 migrações.
 - Os 1970 registros antigos de auditoria sem loja continuam como estavam.
+
+Despacho em Lote — especificação oficial registrada (12/12/2026; só documentação):
+- Especificação completa registrada em `docs/DESPACHO_EM_LOTE.md` (parte A) e no roadmap do `PROJECT_PLAN.md`; seções em ARCHITECTURE, DATABASE_SCHEMA, SECURITY, INTEGRATIONS e DEPLOYMENT.
+- Comparação seção a seção com a 0036 e a Etapa 2 (parte B). Lacunas reais:
+  - identificador público do lote, quem despachou, eventos do lote;
+  - "parcialmente concluído" (hoje a saída encerra mesmo com parada não entregue) e resolução de pendências;
+  - motivos de ocorrência por parada;
+  - Central de Despacho como página, com filtros, entregadores livres/ocupados, troca de entregador e lotes concluídos;
+  - despacho pela loja com registro do responsável;
+  - seção "Minhas rotas"; Waze e Copiar endereço;
+  - registro de avisos; histórico e indicadores;
+  - leitor de QR embutido e PIN (a decidir).
+- Decisões pendentes e etapas 3 a 7 propostas (parte C). Nenhum código, banco ou dado alterado; morge intocada.

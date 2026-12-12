@@ -64,3 +64,10 @@ QA_USERS_FILE=/caminho/fora-do-repo/qa-users.json npm run test:e2e:ops
 1. Rodar `supabase/scripts/remove_qa_data.sql` (remove contas e estabelecimentos de QA, com prévia e travas).
 2. Auth: ativar proteção contra senhas vazadas, SMTP próprio, Site URL/Redirect URLs com o domínio final.
 3. Trocar `MP_ENV` para `production` só depois do sandbox validado, com o token de produção.
+
+## 5. Publicação de etapas (procedimento padrão)
+1. Validar no `fase-h-wip`: typecheck, vitest, `test:db`, bateria E2E (16 suítes, incluindo `e2e-dispatch.mjs`) local e na prévia da Vercel.
+2. Backup `git bundle` fora do repositório e avanço do `main` por fast-forward (a Vercel publica a partir do `main`).
+3. Migrações: só aditivas, aplicadas antes do código que as usa, com rollback testado localmente e hashes de funções, políticas e gatilhos existentes conferidos.
+4. Em produção: bateria completa e prévia de links; depois backup e remoção das contas/lojas de QA (0 restante) e morge-check (hashes da morge, planos e permissões).
+5. Despacho em Lote: as próximas etapas (0037 em diante) seguem este roteiro, uma por vez, cada uma com aprovação antes do `main`. Ver `DESPACHO_EM_LOTE.md`.

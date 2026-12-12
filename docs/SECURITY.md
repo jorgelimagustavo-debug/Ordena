@@ -40,3 +40,10 @@ estoque e cupom (com bloqueio de linha) no servidor.
 - Rodar `get_advisors` (segurança e desempenho) do Supabase após aplicar as migrations.
 - Ativar proteção contra senhas vazadas e confirmação de e-mail no Auth.
 - Políticas do Storage só são criadas quando o schema `storage` existe; testar upload real.
+
+## Despacho em Lote
+- `delivery_runs` com RLS; escrita só por funções `security definer` que checam loja e permissão (`deliveries.manage` para a loja, `deliveries.update_own` para o entregador). Chaves compostas `(tenant_id, id)`.
+- Entregador vê só as próprias saídas, com dados mínimos de cada parada; uma loja nunca lê saídas de outra (test:db e E2E).
+- O código e o QR do talão não levam dados pessoais (só a loja e `número-dígito`). Não são mecanismo de segurança: o banco só aceita códigos da saída em montagem do próprio entregador. O QR **não** confirma entrega.
+- Confirmação da saída tudo ou nada, com bloqueio de linha (clique repetido não duplica).
+- Pendências conhecidas: sem trilha de auditoria própria do lote (planejada: eventos do lote); recusas "não encontrado" (P0002) chegam como HTTP 500 pela API (padrão antigo; a tela valida antes; funções novas devem responder 4xx).

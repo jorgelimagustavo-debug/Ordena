@@ -36,3 +36,7 @@ URL do webhook: `https://<projeto>.supabase.co/functions/v1/mercadopago-webhook`
 ## WhatsApp
 O pedido é gravado (`place_order`) **antes** de abrir o `wa.me`. O número vem das configurações da loja.
 A abertura é registrada (`mark_whatsapp_opened`), não o envio — não fingimos envio automático.
+
+## Despacho em Lote: mapas e avisos
+- **Mapas:** só links para apps externos a partir do endereço digitado (hoje Google Maps; Waze e "Copiar endereço" planejados). Sem GPS, rastreamento, geocodificação ou cálculo de distância; nenhuma chave de API de mapas.
+- **Avisos ao cliente:** o despacho muda o pedido para "Saiu para entrega" e a página de acompanhamento atualiza sozinha. O aviso pelo WhatsApp é manual (`wa.me`, botão "Avisar"); **nada é enviado automaticamente** e o envio não é simulado. Registro de aviso aberto e envio pela API oficial (`whatsapp_mode = cloud_api`, não validado) ficam para etapas futuras.
