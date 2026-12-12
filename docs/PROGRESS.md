@@ -690,3 +690,30 @@ Publicação de "Pausar a loja agora" e "Esgotado hoje": backup `pre-pausa-cd26a
 - Pausa da loja vale só para a vitrine: rodadas de mesa seguem com a loja pausada; item esgotado hoje e estoque continuam bloqueando.
 - Testes: `test:db` ALL OK (746; 63 novas em `97_table_service.sql`). Vitest 250/250, typecheck ok.
 - Produção: 0034 aplicada (34 migrações); políticas, índices e gatilhos existentes com o mesmo hash; +8 funções, +18 colunas, +4 políticas, RLS 49. `morge`: permissões, configurações, loja, produtos, 3 pedidos, 5 arquivos com os mesmos hashes, 0 mesas; morge-check sem escritas. Planos e recursos iguais. Rollback em `ordena-backups/pre-0034-rollback.sql`.
+
+**13/12/2026 — Garçom Mesa, etapa 2: tela `/app/:slug/mesas` e regras da migração 0035 (commits `689d2f6` e seguinte; ramo `fase-h-wip`, ainda não publicado no main).**
+- Banco: migração 0035 (`20261213020000_ordena_0035_table_service_rules.sql`), já aplicada.
+  - Pedido mínimo dispensado só nas rodadas de mesa: `private.price_order` ganhou uma sobrecarga privada de 7 argumentos (sem acesso de cliente); a de 6 argumentos chama com `false`, então vitrine, cotação e balcão seguem iguais.
+  - `place_order` (vitrine pública) recusa tudo que não for entrega ou retirada: "Pelo site, a loja recebe pedidos para entrega ou retirada".
+  - Nova `table_menu(loja)`: o cardápio do lançamento, para quem tem `tables.create`; funciona com a loja em preparação ou pausada.
+  - `table_board` mantém no quadro a mesa desativada que ainda tem comanda aberta, e `table_session_detail` passou a devolver as formas de pagamento da loja.
+  - Rollback em `ordena-backups/pre-0035-rollback.sql`.
+- Tela Mesas (Operação, logo após Pedidos; `tables.view` + recurso `order_management`):
+  - quadro do salão com livre/ocupada, tempo aberto, rodadas, total do servidor e "Pronta para servir", atualizado em tempo real e a cada 20 s;
+  - "Abrir mesa", com número de pessoas opcional;
+  - comanda com as rodadas, "Marcar como servida", "Trocar de mesa" e "Fechar conta" (Pix, dinheiro…; bloqueado com rodada na cozinha). A comanda vazia vira "Liberar mesa", sem cobrança;
+  - lançamento pelo celular: busca, categorias, um toque por item, opções obrigatórias na mesma janela, observação da rodada e "Enviar para a cozinha · N itens · R$";
+  - "Gerenciar mesas": cadastro rápido (Mesa 1…N), nova mesa, renomear, desativar e reativar; nome repetido recusado.
+- Ajustes em telas existentes: a cozinha mostra o nome da mesa; Pedidos mostra "lançado na mesa" e o pagamento "Na conta da mesa" (também em Relatórios e no cupom). As listas de escolha de pagamento não oferecem "tab".
+- Testes:
+  - `test:db` ALL OK (770; 24 novas em `98_table_service_rules.sql`);
+  - vitest 261/261 (novos `tables.test.ts` e helpers da vitrine); typecheck;
+  - novo E2E `scripts/e2e-tables.mjs`, 52 verificações contra o Supabase real (dono no computador, atendente no iPhone 13).
+- Bateria das 15 suítes, local (preview contra o Supabase real): nav 180, ui 70, owner vazia 53, shift 32, print 32, orders 48, storefront 71, menu 38, import 62, wizard 29, staff 49, owner com dados 39, public 77, pausa 32, mesas 52, todas sem falha.
+  - Na 1ª execução, storefront e public pararam porque a vitrine de QA não tinha sido preparada (passo de QA esquecido) e staff falhou 2 verificações por ler a tela antes de a lista de entregadores carregar. Repetidas, passaram.
+- Bateria das 15 suítes na prévia Vercel do ramo (`ordena-git-fase-h-wip-mj-sites.vercel.app`, build de `689d2f6`, acesso por link de compartilhamento temporário da Vercel): nav 180, ui 70, owner vazia 53, shift 32, print 32, orders 48, storefront 71, menu 38, import 62, wizard 30 (com a prévia do link de loja em preparação), staff 49, owner com dados 39, public 77, pausa 32, mesas 52; prévia do link 24/24.
+  - Na 1ª execução, a barra de comentários que a Vercel injeta só nas prévias (`vercel.live`, bloqueada pela rede do ambiente de testes) contou como erro de JS em 3 suítes, e o `fetch` do wizard não passou pelo proxy. Com esse script respondido vazio só no teste, as 4 suítes foram repetidas e passaram. Não existe em produção.
+- Limpeza: 18 lojas e 24 contas `qa.dsh.*` removidas após backup (`*-20261212-02*`); 0 QA, 0 mesas e 0 comandas no banco.
+- `morge`: configurações, loja, produtos, 3 pedidos, 5 arquivos, permissões (`949c6787…`) com os mesmos hashes; 0 mesas, sem pausa, oculta da lista pública; morge-check sem escritas.
+- Planos, entitlements e os 20 recursos iguais; 35 migrações. `morgr` com 58 permissões e 0 mesas.
+- Achado sem ação: 1970 registros antigos de auditoria (5 a 7/12) de 15 lojas removidas em ciclos anteriores continuam sem loja. Não são deste ciclo e não foram apagados.
