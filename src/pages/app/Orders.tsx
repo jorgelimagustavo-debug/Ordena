@@ -6,12 +6,14 @@ import { dateTime, FULFILLMENT, money, ORDER_STATUS, PAYMENT_METHODS } from '@/l
 import { Badge, Button, cn, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, useToast } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 import { isValidWhatsapp, noticesFor, statusMessage, STATUS_NOTICES, whatsappUrl } from '@/lib/whatsapp'
-import { Bike, Clock, MessageCircle, MessageSquareText, Printer, ShoppingBag, Utensils } from 'lucide-react'
+import { BellRing, Bike, Clock, MessageCircle, MessageSquareText, Printer, ShoppingBag, Utensils, Volume2, VolumeX } from 'lucide-react'
 import { loadAddonGroups, markPrinted, preparePrintFrame, printedIds, printHtml, usePrintSettings } from '@/lib/printing'
 import { fmtPhone, PAPERS, shouldAutoPrint, ticketHtml } from '@/lib/ticket'
-import { addressLine, changeToBring, hasNotes, itemsSummary, nextActions, orderAge, primaryAction, queueTitle, type NextAction, type Urgency } from '@/lib/orderQueue'
+import { addressLine, changeToBring, estimateFor, hasNotes, itemsSummary, nextActions, orderTiming, primaryAction, queueTitle, sortQueue, unseenPending,
+  type NextAction, type OrderTiming, type Urgency } from '@/lib/orderQueue'
+import { loadSeen, markSeen, playAlert, REPEAT_MS, setSoundEnabled, soundEnabled, soundUnlocked, unlockSound } from '@/lib/newOrderAlert'
 
-interface Order { id: string; number: number; customer_name: string; customer_phone: string; fulfillment: string; address: Record<string, string> | null
+interface Order { id: string; number: number; customer_name: string; customer_phone: string; fulfillment: string; address: Record<string, string> | null; zone_id: string | null
   subtotal: number; discount: number; delivery_fee: number; total: number; payment_method: string; payment_status: string; change_for: number | null
   status: string; notes: string | null; created_at: string; coupon_code: string | null; whatsapp_opened_at: string | null; source: string
   order_items: { id: string; name: string; quantity: number; total: number; addons: { id?: string; name: string }[]; notes: string | null }[] }
@@ -21,7 +23,7 @@ const DONE = ['delivered', 'cancelled']
 const FULFILLMENT_ICON: Record<string, typeof Bike> = { delivery: Bike, pickup: ShoppingBag, dine_in: Utensils }
 const URGENCY_CARD: Record<Urgency, string> = { normal: 'border-l-stone-200', attention: 'border-l-amber-400', late: 'border-l-red-500' }
 const URGENCY_TEXT: Record<Urgency, string> = { normal: 'text-stone-500', attention: 'text-amber-700', late: 'font-semibold text-danger-700' }
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+const hhmm = (iso: string | number) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const addonIds = (o: Order) => o.order_items.flatMap((i) => (i.addons ?? []).map((a) => a.id ?? ''))
 
 export default function Orders() {
@@ -51,28 +53,70 @@ function OrdersInner() {
     [tid, tab])
   // a janela acompanha o pedido atualizado em tempo real; se ele saiu desta aba, mantém a última versão
   const sel = (selId && data?.find((o) => o.id === selId)) || (snap?.id === selId ? snap : null)
-  const open = (o: Order) => { setSnap(o); setSelId(o.id) }
+  const [seen, setSeen] = useState<string[]>(() => loadSeen(tid))
+  const see = (ids: string[]) => { if (ids.length) setSeen(markSeen(tid, ids)) }
+  const open = (o: Order) => { setSnap(o); setSelId(o.id); see([o.id]) }
   const close = () => { setSelId(null); setSnap(null) }
   const can = (p: string) => t.hasPermission(p)
+
+  // pendentes (qualquer aba): base do alerta de pedido novo
+  const { data: pendingRows, reload: reloadPending } = useData<{ id: string; status: string; source: string }[]>(() => supabase.from('orders')
+    .select('id, status, source').eq('tenant_id', tid).eq('status', 'pending').limit(200), [tid])
+  // tempo estimado configurado (loja e regiões de entrega): base do destaque de atrasados
+  const { data: storeEta } = useData<{ estimated_minutes: number | null } | null>(() => supabase.from('tenant_settings')
+    .select('estimated_minutes').eq('tenant_id', tid).maybeSingle(), [tid])
+  const { data: zoneRows } = useData<{ id: string; estimated_minutes: number | null }[]>(() => supabase.from('delivery_zones')
+    .select('id, estimated_minutes').eq('tenant_id', tid), [tid])
+  const zoneEta = useMemo(() => Object.fromEntries((zoneRows ?? []).map((z) => [z.id, z.estimated_minutes])), [zoneRows])
+  const timing = (o: Order): OrderTiming => orderTiming(o.created_at, now, o.status, estimateFor(o, storeEta?.estimated_minutes, zoneEta))
 
   // Realtime: RLS garante que só chegam eventos do próprio estabelecimento
   useEffect(() => {
     const ch = supabase.channel(`orders-${tid}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `tenant_id=eq.${tid}` }, (p) => {
-        if (p.eventType === 'INSERT') { try { new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAAAAAP8A').play() } catch { /* sem áudio */ } }
-        reload()
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `tenant_id=eq.${tid}` }, () => {
+        reload(); reloadPending()
       }).subscribe()
     return () => { supabase.removeChannel(ch) }
-  }, [tid, reload])
+  }, [tid, reload, reloadPending])
 
   // relógio da fila (tempo de espera nos cartões)
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(i) }, [])
 
-  const grouped = useMemo(() => statuses.map((s) => ({ s, items: (data ?? []).filter((o) => o.status === s) })), [data, statuses])
+  const grouped = useMemo(() => statuses.map((s) => {
+    const items = (data ?? []).filter((o) => o.status === s)
+    // atrasados no topo de cada etapa (só na fila em andamento)
+    return { s, items: tab === 'open' ? sortQueue(items, (o) => orderTiming(o.created_at, now, o.status, estimateFor(o, storeEta?.estimated_minutes, zoneEta)).lateBy) : items }
+  }), [data, statuses, tab, now, storeEta, zoneEta])
   const pendingCount = tab === 'open' ? (data ?? []).filter((o) => o.status === 'pending').length : null
+  const lateCount = tab === 'open' ? grouped.reduce((n, g) => n + g.items.filter((o) => timing(o).lateBy).length, 0) : 0
+
+  // Alerta insistente: pedido novo (pendente e ainda não aberto neste aparelho) repete o aviso até ser aberto.
+  const unseen = useMemo(() => unseenPending(pendingRows ?? [], new Set(seen)), [pendingRows, seen])
+  const [soundOn, setSoundOn] = useState(soundEnabled)
+  const [unlocked, setUnlocked] = useState(soundUnlocked)
   useEffect(() => {
-    if (pendingCount !== null) document.title = queueTitle(pendingCount)
-  }, [pendingCount])
+    // o navegador só libera som após um gesto: o primeiro clique/toque/tecla na página já libera
+    // (o aviso só se atualiza depois: mudar o layout no mesmo toque cancelaria a rolagem suave dos atalhos)
+    const go = () => { void unlockSound().then((on) => { setTimeout(() => setUnlocked(on), 800) }) }
+    window.addEventListener('pointerdown', go); window.addEventListener('keydown', go)
+    return () => { window.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go) }
+  }, [])
+  const unseenKey = unseen.join(',')
+  useEffect(() => {
+    if (!unseen.length || !soundOn) return
+    playAlert()
+    const i = setInterval(playAlert, REPEAT_MS)
+    return () => clearInterval(i)
+    // toca de novo na hora quando chega outro pedido novo (a lista muda)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unseenKey, soundOn, unlocked])
+  // pedidos que saíram de "pendente" (confirmados em outro aparelho, cancelados) não contam mais; nada a gravar
+  const toggleSound = () => { const v = !soundOn; setSoundEnabled(v); setSoundOn(v); if (v) void unlockSound().then(setUnlocked) }
+
+  useEffect(() => {
+    if (pendingCount !== null || unseen.length) document.title = queueTitle(pendingCount ?? 0, unseen.length)
+    else document.title = 'Pedidos · ORDENA'
+  }, [pendingCount, unseen.length])
   useEffect(() => () => { document.title = 'ORDENA' }, [])
   const visible = grouped.filter((g) => tab === 'done' || g.items.length > 0 || g.s === 'pending')
 
@@ -130,16 +174,36 @@ function OrdersInner() {
 
   return (
     <div>
-      <PageHeader title="Pedidos" subtitle={tab === 'open' && pendingCount
-        ? <span className="font-medium text-warning-800">{pendingCount === 1 ? '1 pedido aguardando confirmação' : `${pendingCount} pedidos aguardando confirmação`}</span>
+      <PageHeader title="Pedidos" subtitle={tab === 'open' && (pendingCount || lateCount)
+        ? <span className="flex flex-wrap gap-x-2">
+          {!!pendingCount && <span className="font-medium text-warning-800">{pendingCount === 1 ? '1 pedido aguardando confirmação' : `${pendingCount} pedidos aguardando confirmação`}</span>}
+          {lateCount > 0 && <span className="font-semibold text-danger-700">{lateCount === 1 ? '1 atrasado' : `${lateCount} atrasados`}</span>}</span>
         : 'Atualiza em tempo real'}
         actions={<>
+          <Button variant="secondary" className="px-2.5" onClick={toggleSound} aria-pressed={soundOn}
+            aria-label={soundOn ? 'Som do alerta de pedido novo: ligado' : 'Som do alerta de pedido novo: desligado'}
+            title={soundOn ? 'Som do alerta ligado neste aparelho (toque para desligar)' : 'Som do alerta desligado neste aparelho (toque para ligar)'}>
+            {soundOn ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}</Button>
           <div className="inline-flex rounded-control border border-stone-300 bg-white p-1 text-sm" role="group" aria-label="Lista de pedidos">
             {(['open', 'done'] as const).map((k) => <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k}
               className={cn('rounded-md px-3 py-1', tab === k ? 'bg-ink text-white' : '')}>{k === 'open' ? 'Em andamento' : 'Finalizados'}</button>)}
           </div>
           {t.can('orders.create') && <Button onClick={() => setManual(true)}>Novo pedido</Button>}
         </>} />
+      {unseen.length > 0 && (
+        <div role="status" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-warning-200 bg-warning-50 px-3 py-2.5 text-sm text-amber-950">
+          <BellRing className="size-5 shrink-0 text-amber-700 motion-safe:animate-pulse" aria-hidden />
+          <span className="min-w-0 flex-1 basis-48 font-medium">{unseen.length === 1 ? '1 pedido novo ainda não aberto' : `${unseen.length} pedidos novos ainda não abertos`}
+            <span className="block text-xs font-normal text-amber-900">{!soundOn ? 'Som do alerta desligado neste aparelho.'
+              : unlocked ? 'O aviso sonoro repete até você abrir o pedido.' : 'O navegador bloqueou o som: toque em "Ativar som".'}</span></span>
+          <span className="flex flex-wrap gap-2">
+            {soundOn && !unlocked && <Button variant="secondary" className="px-3 py-1.5" onClick={() => void unlockSound().then(setUnlocked)}><Volume2 className="size-4" aria-hidden />Ativar som</Button>}
+            {tab === 'open'
+              ? <Button variant="secondary" className="px-3 py-1.5" onClick={() => document.getElementById('fila-pending')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Ver novos</Button>
+              : <Button variant="secondary" className="px-3 py-1.5" onClick={() => setTab('open')}>Ver novos</Button>}
+            <Button variant="secondary" className="px-3 py-1.5" onClick={() => see(unseen)}>Marcar como vistos</Button></span>
+        </div>
+      )}
       {loading ? <Spinner /> : (data?.length ?? 0) === 0 ? <Empty title="Nenhum pedido aqui">Pedidos feitos na sua loja aparecem automaticamente.</Empty> : (<>
         {tab === 'open' && visible.length > 1 && (
           <nav aria-label="Etapas da fila" className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
@@ -157,7 +221,7 @@ function OrdersInner() {
               <h2 className="mb-2 flex items-center justify-between text-sm font-semibold text-stone-700">{ORDER_STATUS[g.s].label}<Badge tone={g.s === 'pending' && g.items.length ? 'amber' : 'stone'}>{g.items.length}</Badge></h2>
               {g.items.length === 0 && g.s === 'pending' && <p className="rounded-card border border-dashed border-stone-300 p-3 text-center text-xs text-stone-500">Nenhum pedido esperando. Os novos chegam aqui com aviso sonoro.</p>}
               <ul className="space-y-2">
-                {g.items.map((o) => <OrderCard key={o.id} o={o} now={now} printed={printed.includes(o.id)} action={tab === 'open' ? primaryAction(o, can) : null}
+                {g.items.map((o) => <OrderCard key={o.id} o={o} timing={timing(o)} isNew={unseen.includes(o.id)} printed={printed.includes(o.id)} action={tab === 'open' ? primaryAction(o, can) : null}
                   autoPrint={o.status === 'pending' && print.settings.auto_print_on_confirm} printReady={printReady} busy={busy?.startsWith(`${o.id}:`) ? busy.split(':')[1] : null} locked={!!busy}
                   onOpen={() => open(o)} onAction={(a) => move(o, a.to)} onPrint={() => void printOrder(o)} />)}
               </ul>
@@ -167,7 +231,7 @@ function OrdersInner() {
       </>)}
 
       {sel && (() => {
-        const age = orderAge(sel.created_at, now, sel.status)
+        const age = timing(sel)
         const change = changeToBring(sel)
         const FIcon = FULFILLMENT_ICON[sel.fulfillment] ?? ShoppingBag
         const addr = addressLine(sel.address)
@@ -189,7 +253,11 @@ function OrdersInner() {
             {sel.whatsapp_opened_at && <Badge tone="green">cliente abriu o WhatsApp</Badge>}
             {printed.includes(sel.id) && <Badge><Printer className="size-3" aria-hidden />comanda impressa{lastPrint[sel.id] ? ` às ${hhmm(lastPrint[sel.id])}` : ''}</Badge>}
             <span className={cn('ml-auto flex items-center gap-1 text-xs', URGENCY_TEXT[age.urgency])}><Clock className="size-3.5" aria-hidden />
-              Feito às {hhmm(sel.created_at)} ({age.label}){age.urgency === 'late' ? ' · atrasado' : ''}</span></div>
+              Feito às {hhmm(sel.created_at)} ({age.label}){age.lateBy ? ` · atrasado ${age.lateBy} min` : !age.estimate && age.urgency === 'late' ? ' · atrasado' : ''}</span></div>
+          {age.dueAt && (
+            <p className={cn('text-xs', age.lateBy ? 'font-medium text-danger-700' : 'text-stone-600')}>
+              Previsto até {hhmm(age.dueAt)} (tempo estimado de {age.estimate} min{sel.fulfillment === 'delivery' && sel.zone_id && zoneEta[sel.zone_id] ? ' da região' : ' da loja'}).</p>
+          )}
           {sel.status === 'pending' && (
             <p className="flex items-center gap-1.5 text-xs text-stone-600"><Printer className="size-3.5 shrink-0" aria-hidden />
               {print.settings.auto_print_on_confirm ? autoHint : 'Impressão automática desligada: use "Imprimir" quando quiser.'}</p>
@@ -264,10 +332,9 @@ function OrdersInner() {
 }
 
 /** Cartão da fila: leitura rápida (número, espera, modalidade, cliente, itens, pagamento) e a próxima ação a um toque. */
-function OrderCard({ o, now, printed, action, autoPrint, printReady, busy, locked, onOpen, onAction, onPrint }: {
-  o: Order; now: number; printed: boolean; action: NextAction | null; autoPrint: boolean; printReady: boolean; busy: string | null; locked: boolean
+function OrderCard({ o, timing: age, isNew, printed, action, autoPrint, printReady, busy, locked, onOpen, onAction, onPrint }: {
+  o: Order; timing: OrderTiming; isNew: boolean; printed: boolean; action: NextAction | null; autoPrint: boolean; printReady: boolean; busy: string | null; locked: boolean
   onOpen: () => void; onAction: (a: NextAction) => void; onPrint: () => void }) {
-  const age = orderAge(o.created_at, now, o.status)
   const items = itemsSummary(o.order_items)
   const change = changeToBring(o)
   const FIcon = FULFILLMENT_ICON[o.fulfillment] ?? ShoppingBag
@@ -276,9 +343,10 @@ function OrderCard({ o, now, printed, action, autoPrint, printReady, busy, locke
     <li className={cn('overflow-hidden rounded-card border border-l-4 border-line bg-white transition-shadow hover:shadow-sm', URGENCY_CARD[age.urgency])}>
       <button type="button" onClick={onOpen} className="block w-full p-3 text-left">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-base font-bold tracking-tight">#{o.number}</span>
+          <span className="flex items-center gap-1.5"><span className="text-base font-bold tracking-tight">#{o.number}</span>
+            {isNew && <Badge tone="amber"><BellRing className="size-3" aria-hidden />novo</Badge>}</span>
           <span className={cn('flex items-center gap-1 text-xs', finished ? 'text-stone-500' : URGENCY_TEXT[age.urgency])}>
-            {finished ? dateTime(o.created_at) : <><Clock className="size-3" aria-hidden />{age.label}{age.urgency === 'late' ? ' · atrasado' : ''}</>}</span>
+            {finished ? dateTime(o.created_at) : <><Clock className="size-3" aria-hidden />{age.label}{age.lateBy ? ` · atrasado ${age.lateBy} min` : !age.estimate && age.urgency === 'late' ? ' · atrasado' : ''}</>}</span>
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2 text-sm">
           <span className="flex min-w-0 items-center gap-1.5 font-medium text-stone-800"><FIcon className="size-4 shrink-0 text-stone-500" aria-hidden />

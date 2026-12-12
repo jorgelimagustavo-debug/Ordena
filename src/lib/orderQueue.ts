@@ -70,5 +70,42 @@ export function addressLine(a: Record<string, string> | null | undefined): strin
   return [street, a.complement, a.neighborhood].filter((x) => x && String(x).trim()).join(' - ')
 }
 
-/** Título da aba com a contagem de pedidos aguardando confirmação. */
-export const queueTitle = (pending: number) => (pending > 0 ? `(${pending}) Pedidos · ORDENA` : 'Pedidos · ORDENA')
+/** Título da aba: pedidos novos ainda não abertos têm prioridade; senão, a contagem de pedidos aguardando confirmação. */
+export const queueTitle = (pending: number, unseen = 0) => (unseen > 0
+  ? `(${unseen}) ${unseen === 1 ? 'Novo pedido' : 'Novos pedidos'} · ORDENA`
+  : pending > 0 ? `(${pending}) Pedidos · ORDENA` : 'Pedidos · ORDENA')
+
+/** Tempo estimado configurado pela loja para este pedido (minutos): a região de entrega tem prioridade;
+ *  senão vale o tempo geral da loja. Sem valor configurado (vazio ou 0) não há estimativa: nada é inventado. */
+export function estimateFor(o: { fulfillment: string; zone_id?: string | null }, storeMinutes: number | null | undefined,
+  zoneMinutes: Record<string, number | null | undefined> = {}): number | null {
+  const valid = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.round(n) : null)
+  const zone = o.fulfillment === 'delivery' && o.zone_id ? valid(zoneMinutes[o.zone_id]) : null
+  return zone ?? valid(storeMinutes)
+}
+
+export interface OrderTiming { minutes: number; label: string; urgency: Urgency; estimate: number | null; dueAt: number | null; lateBy: number | null }
+
+/** Tempo do pedido medido contra o tempo estimado: atrasado quando passou de horário do pedido + estimativa.
+ *  Pendentes mantêm o aviso de confirmação rápida (5/10 min). Sem estimativa, valem as regras anteriores. */
+export function orderTiming(createdAt: string, now: number, status: string, estimate: number | null): OrderTiming {
+  const base = orderAge(createdAt, now, status)
+  const finished = status === 'delivered' || status === 'cancelled'
+  if (!estimate || finished) return { ...base, estimate: finished ? null : estimate, dueAt: null, lateBy: null }
+  const dueAt = new Date(createdAt).getTime() + estimate * 60000
+  const lateBy = now > dueAt ? Math.max(1, Math.floor((now - dueAt) / 60000)) : null
+  const urgency: Urgency = lateBy ? 'late'
+    : status === 'pending' ? base.urgency
+    : base.minutes >= Math.ceil(estimate * 0.8) ? 'attention' : 'normal'
+  return { ...base, urgency, estimate, dueAt, lateBy }
+}
+
+/** Ordem da fila dentro de cada etapa: atrasados primeiro (o mais atrasado no topo); os demais mantêm a ordem de chegada. */
+export function sortQueue<T extends { created_at: string }>(items: T[], lateBy: (o: T) => number | null): T[] {
+  return items.map((o, i) => ({ o, i, l: lateBy(o) ?? -1 }))
+    .sort((a, b) => b.l - a.l || a.i - b.i).map((x) => x.o)
+}
+
+/** Pedidos pendentes ainda não abertos neste aparelho (lançados no balcão não contam: quem lançou já viu). */
+export const unseenPending = (orders: { id: string; status: string; source?: string }[], seen: ReadonlySet<string>) =>
+  orders.filter((o) => o.status === 'pending' && o.source !== 'manual' && !seen.has(o.id)).map((o) => o.id)

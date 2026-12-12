@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressLine, changeToBring, hasNotes, itemsSummary, nextActions, orderAge, primaryAction, queueTitle } from './orderQueue'
+import { addressLine, changeToBring, estimateFor, hasNotes, itemsSummary, nextActions, orderAge, orderTiming, primaryAction, queueTitle, sortQueue, unseenPending } from './orderQueue'
 
 const T0 = Date.parse('2026-12-10T20:00:00Z')
 const at = (min: number) => new Date(T0 - min * 60000).toISOString()
@@ -84,5 +84,52 @@ describe('resumo do cartão', () => {
   it('título da aba com pendentes', () => {
     expect(queueTitle(0)).toBe('Pedidos · ORDENA')
     expect(queueTitle(3)).toBe('(3) Pedidos · ORDENA')
+  })
+  it('título da aba prioriza pedidos novos não abertos', () => {
+    expect(queueTitle(3, 1)).toBe('(1) Novo pedido · ORDENA')
+    expect(queueTitle(3, 2)).toBe('(2) Novos pedidos · ORDENA')
+    expect(queueTitle(0, 0)).toBe('Pedidos · ORDENA')
+  })
+})
+
+describe('tempo estimado e atrasados', () => {
+  const Z = 'aaaaaaaa-0000-4000-8000-000000000001'
+  it('estimativa: região de entrega > loja; sem valor configurado, nenhuma', () => {
+    expect(estimateFor({ fulfillment: 'delivery', zone_id: Z }, 40, { [Z]: 55 })).toBe(55)
+    expect(estimateFor({ fulfillment: 'delivery', zone_id: Z }, 40, { [Z]: null })).toBe(40)
+    expect(estimateFor({ fulfillment: 'pickup', zone_id: Z }, 40, { [Z]: 55 })).toBe(40)
+    expect(estimateFor({ fulfillment: 'delivery', zone_id: null }, 30)).toBe(30)
+    expect(estimateFor({ fulfillment: 'pickup' }, 0)).toBeNull()
+    expect(estimateFor({ fulfillment: 'pickup' }, null)).toBeNull()
+    expect(estimateFor({ fulfillment: 'pickup' }, undefined)).toBeNull()
+  })
+  it('atrasado só depois de passar do horário do pedido + estimativa', () => {
+    expect(orderTiming(at(40), T0, 'preparing', 40)).toMatchObject({ lateBy: null, urgency: 'attention', estimate: 40, dueAt: T0 })
+    expect(orderTiming(at(41), T0, 'preparing', 40)).toMatchObject({ lateBy: 1, urgency: 'late' })
+    expect(orderTiming(at(55), T0, 'out_for_delivery', 40).lateBy).toBe(15)
+    expect(orderTiming(at(31), T0, 'confirmed', 40).urgency).toBe('normal')
+    expect(orderTiming(at(32), T0, 'confirmed', 40).urgency).toBe('attention')
+    // estimativa maior que os limites antigos: 60 min não é atraso se a loja promete 90
+    expect(orderTiming(at(61), T0, 'preparing', 90)).toMatchObject({ lateBy: null, urgency: 'normal' })
+  })
+  it('pendente mantém o aviso de confirmação rápida e também atrasa pela estimativa', () => {
+    expect(orderTiming(at(6), T0, 'pending', 40).urgency).toBe('attention')
+    expect(orderTiming(at(12), T0, 'pending', 40)).toMatchObject({ urgency: 'late', lateBy: null })
+    expect(orderTiming(at(45), T0, 'pending', 40).lateBy).toBe(5)
+  })
+  it('finalizado nunca atrasa; sem estimativa valem as regras anteriores', () => {
+    expect(orderTiming(at(500), T0, 'delivered', 40)).toMatchObject({ lateBy: null, dueAt: null, urgency: 'normal' })
+    expect(orderTiming(at(61), T0, 'preparing', null)).toMatchObject({ lateBy: null, dueAt: null, urgency: 'late' })
+  })
+  it('fila: atrasados no topo (mais atrasado primeiro), demais na ordem de chegada', () => {
+    const q = [{ id: 'a', created_at: at(10), l: null }, { id: 'b', created_at: at(9), l: 3 }, { id: 'c', created_at: at(8), l: null }, { id: 'd', created_at: at(7), l: 8 }]
+    expect(sortQueue(q, (o) => o.l).map((o) => o.id)).toEqual(['d', 'b', 'a', 'c'])
+    expect(sortQueue(q.map((o) => ({ ...o, l: null })), (o) => o.l).map((o) => o.id)).toEqual(['a', 'b', 'c', 'd'])
+  })
+  it('pedidos novos: pendentes não abertos neste aparelho; balcão não conta', () => {
+    const rows = [{ id: '1', status: 'pending', source: 'storefront' }, { id: '2', status: 'pending', source: 'storefront' },
+      { id: '3', status: 'confirmed', source: 'storefront' }, { id: '4', status: 'pending', source: 'manual' }]
+    expect(unseenPending(rows, new Set(['2']))).toEqual(['1'])
+    expect(unseenPending(rows, new Set())).toEqual(['1', '2'])
   })
 })
