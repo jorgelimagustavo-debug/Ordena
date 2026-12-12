@@ -79,7 +79,8 @@ function DispatchInner() {
   const [resolve, setResolve] = useState<Resolve | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
 
-  const reloadAll = () => { orders.reload(); runs.reload(); closed.reload(); summary.reload(); notices.reload() }
+  // devolve a promessa: as ações só liberam os botões com o quadro já atualizado (evita reordenar sobre dados velhos)
+  const reloadAll = () => Promise.all([orders.reload(), runs.reload(), closed.reload(), summary.reload(), notices.reload()])
   useEffect(() => {
     const again = () => { orders.reload(); runs.reload(); closed.reload(); summary.reload() }
     const ch = supabase.channel(`dispatch-${tid}`)
@@ -126,7 +127,7 @@ function DispatchInner() {
   async function act<T>(key: string, fn: () => PromiseLike<{ data: T; error: unknown }>, ok?: string) {
     if (busy) return undefined
     setBusy(key)
-    try { return await run(fn as never, ok) } finally { setBusy(null); reloadAll() }
+    try { return await run(fn as never, ok) } finally { await reloadAll().catch(() => undefined); setBusy(null) }
   }
 
   function pick(ids: string[]) {
@@ -144,7 +145,7 @@ function DispatchInner() {
       let added = 0
       try {
         for (const id of review.ids) { const r = await run(() => supabase.rpc('delivery_run_add', { p_run: existing.run.id, p_order: id })); if (r !== undefined) added++; else break }
-      } finally { setBusy(null); reloadAll() }
+      } finally { await reloadAll().catch(() => undefined); setBusy(null) }
       if (added) { toast(`${plural(added, 'pedido adicionado', 'pedidos adicionados')} à ${existing.run.code ?? 'saída'} de ${name}`); setSelected([]); setReview(null) }
       return
     }
