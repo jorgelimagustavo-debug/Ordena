@@ -70,7 +70,8 @@ function AuthLinkErrorGate({ children }: { children: ReactNode }) {
 function RequireAuth({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth()
   if (loading) return <Spinner />
-  if (!session) return <Navigate to={`/entrar?next=${encodeURIComponent(location.pathname)}`} replace />
+  // leva junto a busca (ex.: ?conferir= do QR do talão) para voltar ao mesmo ponto depois do login
+  if (!session) return <Navigate to={`/entrar?next=${encodeURIComponent(location.pathname + location.search)}`} replace />
   return <>{children}</>
 }
 

@@ -9,6 +9,7 @@ import { isValidWhatsapp, noticesFor, statusMessage, STATUS_NOTICES, whatsappUrl
 import { BellRing, Bike, Clock, MessageCircle, MessageSquareText, Printer, ShoppingBag, Utensils, Volume2, VolumeX } from 'lucide-react'
 import { loadAddonGroups, markPrinted, preparePrintFrame, printedIds, printHtml, usePrintSettings } from '@/lib/printing'
 import { fmtPhone, PAPERS, shouldAutoPrint, ticketHtml } from '@/lib/ticket'
+import { dispatchLink } from '@/lib/dispatchCode'
 import { addressLine, changeToBring, estimateFor, hasNotes, itemsSummary, nextActions, orderTiming, primaryAction, queueTitle, sortQueue, unseenPending,
   type NextAction, type OrderTiming, type Urgency } from '@/lib/orderQueue'
 import { PauseBanner, PauseButton, useStorePause } from '@/components/StorePause'
@@ -132,7 +133,9 @@ function OrdersInner() {
     try {
       const reprint = printed.includes(o.id)
       const { paper, copies } = print.settings
-      const html = ticketHtml(o, { storeName: t.tenant.name, paper, copies, reprint, addonGroups: await groups })
+      // talão de entrega leva o código + QR da saída em lote (conferência do entregador)
+      const link = o.fulfillment === 'delivery' ? dispatchLink(location.origin, t.tenant.slug, o.number) : undefined
+      const html = ticketHtml(o, { storeName: t.tenant.name, paper, copies, reprint, addonGroups: await groups, dispatchLink: link })
       const ok = printHtml(html, { kind: 'order', number: o.number, paper, copies, reprint }, frame)
       if (ok) {
         markPrinted(tid, o.id); setPrinted(printedIds(tid)); setLastPrint((x) => ({ ...x, [o.id]: new Date().toISOString() }))

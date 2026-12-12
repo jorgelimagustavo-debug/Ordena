@@ -207,6 +207,8 @@ O item atual recebe `aria-current="page"`.
 
 11. **Telas de operação no celular (Mesas):** cartões de mesa de pelo menos 100 px de altura em grade de 2 colunas no celular, com o estado inteiro no `aria-label` ("Mesa 1, ocupada há 35 min, 2 rodadas, R$ 76,00, 1 pronta para servir"). Lançamento em um toque por item; item com opção obrigatória abre as opções na mesma janela ("Voltar ao cardápio") e só adiciona com a escolha feita. O botão principal fica no rodapé fixo e resume a ação ("Enviar para a cozinha · 3 itens · R$ 70,00"); vazio, explica o que falta ("Escolha os itens da rodada"). Valores mostrados antes do envio são estimativa; o total da comanda vem sempre do servidor.
 
+12. **Saída em lote (Entregas e Minhas entregas):** a ordem das paradas é sempre a da loja (setas Subir/Descer), nunca por distância ou GPS. No celular do entregador, o quadro "Saída para conferir" vem antes das entregas, com campo de código e botão de pelo menos 48 px; o botão principal diz o que falta ("Faltam 2 para conferir") até tudo ser conferido. Código e QR só no talão de entrega; o QR é SVG gerado pelo próprio app (`src/lib/qr.ts`), sem imagem nem serviço externo.
+
 ## 5. Acessibilidade (critérios verificados nos E2E)
 
 | Critério | Regra | Como é garantido |
@@ -225,6 +227,7 @@ O item atual recebe `aria-current="page"`.
 
 Os testes dependem de **textos e nomes acessíveis**, não de classes CSS. Ao mudar o visual:
 - **Mantenha** os rótulos dos campos (`Senha`, `E-mail`…), os nomes dos itens de navegação (`Indicadores`, `Estabelecimentos`, `Planos e recursos`, `Simulador`, `Auditoria`, `Parâmetros`…), `navLabel` ("Menu MASTER"), botões como "Tentar de novo", "Entregue", "Peguei o pedido", "Abrir mesa", "Lançar itens", "Fechar conta", "Marcar como servida" e "Liberar mesa", as listas "Mesas do salão", "Rodadas da mesa" e "Cardápio", o `data-testid="total-mesa"`, e os títulos `h1` das páginas.
+- **Saídas em lote (`e2e-dispatch.mjs`):** lista "Pedidos prontos para sair" (caixas `#N`), o seletor "Entregador da saída", os botões "Montar saída com N pedidos", "Adicionar à saída de <nome> (N)", "Imprimir folha da saída", "Subir/Descer o pedido #N", "Tirar o pedido #N da saída", a região "Saída de <entregador>", os links "Avisar o cliente do pedido #N pelo WhatsApp"; no entregador, a região "Saída para conferir", o campo "Código do talão", os botões "Conferir" e "Confirmar saída · N pacotes" e o parâmetro `?conferir=` do QR. No talão, o bloco "CÓDIGO DA SAÍDA".
 - **Suítes:** `scripts/e2e-*.mjs`, rodadas em lojas `qa-*` isoladas, nunca na morge. O painel MASTER e a tela de divulgação são testados com o **Supabase simulado no navegador** (`scripts/ui-mock/master.mjs` e `divulgacao.mjs`): nenhum acesso de administrador é dado a nenhuma conta e nenhuma chamada sai para o projeto real.
 
 ## 7. Checklist para uma tela nova

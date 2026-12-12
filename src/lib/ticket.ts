@@ -1,6 +1,8 @@
 // Comanda de pedido para impressão pelo navegador (bobina térmica 80 mm / 58 mm ou A4).
 // Módulo puro: monta o HTML a partir do pedido já gravado; nada aqui acessa rede, banco ou DOM.
 // Todo texto vindo do pedido é escapado (nome, endereço, observações são digitados pelo cliente).
+import { dispatchCode } from './dispatchCode'
+import { qrSvg } from './qr'
 
 export type Paper = '80mm' | '58mm' | 'a4'
 export const PAPERS: { value: Paper; label: string }[] = [
@@ -22,7 +24,9 @@ export interface TicketOrder { number: number; created_at: string; fulfillment: 
   order_items: TicketItem[] }
 export interface TicketOptions { storeName: string; paper: Paper; copies?: number; reprint?: boolean; printedAt?: Date
   /** id do adicional -> nome do grupo (ex.: "Tamanho"), quando conhecido */
-  addonGroups?: Record<string, string>; timeZone?: string }
+  addonGroups?: Record<string, string>; timeZone?: string
+  /** link do QR da saída em lote; impresso só em talão de entrega */
+  dispatchLink?: string }
 
 export const PAYMENT: Record<string, string> = { pix: 'Pix', cash: 'Dinheiro', credit_card: 'Cartão de crédito', debit_card: 'Cartão de débito', meal_voucher: 'Vale-refeição', tab: 'Na conta da mesa' }
 
@@ -98,7 +102,16 @@ export const BASE_CSS = '*{box-sizing:border-box}html,body{margin:0;background:#
   '.hr{border-top:1px dashed #000;margin:2mm 0}.row{display:flex;justify-content:space-between;gap:2mm}.row>span:last-child{white-space:nowrap}' +
   '.mode{border:2px solid #000;padding:1mm 0;margin:1.5mm 0;font-weight:800;font-size:1.25em;text-align:center}' +
   '.it{margin:1.2mm 0}.sub{padding-left:3mm}.obs{border:1px solid #000;padding:1mm 1.5mm;margin:1mm 0;font-weight:700}' +
+  '.disp{display:flex;gap:3mm;align-items:center}.disp .qr{flex:none}.disp .qr svg{width:100%;height:100%;display:block}' +
   '.n{white-space:nowrap}.copy{break-after:page;page-break-after:always}.copy:last-child{break-after:auto;page-break-after:auto}p{margin:0}'
+
+/** Bloco do talão de entrega: código grande + QR. O SVG só leva o link montado pelo sistema; nada digitado pelo cliente. */
+export function dispatchBlockHtml(orderNumber: number, link: string, paper: Paper): string {
+  const size = paper === '58mm' ? '22mm' : paper === 'a4' ? '30mm' : '26mm'
+  const code = dispatchCode(orderNumber)
+  return `<div class="hr"></div><div class="disp"><div class="qr" style="width:${size};height:${size}">${qrSvg(link, { title: `Código ${code}` })}</div>` +
+    `<div><p class="b">CÓDIGO DA SAÍDA</p><p class="xl">${escapeHtml(code)}</p><p>Entregador: leia o QR ou digite o código para conferir o pacote.</p></div></div>`
+}
 
 /** HTML completo da comanda (documento próprio, impresso num iframe oculto). */
 export function ticketHtml(o: TicketOrder, opt: TicketOptions): string {
@@ -134,6 +147,7 @@ export function ticketHtml(o: TicketOrder, opt: TicketOptions): string {
     '<div class="hr"></div>',
     `<p class="b">Pagamento: ${e(pay)}${o.payment_status === 'paid' ? ' (PAGO)' : ' (a receber)'}</p>`,
     o.payment_method === 'cash' && o.change_for != null ? `<p>Troco para <span class="n">${e(fmtMoney(o.change_for))}</span>${due != null ? ` - levar <span class="n">${e(fmtMoney(due))}</span>` : ''}</p>` : '',
+    o.fulfillment === 'delivery' && opt.dispatchLink ? dispatchBlockHtml(o.number, opt.dispatchLink, opt.paper) : '',
     '<div class="hr"></div>',
     `<p class="c">Impresso em ${e(fmtDateTime((opt.printedAt ?? new Date()).toISOString(), opt.timeZone))} - ORDENA</p>`,
     '</div>',
