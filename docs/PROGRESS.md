@@ -727,3 +727,42 @@ Publicação do Garçom Mesa (etapas 1 e 2):
 - Limpeza: 9 lojas e 12 contas de QA removidas após backup (`*-20261212-16*`); 0 QA, 0 mesas e 0 comandas.
 - `morge`: configurações, loja, produtos (nenhum esgotado), 3 pedidos, 5 arquivos e permissões com os mesmos hashes; sem pausa, oculta da lista pública; morge-check sem escritas.
 - Planos, entitlements e os 20 recursos iguais; 35 migrações.
+
+Despacho de Entregas em Lote + Código no Talão, etapa 1 (banco, migração 0036):
+- Decisões aprovadas:
+  - a loja monta e ordena a saída no painel;
+  - só entram pedidos de entrega no estado Pronto;
+  - o entregador confere cada pacote pelo código do talão e confirma a saída;
+  - o código é o número do pedido mais um dígito verificador (Luhn, ex.: `1234-4`);
+  - sem GPS nem distância: a ordem das paradas é a da loja.
+- Migração `20261213030000_ordena_0036_delivery_runs.sql`, só aditiva:
+  - tabela `delivery_runs` com RLS (só leitura direta: `deliveries.view` ou o próprio entregador) e realtime;
+  - 3 colunas novas e nulas em `deliveries`: `run_id`, `run_position`, `checked_at`;
+  - funções da loja (`deliveries.manage`): `create_delivery_run`, `delivery_run_add`, `delivery_run_remove`, `delivery_run_reorder`, `cancel_delivery_run`;
+  - funções do entregador (`deliveries.update_own`): `courier_my_runs`, `courier_check_code`, `dispatch_delivery_run`;
+  - código do talão em funções privadas (`dispatch_code`, `parse_dispatch_code`).
+- O que não muda:
+  - nenhuma permissão nova, nenhum papel ou plano alterado;
+  - nenhuma função, política, índice ou gatilho existente alterado;
+  - a saída reaproveita `assign_delivery` e `courier_update_delivery`, então status do pedido, histórico e acompanhamento seguem as regras atuais.
+- Regras garantidas no banco:
+  - a saída exige entregador com login;
+  - máximo de 20 paradas;
+  - uma saída em montagem e uma na rua por entregador;
+  - a confirmação é tudo ou nada e falha se faltar conferir algum pacote ou se algum pedido mudou;
+  - parada de saída em montagem não sai pelo "Peguei o pedido" avulso;
+  - reatribuir pelo seletor de sempre tira a entrega da saída;
+  - a saída na rua se encerra sozinha quando nenhuma parada segue pendente.
+- Testes: `test:db` ALL OK (849; 79 novas em `99_delivery_runs.sql`):
+  - vetores Luhn, troca de dígitos vizinhos e 1..99999;
+  - permissões por papel e isolamento entre lojas;
+  - fluxo individual intacto.
+- Produção:
+  - 0036 aplicada (36 migrações);
+  - políticas, índices, gatilhos e funções pré-existentes com os mesmos hashes de antes;
+  - as 4 funções de entrega existentes iguais (`cc419ee2…`);
+  - `delivery_runs` com RLS e no realtime;
+  - 0 saídas, 0 entregas, 0 entregadores (não há dados reais tocados).
+- `morge`: configurações, loja, produtos, 3 pedidos (`3c437f8e…`), 5 arquivos e permissões (`949c6787…`) iguais. Planos, entitlements e os 20 recursos iguais.
+- Rollback testado localmente em `ordena-backups/pre-0036-rollback.sql`, fora do repositório; recusa rodar com saída na rua.
+- Próxima etapa (não iniciada): gerador de QR próprio com testes unitários, código só no talão de entrega, telas de saída em Entregas e no painel do entregador, folha da saída e E2E `e2e-dispatch.mjs`.
