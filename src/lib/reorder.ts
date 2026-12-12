@@ -70,14 +70,14 @@ export function linesFromCart(cart: readonly Omit<CartItem, 'key'>[]): ReorderLi
 
 export type ReorderChange =
   | { kind: 'gone'; name: string }                       // saiu do cardápio
-  | { kind: 'sold_out'; name: string }                   // esgotado agora
+  | { kind: 'sold_out'; name: string; today?: boolean }  // esgotado agora (today: marcado pela loja como esgotado hoje)
   | { kind: 'options'; name: string }                    // as opções mudaram: precisa escolher de novo
   | { kind: 'addon_gone'; name: string; addon: string }  // uma opção saiu, o item segue sem ela
   | { kind: 'price'; name: string; from: number; to: number }
 
 export interface ReorderMenu {
   products: SfProduct[]
-  combos: { id: string; name: string; price: number }[]
+  combos: { id: string; name: string; price: number; sold_out_today?: boolean }[]
   combosEnabled: boolean
 }
 
@@ -92,6 +92,7 @@ export function rebuildLines(saved: readonly ReorderLine[], menu: ReorderMenu): 
     if (s.combo_id) {
       const c = menu.combosEnabled ? combos.get(s.combo_id) : undefined
       if (!c) { changes.push({ kind: 'gone', name: s.name }); continue }
+      if (c.sold_out_today) { changes.push({ kind: 'sold_out', name: c.name, today: true }); continue }
       const unit = round2(c.price)
       if (unit !== s.unit) changes.push({ kind: 'price', name: c.name, from: s.unit, to: unit })
       lines.push({ combo_id: c.id, name: c.name, unit, quantity: s.quantity, addon_ids: [], addon_names: [], notes: s.notes })
@@ -99,7 +100,7 @@ export function rebuildLines(saved: readonly ReorderLine[], menu: ReorderMenu): 
     }
     const p = products.get(s.product_id!)
     if (!p) { changes.push({ kind: 'gone', name: s.name }); continue }
-    if (p.out_of_stock) { changes.push({ kind: 'sold_out', name: p.name }); continue }
+    if (p.out_of_stock) { changes.push(p.sold_out_today ? { kind: 'sold_out', name: p.name, today: true } : { kind: 'sold_out', name: p.name }); continue }
 
     const where = new Map(p.addon_groups.flatMap((g) => g.addons.map((a) => [a.id, { a, g }] as const)))
     const kept = s.addon_ids.filter((id) => where.has(id))

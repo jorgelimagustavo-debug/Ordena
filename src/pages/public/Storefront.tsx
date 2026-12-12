@@ -10,13 +10,15 @@ import { addDeviceOrder, findDeviceOrder } from '@/lib/deviceOrders'
 import { linesFromCart, mergeIntoCart, rebuildLines, type ReorderChange, type ReorderLine } from '@/lib/reorder'
 import { describeHours, type OpeningHours } from '@/lib/welcome'
 import { bestSellers, displayPrice, etaLabel, hasPromo, matches, onColor, optionPrice, todayHours, type SfGroup, type SfProduct } from '@/lib/storefront'
+import { storePausedNote } from '@/lib/availability'
 import { Button, buttonClass, cn, Field, Input, Modal, Select, Textarea } from '@/components/ui'
 import { Logo, PoweredBy } from '@/components/Logo'
 import { LegalLinks } from '@/components/LegalLinks'
 
 type AddonGroup = SfGroup
 type Product = SfProduct
-interface Combo { id: string; name: string; description: string | null; price: number; image_path: string | null; items: { name: string; quantity: number }[] | null }
+interface Combo { id: string; name: string; description: string | null; price: number; image_path: string | null; items: { name: string; quantity: number }[] | null
+  sold_out_today?: boolean }
 interface Zone { id: string; name: string; fee: number; min_order_value: number; estimated_minutes: number | null }
 interface Store {
   tenant: { id: string; slug: string; name: string; whatsapp_enabled: boolean; is_test: boolean }
@@ -24,6 +26,9 @@ interface Store {
     neighborhood: string | null; city: string | null; accepts_delivery: boolean; accepts_pickup: boolean; min_order_value: number
     default_delivery_fee: number; estimated_minutes: number; payment_methods: string[]; opening_hours?: OpeningHours | null; segment?: string | null }
   is_open: boolean
+  /** loja pausou os pedidos agora (is_open já vem falso); paused_until só quando há prazo */
+  paused?: boolean
+  paused_until?: string | null
   features: { coupons: boolean; combos: boolean; promotions: boolean }
   categories: { id: string; name: string }[]
   products: Product[]
@@ -53,7 +58,7 @@ function PriceTag({ p, className }: { p: Product; className?: string }) {
       {d.from && <span className="text-stone-500">A partir de </span>}
       {hasPromo(p) && !d.from && <span className="mr-1.5 text-stone-500 line-through">{money(p.price)}</span>}
       <span className={cn('font-semibold', p.out_of_stock ? 'text-stone-500' : hasPromo(p) ? 'text-success-700' : 'text-ink')}>{money(d.value)}</span>
-      {p.out_of_stock && <span className="ml-2 inline-block rounded-full bg-stone-100 px-2 py-0.5 align-middle text-xs font-semibold text-stone-700">Esgotado</span>}
+      {p.out_of_stock && <span className="ml-2 inline-block rounded-full bg-stone-100 px-2 py-0.5 align-middle text-xs font-semibold text-stone-700">{p.sold_out_today ? 'Esgotado hoje' : 'Esgotado'}</span>}
     </p>
   )
 }
@@ -340,7 +345,7 @@ export default function Storefront() {
               <h1 className="text-xl font-bold leading-tight text-ink sm:text-2xl">{store.tenant.name}</h1>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                 <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', store.is_open ? 'bg-success-50 text-success-700' : 'bg-danger-50 text-danger-700')}>
-                  {store.is_open ? 'Aberto agora' : 'Fechado agora'}
+                  {store.is_open ? 'Aberto agora' : store.paused ? 'Pausada agora' : 'Fechado agora'}
                 </span>
                 {eta && <span className="flex items-center gap-1 text-stone-600"><Clock className="size-3.5" aria-hidden />{eta}</span>}
               </div>
@@ -379,8 +384,10 @@ export default function Storefront() {
           {!store.is_open && (
             <div className="mt-3 flex items-start gap-3 rounded-sheet bg-danger-50 px-4 py-3 text-sm text-danger-700">
               <StoreIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <p><span className="font-semibold">A loja não está recebendo pedidos agora.</span>{' '}
-                {today && today !== 'Hoje: fechado' ? `${today}. ` : ''}Você pode ver o cardápio e pedir quando ela abrir.</p>
+              {store.paused
+                ? <p><span className="font-semibold">{storePausedNote(store.paused_until)}</span>{' '}Você pode ver o cardápio e pedir quando ela voltar.</p>
+                : <p><span className="font-semibold">A loja não está recebendo pedidos agora.</span>{' '}
+                  {today && today !== 'Hoje: fechado' ? `${today}. ` : ''}Você pode ver o cardápio e pedir quando ela abrir.</p>}
             </div>
           )}
           {shared && <p role="status" className="mt-2 text-xs text-success-700">Link da loja copiado</p>}
@@ -449,15 +456,16 @@ export default function Storefront() {
             <div className="grid gap-3 sm:grid-cols-2">
               {store.combos.map((c) => (
                 <button key={c.id} onClick={() => addLine({ combo_id: c.id, name: c.name, unit: c.price, quantity: 1, addon_ids: [], addon_names: [], notes: '' })}
-                  disabled={!store.is_open} aria-label={`Adicionar combo ${c.name} ao carrinho`}
+                  disabled={!store.is_open || c.sold_out_today} aria-label={c.sold_out_today ? `Combo ${c.name}: esgotado hoje` : `Adicionar combo ${c.name} ao carrinho`}
                   className="flex items-center gap-3 rounded-sheet border border-line p-3 text-left transition-colors active:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60">
                   {c.image_path && <Thumb path={c.image_path} name={c.name} className="size-20 shrink-0 rounded-card" />}
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{c.name}</p>
                     <p className="line-clamp-2 text-sm text-stone-600">{c.items?.map((i) => `${i.quantity}x ${i.name}`).join(' + ')}</p>
-                    <p className="tabular mt-1 font-semibold">{money(c.price)}</p>
+                    <p className="tabular mt-1 font-semibold">{money(c.price)}
+                      {c.sold_out_today && <span className="ml-2 inline-block rounded-full bg-stone-100 px-2 py-0.5 align-middle text-xs font-semibold text-stone-700">Esgotado hoje</span>}</p>
                   </div>
-                  {store.is_open && <AddHint className="shrink-0" />}
+                  {store.is_open && !c.sold_out_today && <AddHint className="shrink-0" />}
                 </button>
               ))}
             </div>
@@ -497,9 +505,9 @@ export default function Storefront() {
         </button>
       </div>
 
-      {selected && <ProductModal product={selected} open={store.is_open} closedNote={today && today !== 'Hoje: fechado' ? today : null} onClose={() => setSelected(null)}
+      {selected && <ProductModal product={selected} open={store.is_open} closedNote={store.paused ? storePausedNote(store.paused_until).replace(/\.$/, '') : today && today !== 'Hoje: fechado' ? today : null} onClose={() => setSelected(null)}
         onAdd={(l) => { addLine(l); setSelected(null) }} />}
-      {reorder && <ReorderModal data={reorder} isOpen={store.is_open} cartCount={cart.length} onClose={() => setReorder(null)}
+      {reorder && <ReorderModal data={reorder} isOpen={store.is_open} paused={!!store.paused} cartCount={cart.length} onClose={() => setReorder(null)}
         onConfirm={() => { setCart((c) => mergeIntoCart(c, reorder.lines)); setReorder(null); setCartOpen(true) }} />}
       {cartOpen && <Checkout store={store} cart={cart} setCart={setCart} onClose={() => setCartOpen(false)} />}
     </div>
@@ -582,7 +590,7 @@ function ProductModal({ product, open, closedNote, onClose, onAdd }:
 function changeText(c: ReorderChange): string {
   switch (c.kind) {
     case 'gone': return `${c.name} saiu do cardápio`
-    case 'sold_out': return `${c.name} está esgotado agora`
+    case 'sold_out': return c.today ? `${c.name} está esgotado hoje` : `${c.name} está esgotado agora`
     case 'options': return `${c.name}: as opções mudaram, escolha de novo no cardápio`
     case 'addon_gone': return `${c.name}: "${c.addon}" não está mais disponível e ficou de fora`
     case 'price': return `${c.name} mudou de preço: ${money(c.from)} → ${money(c.to)}`
@@ -590,9 +598,9 @@ function changeText(c: ReorderChange): string {
 }
 
 /** Resumo do "Pedir de novo": o que entra no carrinho (preço de agora) e o que mudou. Nada é enviado à loja aqui. */
-function ReorderModal({ data, isOpen, cartCount, onClose, onConfirm }: {
+function ReorderModal({ data, isOpen, paused, cartCount, onClose, onConfirm }: {
   data: { number?: number; lines: ReorderLine[]; changes: ReorderChange[]; found: boolean }
-  isOpen: boolean; cartCount: number; onClose: () => void; onConfirm: () => void
+  isOpen: boolean; paused: boolean; cartCount: number; onClose: () => void; onConfirm: () => void
 }) {
   const title = data.number ? `Pedir de novo: pedido nº ${data.number}` : 'Pedir de novo'
   if (!data.found || data.lines.length === 0) return (
@@ -632,7 +640,8 @@ function ReorderModal({ data, isOpen, cartCount, onClose, onConfirm }: {
         </div>
       )}
       {cartCount > 0 && <p className="text-sm text-stone-600">Os itens serão somados ao que já está no seu carrinho.</p>}
-      {!isOpen && <p className="text-sm text-stone-600">A loja está fechada agora. Os itens ficam no carrinho para quando ela abrir.</p>}
+      {!isOpen && <p className="text-sm text-stone-600">{paused ? 'A loja pausou os pedidos agora. Os itens ficam no carrinho para quando ela voltar.'
+        : 'A loja está fechada agora. Os itens ficam no carrinho para quando ela abrir.'}</p>}
     </Modal>
   )
 }
@@ -683,7 +692,8 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
   const pIssue = phoneTouched ? phoneIssue(phone) : null
   const cIssue = payment === 'cash' ? changeIssue(changeFor, quote?.total, money) : null
   const couponFailed = !!appliedCoupon && quote === null && !!quoteError
-  const blockedBy = !store.is_open ? 'A loja está fechada no momento.'
+  const blockedBy = store.paused ? storePausedNote(store.paused_until)
+    : !store.is_open ? 'A loja está fechada no momento.'
     : store.preview && !store.published ? 'Prévia: publique a loja para receber pedidos.'
     : quoteError ? 'Confira o aviso no resumo do pedido.'
     : cIssue ? 'Confira o valor do troco.' : null

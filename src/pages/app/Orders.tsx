@@ -11,6 +11,7 @@ import { loadAddonGroups, markPrinted, preparePrintFrame, printedIds, printHtml,
 import { fmtPhone, PAPERS, shouldAutoPrint, ticketHtml } from '@/lib/ticket'
 import { addressLine, changeToBring, estimateFor, hasNotes, itemsSummary, nextActions, orderTiming, primaryAction, queueTitle, sortQueue, unseenPending,
   type NextAction, type OrderTiming, type Urgency } from '@/lib/orderQueue'
+import { PauseBanner, PauseButton, useStorePause } from '@/components/StorePause'
 import { loadSeen, markSeen, playAlert, REPEAT_MS, setSoundEnabled, soundEnabled, soundUnlocked, unlockSound } from '@/lib/newOrderAlert'
 
 interface Order { id: string; number: number; customer_name: string; customer_phone: string; fulfillment: string; address: Record<string, string> | null; zone_id: string | null
@@ -92,6 +93,7 @@ function OrdersInner() {
 
   // Alerta insistente: pedido novo (pendente e ainda não aberto neste aparelho) repete o aviso até ser aberto.
   const unseen = useMemo(() => unseenPending(pendingRows ?? [], new Set(seen)), [pendingRows, seen])
+  const pause = useStorePause()
   const [soundOn, setSoundOn] = useState(soundEnabled)
   const [unlocked, setUnlocked] = useState(soundUnlocked)
   useEffect(() => {
@@ -180,6 +182,7 @@ function OrdersInner() {
           {lateCount > 0 && <span className="font-semibold text-danger-700">{lateCount === 1 ? '1 atrasado' : `${lateCount} atrasados`}</span>}</span>
         : 'Atualiza em tempo real'}
         actions={<>
+          <PauseButton state={pause} />
           <Button variant="secondary" className="px-2.5" onClick={toggleSound} aria-pressed={soundOn}
             aria-label={soundOn ? 'Som do alerta de pedido novo: ligado' : 'Som do alerta de pedido novo: desligado'}
             title={soundOn ? 'Som do alerta ligado neste aparelho (toque para desligar)' : 'Som do alerta desligado neste aparelho (toque para ligar)'}>
@@ -190,6 +193,7 @@ function OrdersInner() {
           </div>
           {t.can('orders.create') && <Button onClick={() => setManual(true)}>Novo pedido</Button>}
         </>} />
+      <PauseBanner state={pause} />
       {unseen.length > 0 && (
         <div role="status" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-warning-200 bg-warning-50 px-3 py-2.5 text-sm text-amber-950">
           <BellRing className="size-5 shrink-0 text-amber-700 motion-safe:animate-pulse" aria-hidden />

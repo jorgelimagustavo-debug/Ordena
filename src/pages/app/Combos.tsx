@@ -3,11 +3,12 @@ import { Gift, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
+import { canMarkSoldOut, SoldOutToggle } from '@/components/SoldOutToggle'
 import { money } from '@/lib/format'
 import { Badge, Button, Checkbox, confirmAction, Empty, Field, Input, LoadError, Modal, PageHeader, Select, SkeletonList, Table, Textarea } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 
-interface Combo { id: string; name: string; description: string | null; price: number; is_active: boolean; combo_items: { product_id: string; quantity: number }[] }
+interface Combo { id: string; name: string; description: string | null; price: number; is_active: boolean; sold_out_until?: string | null; combo_items: { product_id: string; quantity: number }[] }
 
 export default function Combos() {
   return <FeatureGate feature="combos" permission="products.view"><Inner /></FeatureGate>
@@ -43,7 +44,8 @@ function Inner() {
           {combos.data.map((c) => (
             <tr key={c.id}><td className="px-3 py-2 font-medium">{c.name}</td>
               <td className="px-3 py-2 text-xs">{c.combo_items.map((i) => `${i.quantity}x ${products.data?.find((p) => p.id === i.product_id)?.name ?? ''}`).join(' + ')}</td>
-              <td className="tabular px-3 py-2">{money(c.price)}</td><td className="px-3 py-2">{c.is_active ? <Badge tone="green">ativo</Badge> : <Badge>inativo</Badge>}</td>
+              <td className="tabular px-3 py-2">{money(c.price)}</td><td className="px-3 py-2"><span className="flex flex-wrap items-center gap-2">{c.is_active ? <Badge tone="green">ativo</Badge> : <Badge>inativo</Badge>}
+                {c.is_active && canMarkSoldOut(t) && <SoldOutToggle kind="combo" id={c.id} name={c.name} until={c.sold_out_until} onDone={combos.reload} />}</span></td>
               <td className="px-3 py-2 text-right">{t.can('combos.manage') && <>
                 <Button variant="ghost" onClick={() => { setEdit(c); setItems(c.combo_items) }}>Editar</Button>
                 <Button variant="ghost" aria-label="Excluir" onClick={async () => { if (await confirmAction({ title: 'Excluir combo?', message: 'O combo sai da loja. Pedidos antigos continuam com o histórico.', confirmLabel: 'Excluir', tone: 'danger' })) { await run(() => supabase.from('combos').delete().eq('id', c.id), 'Excluído'); combos.reload() } }}><Trash2 className="size-4" /></Button></>}</td></tr>

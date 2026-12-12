@@ -9,6 +9,7 @@ import { Badge, Button, Card, Checkbox, confirmAction, Empty, Field, Input, Load
 import { FeatureGate, LimitMeter, useAction } from '@/components/gates'
 import { groupProblem, moveItem, PRICE_KINDS, priceParams, SIZE_PRESET, type PriceKind } from '@/lib/menuBulk'
 import { PreparingNote, useReadiness } from '@/components/PreparingBanner'
+import { canMarkSoldOut, SoldOutToggle } from '@/components/SoldOutToggle'
 
 type BulkAction = 'activate' | 'deactivate' | 'feature' | 'unfeature' | 'move' | 'price'
 const BULK_DONE: Record<BulkAction, string> = { activate: 'ativado(s)', deactivate: 'desativado(s)', feature: 'destacado(s)',
@@ -25,7 +26,7 @@ const newKey = () => `k${++keySeq}`
 const withKeys = (gs: Group[]): Group[] => gs.map((g) => ({ ...g, key: g.key ?? g.id ?? newKey(), product_addons: g.product_addons.map((a) => ({ ...a, key: a.key ?? a.id ?? newKey() })) }))
 const emptyAddon = (): Addon => ({ key: newKey(), name: '', price: 0, is_active: true })
 interface Product { id: string; category_id: string | null; name: string; description: string | null; price: number; image_path: string | null
-  is_active: boolean; is_featured: boolean; sort_order: number; track_stock: boolean; product_addon_groups?: Group[] }
+  is_active: boolean; is_featured: boolean; sort_order: number; track_stock: boolean; sold_out_until?: string | null; product_addon_groups?: Group[] }
 
 export default function Menu() {
   return <FeatureGate feature="product_management" permission="products.view"><MenuInner /></FeatureGate>
@@ -67,6 +68,7 @@ function MenuInner() {
   // identifica o formulário aberto: um envio que termina depois de fechar/trocar de produto é ignorado
   const formSeq = useRef(0)
   const canEdit = t.can('products.edit')
+  const canSoldOut = canMarkSoldOut(t)
   // edição em massa e reordenação (etapa 6)
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [bulkModal, setBulkModal] = useState<'move' | 'price' | null>(null)
@@ -216,7 +218,7 @@ function MenuInner() {
       <PreparingNote published={readiness?.published ?? null} />
       {canEdit && !!prods.data?.length && (
         <p className="text-sm text-stone-600">Marque produtos para mudar vários de uma vez. <span className="text-stone-500">Desativar tira da loja
-          sem apagar; as setas mudam a ordem.</span></p>
+          sem apagar; as setas mudam a ordem.{canSoldOut && ' "Esgotou" bloqueia o item só até o fim do dia.'}</span></p>
       )}
       {[...realCats, { id: null, name: 'Sem categoria', description: null, sort_order: 999, is_active: true } as unknown as Category].map((c) => {
         const items = byCat(c.id)
@@ -248,6 +250,7 @@ function MenuInner() {
                         {!p.is_active && <Badge>inativo</Badge>}{p.is_featured && <Badge tone="orange">destaque</Badge>}
                         <span className="hidden truncate sm:inline">{p.description}</span></p></div>
                     <span className={`tabular hidden shrink-0 text-sm font-medium sm:inline ${p.is_active ? '' : 'text-stone-500'}`}>{money(p.price)}</span>
+                    {canSoldOut && p.is_active && <SoldOutToggle kind="product" id={p.id} name={p.name} until={p.sold_out_until} onDone={prods.reload} className="shrink-0" />}
                     {canEdit && <span className="flex shrink-0 flex-col">
                       <button type="button" className={arrowCls} aria-label={`Mover ${p.name} para cima`} disabled={i === 0 || reordering}
                         onClick={() => moveProduct(c.id, items, i, -1)}><ArrowUp className="size-4" /></button>

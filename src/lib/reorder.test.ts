@@ -129,3 +129,20 @@ describe('histórico do aparelho com itens', () => {
     expect(reorderHref({ store_slug: 'loja-a', token: T1 })).toBe(`/loja-a?repetir=${T1}`)
   })
 })
+
+describe('esgotado hoje no "Pedir de novo"', () => {
+  it('produto e combo esgotados hoje ficam de fora com aviso próprio', () => {
+    const m = menu({
+      products: menu().products.map((p) => p.id === P2 ? { ...p, out_of_stock: true, sold_out_today: true } : p),
+      combos: [{ id: C1, name: 'Combo Família', price: 99.9, sold_out_today: true }],
+    })
+    const r = rebuildLines([line({ product_id: P2, name: 'Refri', unit: 7 }), line({ combo_id: C1, name: 'Combo Família', unit: 99.9 }),
+      line({ product_id: P1, name: 'Pizza', unit: 48, addon_ids: [A1], addon_names: ['Catupiry'] })], m)
+    expect(r.lines.map((l) => l.name)).toEqual(['Pizza'])
+    expect(r.changes).toEqual([{ kind: 'sold_out', name: 'Refri', today: true }, { kind: 'sold_out', name: 'Combo Família', today: true }])
+  })
+  it('esgotado por estoque continua com o aviso de antes', () => {
+    const r = rebuildLines([line({ product_id: P3, name: 'Pudim', unit: 12 })], menu())
+    expect(r.changes).toEqual([{ kind: 'sold_out', name: 'Pudim' }])
+  })
+})

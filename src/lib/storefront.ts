@@ -6,6 +6,8 @@ export interface SfGroup { id: string; name: string; min_select: number; max_sel
 export interface SfProduct {
   id: string; category_id: string | null; name: string; description: string | null; price: number; final_price: number
   image_path: string | null; is_featured: boolean; out_of_stock: boolean; addon_groups: SfGroup[]
+  /** esgotado hoje pela loja (volta sozinho à meia-noite); out_of_stock já vem verdadeiro junto */
+  sold_out_today?: boolean
 }
 
 /** Preço mínimo para levar o produto: preço final + as opções obrigatórias mais baratas.
