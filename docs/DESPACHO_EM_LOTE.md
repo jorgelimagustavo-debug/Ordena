@@ -190,13 +190,14 @@ Lacunas:
 - ✅ QR sem dados pessoais (só loja + código); validação no banco, restrita à saída em montagem do próprio entregador; sem acesso entre lojas; QR não confirma entrega.
 - ✅ digitação manual do código.
 - 🟡 leitura: hoje pela **câmera nativa do celular**, que abre o link e confere sozinha (inclusive passando pelo login). ❌ não há leitor embutido na página. Observação técnica: a API de leitura do navegador não existe no Safari do iPhone; um leitor embutido exige decodificador próprio ou uma dependência (decisão abaixo).
-- ❌ ler o código durante a rota para abrir a parada (hoje a leitura só vale na conferência).
+- ✅ ler o código durante a rota abre a parada (etapa 5): o mesmo QR do talão confere na montagem e, na rua, leva à parada certa (foco e destaque); também por digitação em "Abrir parada".
 - Observação: o código usa o número do pedido (previsível), mas não é mecanismo de segurança. O banco só aceita códigos da saída do próprio entregador, exatamente como a especificação pede.
 
-### B8. Navegação externa (A10) — 🟡
+### B8. Navegação externa (A10) — ✅ (etapa 5)
 - ✅ nada de GPS, rastreamento ou distância; ordem das paradas definida pela loja.
-- ✅ "Abrir no mapa" (Google Maps por endereço, abre no app ou no navegador).
-- ❌ "Abrir no Waze" e ❌ "Copiar endereço"; ❌ validação explícita do endereço antes de gerar o link (hoje o botão só aparece se há endereço).
+- ✅ "Google Maps" (link oficial de busca) e "Waze" (deep link oficial `waze.com/ul?q=…&navigate=yes`), só com o texto do endereço cadastrado; cidade/UF da loja completam o endereço (o checkout não pede cidade).
+- ✅ "Copiar endereço" (endereço completo numa linha, com complemento).
+- ✅ validação antes do link: sem rua ou sem número (ou número inválido) desativa os mapas e orienta ligar ou registrar "Endereço incorreto"; "s/n", sem bairro ou sem cidade abrem com aviso.
 
 ### B9. Notificações (A11) — 🟡
 - ✅ o pedido passa a "Saiu para entrega" no despacho; a página de acompanhamento do cliente atualiza em tempo real (canal interno, sem simulação).
@@ -264,4 +265,5 @@ GPS e rastreamento, distância, otimização de rotas, previsão de chegada, map
 ## Parte D — Andamento
 - 12/12/2026: decisões C1 aprovadas (manter nomes; despacho pela loja ou pelo entregador; 4 motivos + parcial + resolução; sem PIN; câmera nativa; capacidade por loja; Central como página própria).
 - Etapa 3 (0037) aplicada em produção em 12/12/2026, junto com a etapa 4 (37 migrações; objetos antigos, morge e planos com os mesmos hashes).
+- Etapa 5 (Minhas rotas) pronta no `fase-h-wip`, sem migração (usa a 0037 e o que a RLS já deixa o entregador ler). Validada no Supabase local: `e2e-routes` 53/53, `e2e-dispatch` 125/125, `e2e-staff` 49/49, `e2e-owner` 53/53; 338 unitários. Falta publicar com aprovação.
 - Etapa 4 (Central de Despacho) publicada em 12/12/2026 (main `cfdf328`, ordenaapp.com.br). Bateria completa em produção sem falha (despacho 125/125 com troca de entregador pela tela; outras 15 suítes e prévia do link 24/24). Montagem, conferência, despacho e pendências ficam na Central; a atribuição individual e o cadastro de entregadores continuam em Entregas. Próxima: etapa 5 (tela do entregador).

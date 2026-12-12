@@ -895,3 +895,26 @@ Publicação da migração 0037 e da etapa 4 (Central de Despacho) — 12/12/202
 - `morge`: configurações (`8e04f84a…`), loja (`fdf097a4…`), produtos (`322108bc…`), 5 arquivos e permissões (`949c6787…`) com os mesmos hashes; morge-check: cardápio visível, sem preparação, sem escritas. A loja tem agora 4 pedidos. O 4º (no salão, manual, 12/12 19:33 UTC) é movimento real da própria loja, feito por ela; os 3 anteriores continuam com o mesmo hash (`3c437f8e…`).
 - Planos (`32646ca6…`), entitlements (`bafbfa97…`) e os 20 recursos iguais; `morgr` com 58 permissões. Os 1970 registros antigos de auditoria sem loja continuam como estavam.
 
+Despacho em Lote, etapa 5 (Minhas rotas no painel do entregador; site + E2E; sem migração; só no `fase-h-wip`, main em `6d115d9`):
+- Minhas entregas, mobile-first:
+  - cada saída na rua (ou parcialmente concluída com parada devolvida ao entregador) vira o cartão "Rota LOTE-XXXX" com status, contagem (pedidos, entregues, não entregues, a entregar), horários (montada, saiu) e a próxima parada;
+  - paradas na ordem da loja; as encerradas viram uma linha com o desfecho e o motivo;
+  - entregas avulsas em seção própria;
+  - "Rotas de hoje encerradas" com o resumo;
+  - a conferência mostra o LOTE, a contagem e a hora da montagem.
+- Por parada, só com o endereço cadastrado:
+  - "Google Maps" (link oficial de busca), "Waze" (deep link oficial com navegação) e "Copiar" (área de transferência, com alternativa para navegador antigo);
+  - cidade/UF da loja completam o endereço, porque o checkout não pede cidade;
+  - validação: sem rua, sem número ou número inválido desativa os mapas e orienta ligar ou registrar "Endereço incorreto"; "s/n", sem bairro ou sem cidade abrem com aviso;
+  - sem GPS, sem rastreamento e sem cálculo de distância/rota (o E2E confere zero chamadas de geolocalização e nenhuma requisição a serviços de mapa).
+- "Não entregue" pede um dos 4 motivos (cliente ausente, endereço incorreto, recusada, problema na entrega; o último exige descrição) e grava pela `courier_report_occurrence` da 0037. A loja resolve na Central, como antes.
+- O código do talão e o QR também abrem a parada durante a rota: o mesmo link confere na montagem e, na rua, leva à parada (foco e destaque), inclusive na nova tentativa. Há também o campo "Abrir parada" para digitar o código. Código inválido ou de outro entregador é recusado na hora.
+- Dados: sem função nova. A tela junta `courier_my_deliveries` com as linhas de `deliveries` e `delivery_runs` que a RLS já deixa o próprio entregador ler. Uma saída que ele não pode ler (nova tentativa passada a ele numa saída de outro) aparece como entrega avulsa.
+- Achado do E2E: o mínimo de 44 px do botão base (`pointer-coarse:min-h-11`) vencia o `min-h-12/14` no celular, então os botões "grandes" do entregador mediam 44 px. Agora usam altura fixa: 56 px na ação principal e 48 px nas demais. Registrado no DESIGN-SYSTEM.
+- Testes:
+  - unitários 338 (20 novos em `courierRoute.test.ts`: validação de endereço, links, resumo, motivos, código → parada, composição das rotas);
+  - novo `scripts/e2e-routes.mjs` (53 verificações: LOTE, horários e ordem, Maps/Waze/Copiar, endereço inválido e s/n, código e QR abrindo a parada, os 4 motivos no servidor, saída parcial, nova tentativa, avulsa, iPhone SE, sem GPS, permissões e isolamento);
+  - `e2e-dispatch` e `e2e-staff` atualizados para os novos nomes ("Abrir a parada N no Google Maps", diálogo de motivo), com o mesmo número de verificações.
+- Validação no Supabase local (Docker, 37 migrações), app compilado apontando para ele: `e2e-routes` 53/53, `e2e-dispatch` 125/125, `e2e-staff` 49/49, `e2e-owner` 53/53. Contas e lojas de QA só no banco local.
+- Produção intocada: nenhuma migração, main em `6d115d9`, morge intocada. Na publicação, a bateria passa a ter 17 suítes (com `e2e-routes`).
+
