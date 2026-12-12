@@ -11,12 +11,20 @@ export function useData<T>(loader: () => PromiseLike<{ data: unknown; error: unk
   const ref = useRef(loader)
   ref.current = loader
   const seq = useRef(0)
-  const reload = useCallback(async () => {
+  const latest = useRef<Promise<void> | null>(null)
+  // A promessa só resolve com os dados mais novos na tela: se outra carga começou depois desta
+  // (ex.: evento em tempo real), espera aquela em vez de resolver cedo com o estado antigo.
+  const reload = useCallback((): Promise<void> => {
     const mine = ++seq.current
-    const r = await ref.current()
-    if (mine !== seq.current) return
-    if (r.error) setError(errorMessage(r.error)); else { setError(null); setDataState(r.data as T) }
-    setLoading(false)
+    const self: { p?: Promise<void> } = {}
+    self.p = (async () => {
+      const r = await ref.current()
+      if (mine !== seq.current) { const l = latest.current; if (l && l !== self.p) await l; return }
+      if (r.error) setError(errorMessage(r.error)); else { setError(null); setDataState(r.data as T) }
+      setLoading(false)
+    })()
+    latest.current = self.p
+    return self.p
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
   const setData = useCallback((v: SetStateAction<T | null>) => { seq.current++; setDataState(v) }, [])
