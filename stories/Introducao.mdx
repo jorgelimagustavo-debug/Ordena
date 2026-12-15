@@ -1,0 +1,51 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+<Meta title="Introdução" />
+
+# ORDENA® no Storybook
+
+Catálogo **isolado** das peças visuais do ORDENA: as mesmas fontes (Manrope e Plus Jakarta Sans), o mesmo
+`src/index.css` (tokens de cor, raios, sombras e alvos de toque) e os mesmos componentes do app, **sem redesenho**.
+
+- **Sem Supabase:** `@/lib/supabase` e `@/lib/tenant` são trocados por mocks (`.storybook/mocks/`) e nenhum `.env` é lido.
+  Toda consulta devolve um erro explicativo; nada é lido nem gravado em banco.
+- **Dados de exemplo** ficam só em `stories/exemplos.ts`, com nomes genéricos ("Loja Exemplo", "Cliente Exemplo A").
+- **Temas:** use o botão **Tema** da barra superior:
+  - **Claro**: painel do estabelecimento e telas públicas (fundo `paper`);
+  - **Escuro**: painel MASTER (o `PanelShell` real com `tone="dark"`; o conteúdo continua sobre `paper`, como no app);
+  - **Noturno**: home pública e descoberta de lojas (tokens `night-*`).
+  Histórias que só existem num ambiente fixam o tema (por exemplo, "Noturno" e "Estados obrigatórios › Noturno — …").
+- **Viewports:** iPhone 13 (390×844), iPhone SE (375×667), iPad Mini (768×1024) e Desktop (1280×860), os mesmos do Playwright.
+- **Acessibilidade:** a aba *Accessibility* (addon-a11y / axe) roda em cada história.
+
+## Cobertura do pedido
+
+| Pedido | Onde está | Observação |
+|---|---|---|
+| Botões | Kit de UI › Botões | `Button` (4 variantes, carregando, desativado), `IconButton`, `ButtonLink`, `buttonClass` |
+| Inputs, textareas, selects | Kit de UI › Campos | `Field` (rótulo, dica, erro) + `Input`, `Textarea`, `Select` |
+| Checkboxes | Kit de UI › Campos › Checkbox | |
+| Badges | Kit de UI › Superfícies › Badge | 9 tons |
+| Tooltips | — | **Não existe componente**: o app usa o atributo `title` (o `IconButton` já o preenche com o `label`) |
+| Ícones | Kit de UI › Superfícies › Ícones | `lucide-react` |
+| Avatares | Noturno › StoreLogo | **Não há avatar de usuário**; o mais próximo é o logotipo da loja (ou a inicial) |
+| Cards | Kit de UI › Superfícies › Card / Stat | |
+| Modais | Kit de UI › Diálogos | `Modal`, `Drawer`, `confirmAction` (foco preso, Esc, devolução de foco via `focusables`) |
+| Menus e dropdowns | Kit de UI › Menus e seleção | O `Menu` é o dropdown do kit; `SegmentedControl` para alternâncias |
+| Tabelas | Kit de UI › Superfícies › Table | |
+| Paginação | Kit de UI › Superfícies › Paginação | **Não existe componente**: padrão com `Button` da auditoria MASTER |
+| Navegação lateral | Navegação | `PanelShell` real (lateral no desktop, barra inferior no celular) |
+| Cabeçalhos | Kit de UI › Superfícies › PageHeader | |
+| Barras de pesquisa | Kit de UI › Campos › Barra de pesquisa | **Não existe componente**: `Input type="search"` com ícone, como no MASTER |
+| Notificações | Kit de UI › Avisos e notificações | `Alert` e toast (`ToastProvider` / `useToast`) |
+| Carregamento, vazio, erro | Kit de UI › Carregamento, vazio e erro | `Spinner`, `Skeleton`, `SkeletonList`, `PageSkeleton`, `Empty`, `LoadError` |
+| Específicos do ORDENA® | Planos e permissões, Marca, Noturno | `FeatureGate`, `LockedFeature`, `LimitMeter`, `ActionProvider`; `Logo`, `LogoMark`, `PoweredBy`; peças da descoberta |
+| Estados obrigatórios × 3 temas | Estados obrigatórios | carregando, vazio, erro, sucesso e desativado em claro, escuro e noturno |
+| Bloqueios por plano × 3 temas | Planos e permissões | plano, assinatura inativa, perfil sem permissão, limites e ações P0402/P0403 |
+| Guia de tokens | Fundamentos | a própria página interna `design-system` do app |
+
+Os 29 exports de `src/components/ui.tsx` estão todos documentados (`cn` e `focusables` são utilitários internos,
+usados por todas as peças e pelos diálogos). Componentes que leem dados do banco (pausar loja, esgotado, banners de
+preparo, telas inteiras) ficam de fora de propósito: no Storybook eles só mostrariam o erro do mock.
+
+Guia completo: `docs/STORYBOOK.md`.

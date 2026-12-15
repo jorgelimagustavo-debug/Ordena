@@ -122,6 +122,10 @@ typecheck, 338+ unitários, `test:db`, build e as 17 suítes verdes.
    projeto separado da Vercel é **decisão do proprietário**. A rota `/app/<loja>/design-system` fica até o Storybook
    cobrir tudo que ela mostra.
 
+> Andamento (15/12/2026): passos 1 a 3 e o `PanelShell` e a descoberta do passo 4 feitos no `fase-h-wip` (Storybook 11.0.5,
+> 83 histórias, sem Supabase, bundle de produção idêntico). `DeliveryRuns`, `StorePause`, `SoldOutToggle` e os cartões do
+> entregador dependem da extração das partes visuais. Detalhes em `docs/STORYBOOK.md`.
+
 ### Etapa 4 — Qualidade
 1. ESLint 9 (flat config) com `typescript-eslint`, `react-hooks` e `jsx-a11y`, primeiro como relatório, com erros só em
    arquivos novos; sem reformatação em massa (Prettier só se aprovado, num commit isolado).

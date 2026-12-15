@@ -1,0 +1,117 @@
+# Storybook do ORDENA®
+
+Catálogo isolado das peças visuais do app, com a mesma identidade (Manrope, cores e tokens de `src/index.css`,
+alvos de toque) e **sem conexão com o Supabase**. Serve para revisar componentes, estados e bloqueios por plano
+nos 3 ambientes visuais sem login, sem loja e sem dados reais.
+
+## Comandos
+
+| Comando | O que faz |
+|---|---|
+| `npm run storybook` | Modo de desenvolvimento em http://localhost:6006 (recarrega a cada alteração) |
+| `npm run build-storybook` | Build estático em `storybook-static/` (fora do git), para validação e CI |
+| `npm run typecheck:stories` | Checa os tipos das histórias e da configuração (`stories/tsconfig.json`) |
+
+## Versões
+
+Storybook **11.0.5** (`storybook`, `@storybook/react-vite`, `@storybook/addon-docs`, `@storybook/addon-a11y`), só em
+`devDependencies` e com versão fixa. Peers conferidos antes de instalar: Vite `^6.3 || ^7 || ^8`, React `^18 || ^19`,
+TypeScript `^5.9 || ^6 || ^7`. Nenhum aviso de peer e 0 vulnerabilidades na instalação.
+
+Limitação conhecida: com TypeScript 7, o Storybook 11 não gera a tabela automática de props (docgen) e mostra um aviso
+no build. A correção sugerida por ele troca o pacote `typescript` do projeto por TS 6, o que mexeria no toolchain do
+build de produção; por isso o docgen fica desligado (`reactDocgen: false`) e os controles vêm de `args`/`argTypes`
+declarados nas histórias. O build conclui normalmente.
+
+## Como está montado
+
+```
+.storybook/
+  main.ts          framework react-vite, addons, mocks e o plugin de fontes do Tailwind (abaixo)
+  preview.tsx      fontes e src/index.css do app, decoradores (tema, plano, rotas + toasts), viewports, ordem
+  frames.tsx       molduras dos 3 temas, feitas com as peças reais (PanelShell, Logo)
+  mocks/
+    supabase.ts    substitui @/lib/supabase: nenhuma URL, chave ou chamada de rede
+    tenant.tsx     substitui @/lib/tenant: plano, limites e permissões de exemplo por história
+stories/
+  Introducao.mdx   visão geral e tabela de cobertura
+  exemplos.ts      TODOS os dados de exemplo (nomes genéricos, nunca usados pelo app)
+  kit/*.stories.tsx, Estados, Planos, Navegacao, Marca, Noturno, Fundamentos
+```
+
+### Sem Supabase e sem segredos
+- `@/lib/supabase` e `@/lib/tenant` são trocados por alias só no Storybook; qualquer consulta devolve
+  `{ data: null, error: { code: 'storybook' } }`.
+- `envDir` aponta para `.storybook/mocks/` (pasta sem `.env`), então `VITE_SUPABASE_*` nunca entram no build.
+- Verificado no `storybook-static/`: nenhuma ocorrência do id do projeto, de `sb_publishable_`, `sb_secret_`, JWT ou
+  `supabase.co`; nenhuma requisição a outro host ao abrir as 83 histórias.
+
+### O bundle de produção não muda
+- O Tailwind 4 escaneia o projeto inteiro. Para as classes das histórias não entrarem no CSS do app, `src/index.css`
+  tem `@source not "../stories"` e `@source not "../.storybook"`.
+- Só no Storybook, um plugin em `.storybook/main.ts` remove essas duas linhas ao carregar o `index.css`, para as classes
+  das histórias existirem lá.
+- Conferido: o `dist/` gerado agora é idêntico, arquivo a arquivo (sha256), ao do commit anterior.
+
+### Temas (botão "Tema" na barra)
+| Tema | Onde aparece no app | Como o Storybook mostra |
+|---|---|---|
+| Claro | painel do estabelecimento, vitrine, login | fundo `paper` |
+| Escuro | painel MASTER | `PanelShell tone="dark"` real; conteúdo sobre `paper`, como no app |
+| Noturno | home pública e descoberta de lojas | fundo `night-950`, texto `night-text`, peças de `discovery/` |
+
+Uma história pode fixar o tema com `parameters: { theme: 'noturno' }`. O kit de `ui.tsx` foi feito para fundo claro;
+por isso os estados noturnos usam as peças próprias da descoberta (`StoresSkeleton`, `Notice`, `NightButton`,
+`StoreCard`), e os bloqueios de plano no noturno aparecem sobre uma superfície `paper`, com nota: o app não mostra
+bloqueio de plano nas telas noturnas.
+
+### Plano, permissões e rotas por história
+```tsx
+export const Bloqueado: Story = {
+  parameters: {
+    tenant: { features: { crm: false }, source: 'plan', permissions: ['crm.view', 'subscription.view'] },
+    route: '/app/loja-exemplo/crm', // rota inicial do MemoryRouter
+    theme: 'claro',
+  },
+  render: () => <FeatureGate feature="crm" permission="crm.view">…</FeatureGate>,
+}
+```
+`tenant` aceita `features`, `limits` (`{ max, used, enabled? }`, `max: null` = ilimitado), `permissions`, `source`
+(`'no_valid_subscription'` simula assinatura inativa) e `loading`. Para ações que passam pelo motor de planos, use
+`respostaBanco()` de `stories/exemplos.ts` com o mesmo formato de erro do banco (`P0402` limite, `P0403` recurso).
+
+## Catálogo
+
+| Seção | Conteúdo |
+|---|---|
+| Introdução | visão geral e cobertura do pedido |
+| Fundamentos | a página interna `/app/<loja>/design-system`, sem alterações (cores, tipografia, raios, sombras, tokens noturnos) |
+| Kit de UI | Botões, Campos (Input, Textarea, Select, Checkbox, barra de pesquisa), Superfícies (Card, Badge, Stat, PageHeader, Table, paginação, ícones), Carregamento/vazio/erro, Diálogos (Modal, Drawer, confirmAction), Menus e seleção (Menu, SegmentedControl), Avisos e notificações (Alert, toast) |
+| Estados obrigatórios | carregando, vazio, erro, sucesso e desativado × claro, escuro e noturno (3 visões completas + 15 individuais) |
+| Planos e permissões | liberado, carregando, bloqueado pelo plano, assinatura inativa, sem permissão, sem acesso à assinatura, limites (abaixo de 80%, ≥ 80%, 100%, ilimitado), ações P0402/P0403 com o modal real (abre sozinho), cada bloqueio nos 3 temas |
+| Navegação | `PanelShell` do estabelecimento e do MASTER, desktop e celular |
+| Marca | `Logo` (4 tamanhos, claro e escuro), `LogoMark`, `PoweredBy` |
+| Noturno | `NightButton`/`NightLink`, `Eyebrow`, `SectionHeader`, `CategoryTile`, `StoreCard`, `StoreLogo`, `OpenStatus`, `ComandaEdge`, `BenefitStrip`, `Steps` |
+
+Os 29 exports de `src/components/ui.tsx` estão cobertos. Não existem no app, e por isso **não foram inventados**:
+tooltip (usa-se o atributo `title`), avatar de usuário, paginação, barra de pesquisa e dropdown como componentes
+próprios. Paginação e pesquisa aparecem como os padrões que as telas já usam; o `Menu` é o dropdown do kit.
+
+Ficam de fora de propósito os componentes que leem dados (pausar loja, esgotado, banner de preparo, telas inteiras,
+`AppShell` com sessão): no Storybook eles só mostrariam o erro do mock. Extraí-los em peças puras é trabalho das
+próximas etapas, sem mudar comportamento.
+
+## Como adicionar uma história
+1. Crie `stories/<Seção>.stories.tsx` (ou em `stories/kit/`), com `title` na seção certa.
+2. Use só componentes reais de `src/`; dados novos vão para `stories/exemplos.ts`, com nome de exemplo.
+3. Se a tela depende do plano, declare `parameters.tenant`; se depende do tema, `parameters.theme`.
+4. Rode `npm run typecheck:stories` e `npm run build-storybook`; confira a aba *Accessibility*.
+5. Não importe `@/lib/auth`, `useData` ou telas que consultam o banco sem antes extrair a parte visual.
+
+## Validação desta entrega (15/12/2026)
+- `npm run build-storybook`: concluído; 83 histórias + introdução.
+- As 83 histórias abertas uma a uma no Chromium: 0 erros de JavaScript, 0 erros no console, 0 requisições externas.
+- Fontes carregadas: Manrope 400–800 e Plus Jakarta Sans 800 (logotipo).
+- `npm run storybook -- --ci --smoke-test`: aprovado.
+- `npm run build`: concluído; `dist/` idêntico ao do commit anterior (sha256 de todos os arquivos).
+- `npx vitest run`: 338/338. `npm run typecheck` e `npm run typecheck:stories`: sem erros.

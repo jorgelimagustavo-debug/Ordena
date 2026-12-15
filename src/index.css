@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Histórias do Storybook não entram no CSS do app (o Storybook as inclui em .storybook/storybook.css). */
+@source not "../stories";
+@source not "../.storybook";
 
 /*
  * ORDENA Design System — tokens (Fase B).

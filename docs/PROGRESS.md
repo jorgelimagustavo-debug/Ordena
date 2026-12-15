@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 2026-12-05.
+Última atualização: 2026-12-15.
 
 Homologação: Supabase **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1, free) — separado do protótipo "Projeto 02".
 Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), conectado a `jorgelimagustavo-debug/Ordena` (deploy automático a cada push em `main`). Produção: https://ordenaapp.com.br (domínio próprio; `www` redireciona com 308 para o domínio sem www; https://ordena-eosin.vercel.app continua respondendo). Prévias protegidas por login Vercel.
@@ -942,3 +942,13 @@ Evolução da engenharia, etapa 2: Playwright Test (15/12/2026, só no `fase-h-w
   - prévia do link em ordenaapp.com.br (só leitura): antiga 24/24, nova 24/24;
   - conferido de propósito que uma verificação falha derruba o teste, aparece no total e gera captura, trace e vídeo.
 - A bateria oficial continua sendo `scripts/e2e-*.mjs`; as suítes novas rodam ao lado até cada migração ter o mesmo número de verificações por duas publicações. `@axe-core/playwright`, `@testing-library/react` e `prettier` aprovados para as próximas etapas (ainda não instalados).
+
+Evolução da engenharia, etapa 3: Storybook (15/12/2026, só no `fase-h-wip`; sem mudança visual, no banco ou no bundle de produção). Guia: `docs/STORYBOOK.md`.
+- Storybook 11.0.5 (`storybook`, `@storybook/react-vite`, `@storybook/addon-docs`, `@storybook/addon-a11y`) em devDependencies, versão fixa; compatível com Vite 8, React 19 e TypeScript 7 pelos peers; 0 avisos de peer e 0 vulnerabilidades.
+- `.storybook/` com as fontes e o `src/index.css` do app, alternador de tema (claro, escuro = MASTER, noturno = home/descoberta) com molduras feitas das peças reais, viewports iguais aos do Playwright e addon de acessibilidade.
+- Sem Supabase: `@/lib/supabase` e `@/lib/tenant` trocados por mocks só no Storybook, sem `.env`; plano, limites e permissões de exemplo por história. Dados de exemplo só em `stories/exemplos.ts`.
+- Scripts `storybook`, `build-storybook` e `typecheck:stories`; `storybook-static/` no `.gitignore`.
+- 83 histórias: os 29 exports de `ui.tsx`, os 5 estados obrigatórios nos 3 temas, os bloqueios por plano e permissão nos 3 temas (com o modal real de P0402/P0403), `PanelShell`, marca e peças noturnas, e a página de design system como guia de tokens. Tooltip, avatar, paginação, pesquisa e dropdown não existem como componentes no app e não foram inventados; a cobertura mostra os padrões que as telas usam.
+- Achado e corrigido durante a validação: o Tailwind 4 escaneava `stories/` e acrescentava 3 classes ao CSS de produção. `src/index.css` agora exclui `stories/` e `.storybook/`, e só o Storybook as inclui de volta (plugin em `.storybook/main.ts`).
+- Validação: `build-storybook` concluído; as 83 histórias abertas no Chromium com 0 erros e 0 requisições externas; Manrope carregada; smoke test do modo dev aprovado; nenhum segredo nem endereço do Supabase no `storybook-static/`; `npm run build` com `dist/` idêntico (sha256) ao do commit anterior; 338/338 testes unitários; tipos do app e das histórias sem erros.
+- Limitação: com TypeScript 7 o Storybook não gera a tabela automática de props; a correção dele exigiria trocar o pacote `typescript` do projeto, então o docgen ficou desligado e os controles vêm das próprias histórias.

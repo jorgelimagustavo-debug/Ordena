@@ -1,0 +1,13 @@
+{
+  // Checagem de tipos das histórias (npm run typecheck:stories). Os módulos de banco e de tenant
+  // apontam para os mocks do Storybook, como no .storybook/main.ts.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/lib/supabase": ["../.storybook/mocks/supabase.ts"],
+      "@/lib/tenant": ["../.storybook/mocks/tenant.tsx"],
+      "@/*": ["../src/*"]
+    }
+  },
+  "include": ["./**/*.ts", "./**/*.tsx", "../.storybook/**/*.ts", "../.storybook/**/*.tsx"]
+}

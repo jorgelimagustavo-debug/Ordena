@@ -18,3 +18,6 @@ morge-prod-*.png
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Storybook (build estático)
+/storybook-static/

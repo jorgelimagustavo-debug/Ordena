@@ -4,6 +4,7 @@ Documento oficial do sistema visual do ORDENA®: tokens, componentes, regras de 
 Ele consolida as Fases A a G (dez/2026). O histórico e as decisões de cada fase estão em
 [`docs/PROGRESS.md`](PROGRESS.md), e a auditoria que originou o plano está em
 [`docs/design-system/FASE-A-AUDITORIA.md`](design-system/FASE-A-AUDITORIA.md).
+Catálogo vivo das peças, estados e bloqueios por plano nos 3 temas: `npm run storybook` (guia em [`docs/STORYBOOK.md`](STORYBOOK.md)).
 
 | Onde está | O quê |
 |---|---|
