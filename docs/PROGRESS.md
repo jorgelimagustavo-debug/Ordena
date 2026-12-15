@@ -918,3 +918,13 @@ Despacho em Lote, etapa 5 (Minhas rotas no painel do entregador; site + E2E; sem
 - Validação no Supabase local (Docker, 37 migrações), app compilado apontando para ele: `e2e-routes` 53/53, `e2e-dispatch` 125/125, `e2e-staff` 49/49, `e2e-owner` 53/53. Contas e lojas de QA só no banco local.
 - Produção intocada: nenhuma migração, main em `6d115d9`, morge intocada. Na publicação, a bateria passa a ter 17 suítes (com `e2e-routes`).
 
+
+Publicação da etapa 5 (Minhas rotas), 13–15/12/2026:
+- Backup `pre-rotas-6d115d9.bundle` e baseline `pre-rotas-baseline.json` (fora do repositório); main avançado por fast-forward para `e543a5a` e depois `5f70d4f`; ordenaapp.com.br servindo o build novo (Central `Dispatch-ByfvsslE.js`, `CourierPanel` com "Abrir parada", "Registrar ocorrência" e o link do Waze).
+- Bateria em ordenaapp.com.br, 17 suítes: nav 180/180, ui 70/70, owner vazia 53/53, shift 32/32, print 32/32, orders 48/48, storefront 71/71, menu 38/38, import 62/62, wizard 30/30, staff 49/49, owner com dados 39/39, public 77/77, pausa/esgotado 32/32, mesas 52/52, rotas 53/53, despacho 125/125; prévia do link 24/24.
+- Despacho precisou de duas correções, ambas achadas em produção:
+  - teste: a região do pedido chega numa consulta própria depois da lista; o teste agora espera o nome aparecer (124/125 na primeira execução);
+  - defeito real da Central: "Confirmar nova tentativa" logo depois de "Despachar pela loja" era ignorado sem aviso, porque a ação anterior ainda recarregava o quadro (os eventos em tempo real do entregador prolongam a recarga) e `act()` descartava o clique. Os botões que gravam agora ficam desativados enquanto outra ação está em andamento (`5f70d4f`, só tela). Reexecutado numa loja nova: 125/125.
+- Limpeza: 13 lojas e 23 contas de QA removidas após backup com login do dono e remoção das imagens (`*-20261215-*`); 0 QA; 0 arquivo órfão no storage.
+- Banco igual ao baseline: políticas, índices, gatilhos, funções (antigas e da 0037), colunas, 101 políticas, RLS em 52/52 tabelas, 37 migrações (última `20261212193235`); planos, entitlements, 20 recursos e permissões da `morge` com os mesmos hashes; `morgr` com 58.
+- `morge`: configurações, cadastro da loja, pedidos anteriores e os 5 arquivos com os mesmos hashes. Mudaram só itens feitos pelo próprio dono em 13/12, conferidos pela auditoria (nenhuma conta ou script de QA): 1 pedido novo (entregue), 2 entregadores sem login, 1 funcionário, 1 produto editado e as permissões salvas de novo (mesmo conteúdo). morge-check: cardápio visível, nada em preparação, 0 escritas.

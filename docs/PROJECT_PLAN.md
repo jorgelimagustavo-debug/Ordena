@@ -46,7 +46,7 @@ Referência completa (especificação, situação atual e plano): [`DESPACHO_EM_
 | 2. Telas e talão | Saídas em Entregas, conferência em Minhas entregas, QR próprio, folha, wa.me | Em produção |
 | 3. Banco (0037, aditiva) | Código LOTE-0001, quem despachou, ocorrências por parada, eventos do lote, parcialmente concluído, troca de entregador, capacidade por loja | Aplicada em produção em 12/12/2026 (37 migrações; objetos antigos, morge e planos com os mesmos hashes) |
 | 4. Central de Despacho | Página própria, filtros, sugestão por bairro, entregadores livres/ocupados, revisão, despacho pela loja | Publicada em 12/12/2026 com a 0037 (main `cfdf328`); bateria em produção sem falha, despacho 125/125 |
-| 5. Minhas rotas | Lotes do entregador, Google Maps / Waze / Copiar endereço, motivos de ocorrência | Pronta localmente no `fase-h-wip` (E2E `e2e-routes` 53/53 no Supabase local; sem migração); publicação aguarda aprovação |
+| 5. Minhas rotas | Lotes do entregador, Google Maps / Waze / Copiar endereço, motivos de ocorrência | Publicada (main `5f70d4f`, 15/12/2026; `e2e-routes` 53/53 em produção; sem migração) |
 | 6. Avisos e histórico | Registro de avisos sem duplicidade, histórico com filtros e indicadores reais | Planejada |
 | 7. Fechamento | PIN e leitor embutido (se aprovados), E2E cobrindo os 25 testes, publicação | Planejada |
 
