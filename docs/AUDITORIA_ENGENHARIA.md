@@ -95,6 +95,8 @@ nova cobrir o mesmo número de verificações; nenhuma mudança de banco; depend
 typecheck, 338+ unitários, `test:db`, build e as 17 suítes verdes.
 
 ### Etapa 2 — Playwright Test (estrutura, sem reescrever tudo de uma vez)
+> Andamento (15/12/2026): passos 1 a 3 feitos no `fase-h-wip` (`ui`, `nav` e prévia do link migradas, com as mesmas verificações). Detalhes em `tests/e2e/README.md`.
+
 1. `@playwright/test` fixado em **1.63.0** (a mesma versão do navegador instalado) e `playwright.config.ts` com projetos
    `desktop`, `iphone-13` e `iphone-se`, `baseURL` por `BASE_URL`, trace e vídeo só em falha, relatório HTML fora do git.
 2. `e2e/support/`: fixtures que substituem as 20 cópias (`ok` → `expect.soft`, `until` → `expect.poll`, `login`,

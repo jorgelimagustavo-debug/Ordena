@@ -54,7 +54,7 @@ npm run test:db
 
 Ponta a ponta contra um Supabase de homologação (nunca produção com clientes):
 ```bash
-QA_USERS_FILE=/caminho/fora-do-repo/qa-users.json npm run test:e2e
+QA_USERS_FILE=/caminho/fora-do-repo/qa-users.json npm run test:e2e:remote
 ```
 ```bash
 QA_USERS_FILE=/caminho/fora-do-repo/qa-users.json npm run test:e2e:ops

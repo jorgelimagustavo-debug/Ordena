@@ -928,3 +928,17 @@ Publicação da etapa 5 (Minhas rotas), 13–15/12/2026:
 - Limpeza: 13 lojas e 23 contas de QA removidas após backup com login do dono e remoção das imagens (`*-20261215-*`); 0 QA; 0 arquivo órfão no storage.
 - Banco igual ao baseline: políticas, índices, gatilhos, funções (antigas e da 0037), colunas, 101 políticas, RLS em 52/52 tabelas, 37 migrações (última `20261212193235`); planos, entitlements, 20 recursos e permissões da `morge` com os mesmos hashes; `morgr` com 58.
 - `morge`: configurações, cadastro da loja, pedidos anteriores e os 5 arquivos com os mesmos hashes. Mudaram só itens feitos pelo próprio dono em 13/12, conferidos pela auditoria (nenhuma conta ou script de QA): 1 pedido novo (entregue), 2 entregadores sem login, 1 funcionário, 1 produto editado e as permissões salvas de novo (mesmo conteúdo). morge-check: cardápio visível, nada em preparação, 0 escritas.
+
+Evolução da engenharia, etapa 2: Playwright Test (15/12/2026, só no `fase-h-wip`; sem mudança no app, no banco ou no bundle de produção):
+- `@playwright/test` 1.63.0 (mesma revisão do Chromium instalado), `playwright.config.ts` com os projetos desktop, iPhone 13 e iPhone SE, mais iPad Mini, iPad Pro 11 e iPad Mini paisagem só para a navegação. Em falha ficam captura, trace, vídeo e contexto do erro; relatório HTML em `playwright-report/` (fora do git).
+- Scripts: `test:e2e` (tudo), `test:e2e:file` (exige arquivo ou filtro), `test:e2e:ui` (modo visual), `test:e2e:report` (relatório), `test:e2e:types`. O antigo `test:e2e` do backend virou `test:e2e:remote`.
+- Helpers em `tests/e2e/helpers/`: travas de QA (slug `qa-*`/`teste-*`, loja marcada como teste, morge recusada, credenciais só de arquivo fora do repositório, chave administrativa recusada), verificação nomeada `check` (substitui as 20 cópias de `ok`), observação de erros/escritas/diálogos nativos, login, foco e rolagem, contador "N/M verificações aprovadas" por suíte e projeto, e provisionamento/limpeza que só aceitam o Supabase local.
+- Migradas as suítes de leitura, navegação e públicas, com as mesmas verificações:
+  - `ui.spec.ts` (de `e2e-ui`): 70 iguais + 35 no iPhone SE;
+  - `nav.spec.ts` (de `e2e-nav`): 180 iguais + 38 no iPhone SE;
+  - `link-preview.spec.ts` (de `check-link-preview`): 24.
+- Validação:
+  - Supabase local (Docker, 37 migrações), app compilado apontando para ele, loja criada pelo helper: antigas `e2e-ui` 70/70 e `e2e-nav` 180/180; novas 323/323 e, repetidas duas vezes, 646/646, sem instabilidade;
+  - prévia do link em ordenaapp.com.br (só leitura): antiga 24/24, nova 24/24;
+  - conferido de propósito que uma verificação falha derruba o teste, aparece no total e gera captura, trace e vídeo.
+- A bateria oficial continua sendo `scripts/e2e-*.mjs`; as suítes novas rodam ao lado até cada migração ter o mesmo número de verificações por duas publicações. `@axe-core/playwright`, `@testing-library/react` e `prettier` aprovados para as próximas etapas (ainda não instalados).

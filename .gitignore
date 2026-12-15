@@ -12,3 +12,9 @@ supabase/.branches
 
 # capturas da verificação da morge (scripts de QA fora do repositório)
 morge-prod-*.png
+
+# Playwright Test: evidências e relatório (podem conter capturas de telas de QA)
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
