@@ -143,7 +143,7 @@ function Inner() {
       </div>
 
       {!s.storefront_published && (
-        <p className="flex items-start gap-2 rounded-card bg-warning-50 px-4 py-3 text-sm text-amber-900">
+        <p className="flex items-start gap-2 rounded-card bg-warning-50 px-4 py-3 text-sm text-warning-900">
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           Sua loja está em preparação: os clientes ainda não veem o cardápio nem fazem pedidos. Você pode sair e continuar depois de onde parou.
         </p>

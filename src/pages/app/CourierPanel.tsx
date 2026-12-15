@@ -250,7 +250,7 @@ function RouteCard({ run: r, ...actions }: { run: Run } & StopActions) {
           ? <StopCard key={st.delivery_id} id={st.delivery_id} status={st.status} order={st.order} position={st.position} total={stops.length} {...actions} />
           : (
             <li key={st.delivery_id} id={stopDomId(st.delivery_id)} tabIndex={-1} aria-label={`Parada ${st.position}: pedido #${st.order.number}, ${stopOutcome(st)}`}
-              className={cn('flex items-center gap-3 rounded-control bg-white px-3 py-2 text-sm outline-none', actions.focus === st.delivery_id && 'ring-4 ring-sky-400')}>
+              className={cn('flex items-center gap-3 rounded-control bg-white px-3 py-2 text-sm outline-none', actions.focus === st.delivery_id && 'ring-4 ring-info-400')}>
               {st.status === 'delivered' ? <CheckCircle2 className="size-5 shrink-0 text-success-700" aria-hidden /> : <AlertTriangle className="size-5 shrink-0 text-warning-700" aria-hidden />}
               <span className="min-w-0 flex-1"><span className="font-semibold tabular">{st.position}. #{st.order.number}</span> · {st.order.customer_name}</span>
               <span className={cn('text-right', st.status === 'delivered' ? 'text-success-700' : 'text-warning-800')}>{stopOutcome(st)}</span>
@@ -279,7 +279,7 @@ function StopCard({ id, status, order: o, position, total, area, focus, onUpdate
   }
   return (
     <li id={stopDomId(id)} tabIndex={-1} aria-label={`Entrega do pedido #${o.number}`}
-      className={cn('rounded-card border border-line bg-white p-4 shadow-e1 outline-none', focus === id && 'ring-4 ring-sky-400')}>
+      className={cn('rounded-card border border-line bg-white p-4 shadow-e1 outline-none', focus === id && 'ring-4 ring-info-400')}>
       <div className="flex items-center justify-between gap-2"><span className="text-2xl font-bold tabular">#{o.number}</span>
         <span className="flex flex-wrap justify-end gap-1">
           {position != null && <Badge tone="violet">Parada {position} de {total}</Badge>}

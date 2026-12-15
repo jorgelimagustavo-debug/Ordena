@@ -20,7 +20,7 @@ const buttonStyles: Record<Variant, string> = {
   primary: 'bg-ink text-white hover:bg-stone-800 disabled:bg-stone-400',
   secondary: 'bg-white text-stone-800 border border-stone-300 hover:bg-stone-100 disabled:text-stone-400',
   ghost: 'text-stone-700 hover:bg-stone-100 disabled:text-stone-400',
-  danger: 'bg-danger-600 text-white hover:bg-danger-700 disabled:bg-red-300',
+  danger: 'bg-danger-600 text-white hover:bg-danger-700 disabled:bg-danger-300',
 }
 export function buttonClass(variant: Variant = 'primary', className?: string) { return cn(buttonBase, buttonStyles[variant], className) }
 
@@ -134,11 +134,33 @@ export function PageSkeleton({ label = 'Carregando…', stats = 0, rows = 3 }: {
 }
 
 /** Falha ao carregar: explica e oferece tentar de novo (no lugar de um carregando que nunca termina). */
-export function LoadError({ title = 'Não foi possível carregar esta tela', message, onRetry }: { title?: string; message?: string | null; onRetry?: () => void }) {
+export function LoadError({ title = 'Não foi possível carregar esta tela', message, onRetry }: { title?: string; message?: string | null; onRetry?: () => unknown }) {
   return (
-    <Empty icon={AlertTriangle} title={title} action={onRetry && <Button variant="secondary" onClick={onRetry}>Tentar de novo</Button>}>
-      {message ? `${message} ` : ''}Verifique a conexão e tente de novo. Nada foi alterado.
-    </Empty>
+    <div role="alert">
+      <Empty icon={AlertTriangle} title={title} action={onRetry && <RetryButton onRetry={onRetry} />}>
+        {message ? `${message} ` : ''}Verifique a conexão e tente de novo. Nada foi alterado.
+      </Empty>
+    </div>
+  )
+}
+
+/** A recarga falhou, mas a tela já tinha dados: avisa sem esconder a lista (que pode estar desatualizada). */
+export function StaleDataAlert({ title = 'Não foi possível atualizar esta tela', message, onRetry, className }:
+  { title?: string; message?: string | null; onRetry?: () => unknown; className?: string }) {
+  return (
+    <Alert tone="warning" title={title} className={className} action={onRetry && <RetryButton onRetry={onRetry} />}>
+      {message ? `${message} ` : ''}Mostrando os últimos dados carregados; podem estar desatualizados.
+    </Alert>
+  )
+}
+
+/** "Tentar de novo" com carregando enquanto a recarga não termina (evita cliques repetidos). */
+function RetryButton({ onRetry }: { onRetry: () => unknown }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <Button variant="secondary" loading={busy} onClick={async () => { setBusy(true); try { await onRetry() } finally { setBusy(false) } }}>
+      Tentar de novo
+    </Button>
   )
 }
 
@@ -425,10 +447,10 @@ export function SegmentedControl<T extends string>({ label, value, onChange, opt
 export type ToastTone = 'ok' | 'error' | 'warning' | 'info'
 type Toast = { id: number; text: string; tone: ToastTone }
 const toastStyle: Record<ToastTone, { box: string; icon: ReactNode }> = {
-  ok: { box: 'bg-ink text-white', icon: <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-400" aria-hidden /> },
+  ok: { box: 'bg-ink text-white', icon: <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success-400" aria-hidden /> },
   error: { box: 'bg-danger-700 text-white', icon: <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> },
-  warning: { box: 'bg-amber-100 text-amber-950 ring-1 ring-amber-300', icon: <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden /> },
-  info: { box: 'bg-ink text-white', icon: <Info className="mt-0.5 size-4 shrink-0 text-sky-300" aria-hidden /> },
+  warning: { box: 'bg-warning-100 text-warning-950 ring-1 ring-warning-300', icon: <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-700" aria-hidden /> },
+  info: { box: 'bg-ink text-white', icon: <Info className="mt-0.5 size-4 shrink-0 text-info-300" aria-hidden /> },
 }
 const ToastCtx = createContext<(text: string, tone?: ToastTone) => void>(() => {})
 export function ToastProvider({ children }: { children: ReactNode }) {

@@ -47,6 +47,26 @@
   --color-info-200: oklch(90.1% 0.058 230.902);
   --color-info-600: oklch(58.8% 0.158 241.966);
   --color-info-700: oklch(50% 0.134 242.749);
+  /* Tons complementares (Etapa 4): mesmos valores das cores que as telas usavam avulsas (amber/emerald/red/sky),
+   * agora com nome de papel. Trocar a classe não muda a cor na tela. */
+  --color-success-100: oklch(95% 0.052 163.051);     /* = emerald-100 */
+  --color-success-300: oklch(84.5% 0.143 164.978);   /* = emerald-300 */
+  --color-success-500: oklch(69.6% 0.17 162.48);     /* = emerald-500 */
+  --color-success-800: oklch(43.2% 0.095 166.913);   /* = emerald-800 */
+  --color-success-900: oklch(37.8% 0.077 168.94);    /* = emerald-900 */
+  --color-warning-100: oklch(96.2% 0.059 95.617);    /* = amber-100 */
+  --color-warning-300: oklch(87.9% 0.169 91.605);    /* = amber-300 */
+  --color-warning-400: oklch(82.8% 0.189 84.429);    /* = amber-400 */
+  --color-warning-500: oklch(76.9% 0.188 70.08);     /* = amber-500 */
+  --color-warning-700: oklch(55.5% 0.163 48.998);    /* = amber-700 */
+  --color-warning-900: oklch(41.4% 0.112 45.904);    /* = amber-900 */
+  --color-warning-950: oklch(27.9% 0.077 45.635);    /* = amber-950 */
+  --color-danger-300: oklch(80.8% 0.114 19.571);     /* = red-300 */
+  --color-danger-500: oklch(63.7% 0.237 25.331);     /* = red-500 */
+  --color-danger-800: oklch(44.4% 0.177 26.899);     /* = red-800 */
+  --color-info-300: oklch(82.8% 0.111 230.318);      /* = sky-300 */
+  --color-info-400: oklch(74.6% 0.16 232.661);       /* = sky-400 */
+  --color-info-900: oklch(39.1% 0.09 240.876);       /* = sky-900 */
 
   /* Tema noturno (Fase H): home pública e descoberta de lojas. O cardápio das lojas e os painéis continuam claros.
    * Contraste conferido (src/lib/contrast.test.ts): night-text/soft/muted, brand-400/500 e success-400 passam AA

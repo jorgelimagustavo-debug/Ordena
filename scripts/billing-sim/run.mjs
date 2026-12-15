@@ -2,7 +2,7 @@
 // rodando em Node com um shim de Deno, um PostgREST mínimo sobre o Postgres local (todas as migrations) e a API do
 // Mercado Pago simulada. Não usa segredos nem rede externa. Rodar: npm run test:billing
 import crypto from 'node:crypto'
-import { sql, lit } from './db.mjs'; import { start, calls, SERVICE_KEY, ANON_KEY } from './rest.mjs'
+import { sql, lit } from './db.mjs'; import { start, SERVICE_KEY, ANON_KEY } from './rest.mjs'
 let fails = 0; const results = []
 const check = (n, c, extra = '') => { results.push([c, n]); console.log(c ? '  ✔' : '  ✘', n, extra); if (!c) fails++ }
 // ---------- ambiente das funções ----------
@@ -47,7 +47,7 @@ const att = sql(`with u as (insert into auth.users(email) values ('qa.atend.' ||
 const other = sql(`with u as (insert into auth.users(email) values ('qa.outro.' || gen_random_uuid() || '@ordena.test') returning id) select id from u`)
 const slug = 'qa-mp-' + crypto.randomBytes(3).toString('hex')
 const T = sql(`select private.provision_tenant('QA MP', ${lit(slug)}, ${lit(owner)}, 'basic', '41999990000', false)`)
-const T2 = sql(`select private.provision_tenant('QA MP 2', ${lit(slug + '-b')}, ${lit(other)}, 'basic', '41999990001', false)`)
+sql(`select private.provision_tenant('QA MP 2', ${lit(slug + '-b')}, ${lit(other)}, 'basic', '41999990001', false)`)
 sql(`select public.add_member(${lit(T)}, ${lit(att.email)}, (select id from public.roles where tenant_id = ${lit(T)} and key = 'attendant'), 'Atendente')`, { role: 'authenticated', uid: owner })
 const plan = (code) => sql(`select id from public.plans where code = ${lit(code)}`)
 const sub = () => sql(`select jsonb_build_object('status', s.status, 'plano', p.code, 'preco', s.contracted_price, 'ciclo', s.billing_cycle, 'trial_h', round(extract(epoch from s.trial_ends_at - s.created_at)/3600), 'fim', s.current_period_end) from public.subscriptions s join public.plans p on p.id = s.plan_id where s.tenant_id = ${lit(T)} and s.is_current`)
@@ -205,7 +205,7 @@ const pay = async (checkout, o = {}) => { const id = String(++pid); payment(id, 
 
 // 8a recusado → aprovado no mesmo link (fluxo completo pela função billing-checkout)
 let L = fresh(); let c = L.ask('pro'); await invokeCheckout(L.o, { checkout_id: c.checkout_id })
-let p1 = await pay(c.checkout_id, { status: 'rejected', amount: L.amount(c.checkout_id) })
+await pay(c.checkout_id, { status: 'rejected', amount: L.amount(c.checkout_id) })
 check('8a recusado: cobrança "rejected", nada liberado', L.ck(c.checkout_id) === 'rejected' && L.ent().crm === false)
 let p2 = await pay(c.checkout_id, { amount: L.amount(c.checkout_id) })
 check('8a aprovado depois no mesmo link: PRO ativo e recursos liberados', L.st().status === 'active' && L.st().plano === 'pro' && L.ent().crm === true, JSON.stringify(p2.result))

@@ -162,7 +162,7 @@ function MenuImportInner() {
                 <span>{aiStep === 'preparing' ? 'Preparando o arquivo…' : aiStep === 'uploading' ? 'Enviando o arquivo…' : 'Lendo o cardápio com IA… isso pode levar até 1 minuto.'}</span>
               </div>
             ) : aiBlocked ? (
-              <p role="alert" className="rounded-control bg-warning-50 p-3 text-amber-900">{aiBlocked} {AI_FALLBACK}{' '}
+              <p role="alert" className="rounded-control bg-warning-50 p-3 text-warning-900">{aiBlocked} {AI_FALLBACK}{' '}
                 <Link className="underline" to={`/app/${slug}/cardapio`}>Ir ao cardápio</Link></p>
             ) : (
               <label className={`inline-flex cursor-pointer items-center gap-2 rounded-control bg-ink px-4 py-2 text-sm font-medium text-white ${!ai ? 'opacity-60' : ''}`}>
@@ -295,7 +295,7 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
     <div className="space-y-6 pb-4">
       <PageHeader title="Revisar importação" subtitle={imp.data?.file_name} />
       {isAi && (
-        <div role="note" className="rounded-card border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+        <div role="note" className="rounded-card border border-info-200 bg-info-50 p-3 text-sm text-info-900">
           <p className="font-medium">Lido por IA: confira cada item com o trecho lido do arquivo.</p>
           <p className="mt-1">A IA só copia o que está escrito. Preço que ela não conseguiu confirmar no arquivo ficou em branco.
             {(imp.data?.skipped_rows ?? 0) > 0 && ` ${plural(imp.data!.skipped_rows, 'item foi descartado', 'itens foram descartados')} por não conferir com o arquivo.`}</p>
@@ -329,7 +329,7 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
           const skip = it.decision === 'skip'
           const needsPrice = !skip && it.decision === 'create' && it.issues.some((x) => x.endsWith('price'))
           return (
-            <li key={it.id} className={`rounded-card border bg-white p-3 ${skip ? 'border-line bg-stone-50' : needsPrice ? 'border-amber-400 ring-1 ring-warning-200' : 'border-line'}`}>
+            <li key={it.id} className={`rounded-card border bg-white p-3 ${skip ? 'border-line bg-stone-50' : needsPrice ? 'border-warning-400 ring-1 ring-warning-200' : 'border-line'}`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className={`font-semibold ${skip ? 'text-stone-500 line-through decoration-stone-300' : 'text-ink'}`}>{it.name}</p>
@@ -346,12 +346,12 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
                   </div>
                   {it.sizes.length > 0 && <p className="mt-1 text-xs text-stone-700">Tamanhos: {it.sizes.map((z) => `${z.label} ${money(z.price)}`).join(' · ')}
                     <span className="text-stone-500"> (vira o grupo "Tamanho"; mudar o preço desfaz os tamanhos)</span></p>}
-                  {it.source_text && <p className="mt-2 break-words rounded-control border-l-2 border-sky-300 bg-sky-50/60 px-2.5 py-1.5 text-xs text-stone-700"><span className="font-medium text-sky-900">Lido no arquivo:</span> “{it.source_text}”</p>}
+                  {it.source_text && <p className="mt-2 break-words rounded-control border-l-2 border-info-300 bg-info-50/60 px-2.5 py-1.5 text-xs text-stone-700"><span className="font-medium text-info-900">Lido no arquivo:</span> “{it.source_text}”</p>}
                 </div>
                 <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[110px_190px]">
                   <Input aria-label={`Preço de ${it.name}`} inputMode="decimal" placeholder={needsPrice ? 'Falta o preço' : 'Preço'} defaultValue={priceField(it.price)}
                     key={`${it.id}-${it.price}`} disabled={skip} aria-invalid={needsPrice || undefined}
-                    className={needsPrice ? 'border-amber-400! bg-amber-50! placeholder:font-medium placeholder:text-amber-800!' : undefined}
+                    className={needsPrice ? 'border-warning-400! bg-warning-50! placeholder:font-medium placeholder:text-warning-800!' : undefined}
                     onBlur={(e) => { const v = e.target.value.trim(); if (v !== priceField(it.price)) patch(it, { price: v || null }) }} />
                   <Select aria-label={`Decisão para ${it.name}`} value={it.decision} onChange={(e) => patch(it, { decision: e.target.value })}>
                     <option value="create">{it.duplicate_of || it.duplicate_in_file ? 'Criar mesmo assim' : 'Criar'}</option>
@@ -368,7 +368,7 @@ function Review({ importId, onClose }: { importId: string; onClose: () => void }
       <div className="sticky bottom-[calc(var(--panel-bottom,0px)+0.75rem)] z-20 space-y-2 rounded-sheet border border-line bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur">
         <Checkbox label={<>Mostrar os novos produtos na loja agora{preparing && <span className="text-stone-500"> (a loja ainda está em preparação)</span>}</>} checked={activate} onChange={setActivate} />
         {blockers.length > 0 && (
-          <p className="flex items-start gap-1.5 text-xs font-medium text-amber-900">
+          <p className="flex items-start gap-1.5 text-xs font-medium text-warning-900">
             <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden />
             <span>Para importar: {blockers.join('; ')}.{filter === 'all' && attention > 0 && <>{' '}
               <button type="button" className="underline" onClick={() => { setFilter('attention'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>Ver itens com aviso</button></>}</span>

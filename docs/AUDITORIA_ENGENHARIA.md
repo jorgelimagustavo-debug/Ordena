@@ -138,6 +138,11 @@ typecheck, 338+ unitários, `test:db`, build e as 17 suítes verdes.
 5. Testes de componente (`@testing-library/react` + `jsdom`, **pede aprovação**) para Modal, Menu, Drawer e formulários.
 6. Banco: registrar índices de FK e políticas múltiplas como proposta de migração futura, para aprovação separada.
 
+> Andamento (15/12/2026, `fase-h-wip`): passo 1 feito (ESLint 9 como diagnóstico: 0 erros, 45 avisos listados em
+> `docs/PROGRESS.md`); passo 2 feito nas três telas operacionais (`LoadError` por seção, `StaleDataAlert` mantendo os
+> últimos dados, `useBusy` comum e tempo limite de 20 s em `useData`), com histórias e `tests/e2e/load-errors.spec.ts`;
+> do passo 3, só as cores cruas viraram tokens. Quebra de `Storefront`/`Dispatch`/`Tables` e os passos 4 a 6 seguem pendentes.
+
 ### Etapa 5 — Fluxo de desenvolvimento
 1. GitHub Actions em push/PR para `fase-h-wip` e `main`: `npm ci`, typecheck, lint, vitest, `test:db` (Postgres 16 no
    runner), build e Storybook build; Playwright só leitura contra o build local.

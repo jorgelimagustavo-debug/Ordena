@@ -13,7 +13,7 @@ const { createClient } = require('@supabase/supabase-js')
 
 const [SLUG, OUT = '.'] = process.argv.slice(2)
 const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
-const env = Object.fromEntries(fs.readFileSync(new URL('../.env.local', import.meta.url), 'utf8').split('\n').filter((l) => l.includes('='))
+const env = Object.fromEntries(fs.readFileSync(process.env.ENV_FILE ?? new URL('../.env.local', import.meta.url), 'utf8').split('\n').filter((l) => l.includes('='))
   .map((l) => [l.split('=')[0].trim(), l.slice(l.indexOf('=') + 1).trim()]))
 const MORGE = '2ea6de69-6406-473a-b9bf-fef3956b01e7'
 const die = (m) => { console.error('ABORTADO:', m); process.exit(2) }
@@ -31,7 +31,7 @@ const TID = mem.tenant_id
 let pass = 0, fail = 0
 const ok = (n, c, x) => { if (c) { pass++; console.log('  ✔', n) } else { fail++; console.log('  ✘', n, x ?? '') } }
 const must = (r, what) => { if (r.error) die(`${what}: ${r.error.message}`); return r.data }
-const brl = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v).replace(/ /g, ' ')
+const brl = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v).replace(/\u00a0/g, ' ')
 
 console.log('# Preparação da loja de QA (RLS do proprietário)')
 ok('loja nova sem preferência salva (usa o padrão)', (must(await owner.from('tenant_print_settings').select('tenant_id').eq('tenant_id', TID), 'preferências')).length === 0)

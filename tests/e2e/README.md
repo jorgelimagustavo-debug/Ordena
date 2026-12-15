@@ -76,5 +76,14 @@ testes recebem só `QA_SLUG` e `QA_OWNER_FILE`.
 | `nav.spec.ts` | `e2e-nav.mjs` | 180 (5 tamanhos) → as mesmas 180 + 38 no iPhone SE | Supabase local, 15/12/2026 |
 | `link-preview.spec.ts` | `check-link-preview.mjs` | 24 → 24 | ordenaapp.com.br (só leitura), 15/12/2026 |
 
+## Suítes novas (sem equivalente antigo)
+
+| Suíte | O que cobre | Verificações | Validação |
+|---|---|---|---|
+| `load-errors.spec.ts` | Pedidos, Central de Despacho e Entregas com falha de rede (requisição abortada) e servidor que não responde (tempo limite), só nas leituras (`page.route`): erro por seção, recuperação com "Tentar de novo", nenhuma escrita; no Supabase local, dados antigos mantidos com aviso após falha na recarga (edita um entregador da loja de QA) | 33 por projeto (desktop, iPhone 13, iPhone SE) | Supabase local, 15/12/2026 (198/198 repetido 2×) |
+
+Os scripts antigos `e2e-orders.mjs`, `e2e-print.mjs` e `e2e-dispatch.mjs` também aceitam `ENV_FILE`, para rodar contra o
+Supabase local com as mesmas chaves públicas do build.
+
 Próximas, nesta ordem: `owner` (só leitura), `public`, `storefront`, `menu`, `orders`, `staff`, `tables`,
 `dispatch`, `routes`.

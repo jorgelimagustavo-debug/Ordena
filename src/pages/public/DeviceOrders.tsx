@@ -19,7 +19,7 @@ interface Live { number: number; status: string; total: number; fulfillment: str
 type LiveState = { state: 'loading' } | { state: 'ok'; order: Live } | { state: 'missing' } | { state: 'error' }
 
 const STATUS_STYLE: Record<string, string> = {
-  pending: 'text-brand-400 bg-brand-400', delivered: 'text-success-400 bg-success-400', cancelled: 'text-red-300 bg-red-300',
+  pending: 'text-brand-400 bg-brand-400', delivered: 'text-success-400 bg-success-400', cancelled: 'text-danger-300 bg-danger-300',
 }
 const isOnline = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false)
 
@@ -33,7 +33,7 @@ function StatusLine({ live }: { live: LiveState }) {
   if (live.state === 'loading') return <span className="text-sm text-night-muted">Atualizando andamento…</span>
   if (live.state === 'missing') return <span className="text-sm text-night-muted">Pedido não encontrado na loja</span>
   if (live.state === 'error') return <span className="inline-flex items-center gap-1.5 text-sm text-night-muted"><WifiOff className="size-4" aria-hidden />Andamento não atualizado</span>
-  const style = STATUS_STYLE[live.order.status] ?? 'text-sky-300 bg-sky-300'
+  const style = STATUS_STYLE[live.order.status] ?? 'text-info-300 bg-info-300'
   const [text, dot] = style.split(' ')
   return <span className={cn('inline-flex items-center gap-1.5 text-sm font-bold', text)}><span aria-hidden className={cn('size-2 rounded-full', dot)} />{statusLabel(live.order)}</span>
 }
@@ -68,7 +68,7 @@ function OrderCard({ order, live, onRemove }: { order: DeviceOrder; live: LiveSt
             : <NightLink to={`/${slug}`} variant="ghost"><Store className="size-4" aria-hidden />Ver cardápio</NightLink>}
           {confirming ? (
             <span className="ml-auto inline-flex items-center gap-1">
-              <NightButton variant="ghost" className="text-red-300 hover:text-red-200" onClick={onRemove}>Remover</NightButton>
+              <NightButton variant="ghost" className="text-danger-300 hover:text-danger-200" onClick={onRemove}>Remover</NightButton>
               <NightButton variant="ghost" className="text-night-soft hover:text-night-text" onClick={() => setConfirming(false)}>Cancelar</NightButton>
             </span>
           ) : (

@@ -32,7 +32,7 @@ export const PAYMENT: Record<string, string> = { pix: 'Pix', cash: 'Dinheiro', c
 
 const num = (v: number | string | null | undefined) => Number(v ?? 0)
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
-export const fmtMoney = (v: number | string | null | undefined) => brl.format(num(v)).replace(/ /g, ' ')
+export const fmtMoney = (v: number | string | null | undefined) => brl.format(num(v)).replace(/\u00a0/g, ' ')
 
 export function escapeHtml(s: unknown): string {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))

@@ -34,7 +34,7 @@ fs.mkdirSync(OUT, { recursive: true })
 let pass = 0, fail = 0
 const ok = (n, c, x) => { if (c) { pass++; console.log('  ✔', n) } else { fail++; console.log('  ✘', n, x ?? '') } }
 const must = (r, what) => { if (r.error) die(`${what}: ${r.error.message}`); return r.data }
-const flat = (t) => t.replace(/[  ]/g, ' ').replace(/\s+/g, ' ')
+const flat = (t) => t.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ')
 const until = async (fn, ms = 15000) => { const end = Date.now() + ms; let v; while (Date.now() < end) { v = await fn().catch(() => null); if (v) return v; await new Promise((r) => setTimeout(r, 400)) } return v }
 const digit = (n) => { const s = String(n); let sum = 0; for (let i = 0; i < s.length; i++) { let d = +s[s.length - 1 - i]; if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9 } sum += d } return (10 - (sum % 10)) % 10 }
 const code = (n) => `${n}-${digit(n)}`

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type SetStateAction } from 'react'
 import { errorMessage } from './errors'
+import { loadErrorText, settleQuery } from './busy'
 
 /** Carrega dados de forma simples, com recarga manual e mensagem de erro.
+ *  Falha de rede, exceção ou consulta presa (tempo limite, LOAD_TIMEOUT_MS) viram `error`; os últimos dados
+ *  carregados continuam em `data`, para a tela mostrar o erro sem fingir que a lista está vazia.
  *  Só a resposta mais recente vale: uma recarga antiga que termina depois de outra (ou depois de uma
  *  alteração local feita com setData) é descartada, para não voltar a tela a um estado anterior. */
 export function useData<T>(loader: () => PromiseLike<{ data: unknown; error: unknown }>, deps: unknown[]) {
@@ -18,9 +21,9 @@ export function useData<T>(loader: () => PromiseLike<{ data: unknown; error: unk
     const mine = ++seq.current
     const self: { p?: Promise<void> } = {}
     self.p = (async () => {
-      const r = await ref.current()
+      const r = await settleQuery(() => ref.current())
       if (mine !== seq.current) { const l = latest.current; if (l && l !== self.p) await l; return }
-      if (r.error) setError(errorMessage(r.error)); else { setError(null); setDataState(r.data as T) }
+      if (r.error) setError(loadErrorText(errorMessage(r.error))); else { setError(null); setDataState(r.data as T) }
       setLoading(false)
     })()
     latest.current = self.p

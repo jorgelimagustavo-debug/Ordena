@@ -16,6 +16,7 @@ const MAX_ZIP_ENTRIES = 2000
 
 export class SheetError extends Error {}
 
+// eslint-disable-next-line no-control-regex -- de propósito: remove caracteres de controle das células
 const cleanCell = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ').slice(0, MAX_CELL)
 
 // ---------------------------------------------------------------------------
@@ -158,7 +159,7 @@ export async function parseXlsx(bytes: Uint8Array): Promise<Cell[][]> {
   const sheetTag = [...wb.matchAll(/<sheet\s[^>]*\/?>/g)].map((m) => m[0]).find((t) => !/state="(hidden|veryHidden)"/.test(t))
   const rid = sheetTag && (attr(sheetTag, 'r:id') ?? attr(sheetTag, '[a-zA-Z0-9]+:id'))
   const rels = xmlText(files.get('xl/_rels/workbook.xml.rels'))
-  let target = rid ? [...rels.matchAll(/<Relationship\s[^>]*\/?>/g)].map((m) => m[0]).find((t) => attr(t, 'Id') === rid) : undefined
+  const target = rid ? [...rels.matchAll(/<Relationship\s[^>]*\/?>/g)].map((m) => m[0]).find((t) => attr(t, 'Id') === rid) : undefined
   let path = target ? attr(target, 'Target') : undefined
   if (path) path = path.startsWith('/') ? path.slice(1) : `xl/${path.replace(/^\.\//, '')}`
   const sheet = xmlText(files.get(path ?? '') ?? files.get('xl/worksheets/sheet1.xml'))

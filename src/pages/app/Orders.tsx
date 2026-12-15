@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
+import { useBusy } from '@/lib/useBusy'
 import { dateTime, FULFILLMENT, money, ORDER_STATUS, PAYMENT_METHODS, paymentLabel } from '@/lib/format'
-import { Badge, Button, cn, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, useToast } from '@/components/ui'
+import { Badge, Button, cn, Empty, Field, Input, LoadError, Modal, PageHeader, Select, Spinner, StaleDataAlert, Textarea, useToast } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 import { isValidWhatsapp, noticesFor, statusMessage, STATUS_NOTICES, whatsappUrl } from '@/lib/whatsapp'
 import { BellRing, Bike, Clock, MessageCircle, MessageSquareText, Printer, ShoppingBag, Utensils, Volume2, VolumeX } from 'lucide-react'
@@ -25,7 +26,7 @@ const OPEN = ['pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery']
 const DONE = ['delivered', 'cancelled']
 const FULFILLMENT_ICON: Record<string, typeof Bike> = { delivery: Bike, pickup: ShoppingBag, dine_in: Utensils }
 const URGENCY_CARD: Record<Urgency, string> = { normal: 'border-l-stone-200', attention: 'border-l-amber-400', late: 'border-l-red-500' }
-const URGENCY_TEXT: Record<Urgency, string> = { normal: 'text-stone-500', attention: 'text-amber-700', late: 'font-semibold text-danger-700' }
+const URGENCY_TEXT: Record<Urgency, string> = { normal: 'text-stone-500', attention: 'text-warning-700', late: 'font-semibold text-danger-700' }
 const hhmm = (iso: string | number) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const addonIds = (o: Order) => o.order_items.flatMap((i) => (i.addons ?? []).map((a) => a.id ?? ''))
 
@@ -44,13 +45,14 @@ function OrdersInner() {
   const [cancelling, setCancelling] = useState<Order | null>(null)
   const [reason, setReason] = useState('')
   const [manual, setManual] = useState(false)
-  const [busy, setBusy] = useState<string | null>(null)        // `${id}:${ação}` em andamento: evita clique duplo
+  // `${id}:${ação}` em andamento: uma ação por vez, com tempo limite (lib/useBusy)
+  const { busy, run: once } = useBusy({ onTimeout: () => toast('A ação demorou demais para responder. Confira o pedido antes de tentar de novo.', 'warning') })
   const [now, setNow] = useState(() => Date.now())
   const print = usePrintSettings(tid)
   const [printed, setPrinted] = useState<string[]>(() => printedIds(tid))
   const [lastPrint, setLastPrint] = useState<Record<string, string>>({})
   const statuses = tab === 'open' ? OPEN : DONE
-  const { data, loading, reload } = useData<Order[]>(() => supabase.from('orders')
+  const { data, loading, error, reload } = useData<Order[]>(() => supabase.from('orders')
     .select('*, order_items(id, name, quantity, total, addons, notes)').eq('tenant_id', tid)
     .in('status', statuses).order('created_at', { ascending: tab === 'open' }).limit(tab === 'open' ? 200 : 100),
     [tid, tab])
@@ -63,7 +65,7 @@ function OrdersInner() {
   const can = (p: string) => t.hasPermission(p)
 
   // pendentes (qualquer aba): base do alerta de pedido novo
-  const { data: pendingRows, reload: reloadPending } = useData<{ id: string; status: string; source: string }[]>(() => supabase.from('orders')
+  const { data: pendingRows, error: pendingError, reload: reloadPending } = useData<{ id: string; status: string; source: string }[]>(() => supabase.from('orders')
     .select('id, status, source').eq('tenant_id', tid).eq('status', 'pending').limit(200), [tid])
   // tempo estimado configurado (loja e regiões de entrega): base do destaque de atrasados
   const { data: storeEta } = useData<{ estimated_minutes: number | null } | null>(() => supabase.from('tenant_settings')
@@ -122,6 +124,9 @@ function OrdersInner() {
     else document.title = 'Pedidos · ORDENA'
   }, [pendingCount, unseen.length])
   useEffect(() => () => { document.title = 'ORDENA' }, [])
+  // erro de carga (A1): sem dados desta aba mostra o erro com "Tentar de novo", nunca "Nenhum pedido aqui"
+  const hasCurrent = (data ?? []).some((o) => statuses.includes(o.status))
+  const retry = () => Promise.all([reload(), reloadPending()])
   const visible = grouped.filter((g) => tab === 'done' || g.items.length > 0 || g.s === 'pending')
 
   /** Imprime a comanda. O iframe é criado já no clique (gesto do usuário); os nomes dos grupos de adicionais
@@ -129,8 +134,7 @@ function OrdersInner() {
   async function printOrder(o: Order, opt: { frame?: HTMLIFrameElement; groups?: Promise<Record<string, string>>; silent?: boolean } = {}) {
     const frame = opt.frame ?? preparePrintFrame()
     const groups = opt.groups ?? loadAddonGroups(tid, addonIds(o))
-    setBusy(`${o.id}:print`)
-    try {
+    const r = await once(`${o.id}:print`, async () => {
       const reprint = printed.includes(o.id)
       const { paper, copies } = print.settings
       // talão de entrega leva o código + QR da saída em lote (conferência do entregador)
@@ -142,7 +146,9 @@ function OrdersInner() {
         if (!opt.silent) toast(`Comanda #${o.number} ${reprint ? 'reenviada' : 'enviada'} para a impressora`)
       } else if (!opt.silent) toast('A impressão não abriu. Tente de novo pelo botão "Imprimir".', 'error')
       return ok
-    } finally { setBusy(null) }
+    })
+    if (r === undefined && !opt.frame) frame.remove() // outra ação em andamento: nada foi impresso
+    return r ?? false
   }
 
   async function move(o: Order, to: string, note?: string) {
@@ -151,12 +157,12 @@ function OrdersInner() {
     const auto = shouldAutoPrint(print.settings, o.status, to)
     const frame = auto ? preparePrintFrame() : null
     const groups = auto ? loadAddonGroups(tid, addonIds(o)) : null
-    setBusy(`${o.id}:${to}`)
     let ok: unknown
-    try {
+    const started = await once(`${o.id}:${to}`, async () => {
       ok = await run(() => supabase.rpc('update_order_status', { p_order: o.id, p_status: to, p_note: note ?? null }), auto ? undefined : 'Status atualizado')
-    } finally { setBusy(null) }
-    if (ok !== undefined) {
+      return true
+    })
+    if (started && ok !== undefined) {
       if (frame && groups) {
         const printedOk = await printOrder({ ...o, status: to }, { frame, groups, silent: true })
         if (printedOk) toast('Pedido confirmado. Comanda enviada para impressão.')
@@ -166,10 +172,11 @@ function OrdersInner() {
     } else frame?.remove()
   }
   async function pay(o: Order, status: 'paid' | 'refunded') {
-    if (busy) return
-    setBusy(`${o.id}:pay`)
-    try { await run(() => supabase.rpc('set_order_payment', { p_order: o.id, p_status: status }), status === 'paid' ? 'Pagamento confirmado' : 'Estorno registrado') }
-    finally { setBusy(null) }
+    const started = await once(`${o.id}:pay`, async () => {
+      await run(() => supabase.rpc('set_order_payment', { p_order: o.id, p_status: status }), status === 'paid' ? 'Pagamento confirmado' : 'Estorno registrado')
+      return true
+    })
+    if (!started) return
     close(); reload()
   }
 
@@ -199,10 +206,10 @@ function OrdersInner() {
         </>} />
       <PauseBanner state={pause} />
       {unseen.length > 0 && (
-        <div role="status" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-warning-200 bg-warning-50 px-3 py-2.5 text-sm text-amber-950">
-          <BellRing className="size-5 shrink-0 text-amber-700 motion-safe:animate-pulse" aria-hidden />
+        <div role="status" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-warning-200 bg-warning-50 px-3 py-2.5 text-sm text-warning-950">
+          <BellRing className="size-5 shrink-0 text-warning-700 motion-safe:animate-pulse" aria-hidden />
           <span className="min-w-0 flex-1 basis-48 font-medium">{unseen.length === 1 ? '1 pedido novo ainda não aberto' : `${unseen.length} pedidos novos ainda não abertos`}
-            <span className="block text-xs font-normal text-amber-900">{!soundOn ? 'Som do alerta desligado neste aparelho.'
+            <span className="block text-xs font-normal text-warning-900">{!soundOn ? 'Som do alerta desligado neste aparelho.'
               : unlocked ? 'O aviso sonoro repete até você abrir o pedido.' : 'O navegador bloqueou o som: toque em "Ativar som".'}</span></span>
           <span className="flex flex-wrap gap-2">
             {soundOn && !unlocked && <Button variant="secondary" className="px-3 py-1.5" onClick={() => void unlockSound().then(setUnlocked)}><Volume2 className="size-4" aria-hidden />Ativar som</Button>}
@@ -212,13 +219,16 @@ function OrdersInner() {
             <Button variant="secondary" className="px-3 py-1.5" onClick={() => see(unseen)}>Marcar como vistos</Button></span>
         </div>
       )}
-      {loading ? <Spinner /> : (data?.length ?? 0) === 0 ? <Empty title="Nenhum pedido aqui">Pedidos feitos na sua loja aparecem automaticamente.</Empty> : (<>
+      {!loading && error && hasCurrent && <StaleDataAlert className="mb-3" title="Não foi possível atualizar os pedidos" message={error} onRetry={retry} />}
+      {!loading && !error && pendingError && <StaleDataAlert className="mb-3" title="Não foi possível verificar pedidos novos" message={pendingError} onRetry={reloadPending} />}
+      {loading ? <Spinner /> : error && !hasCurrent ? <LoadError title="Não foi possível carregar os pedidos" message={error} onRetry={retry} />
+        : (data?.length ?? 0) === 0 ? <Empty title="Nenhum pedido aqui">Pedidos feitos na sua loja aparecem automaticamente.</Empty> : (<>
         {tab === 'open' && visible.length > 1 && (
           <nav aria-label="Etapas da fila" className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
             {visible.map((g) => (
               <button key={g.s} type="button" onClick={() => document.getElementById(`fila-${g.s}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                 className={cn('flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm',
-                  g.s === 'pending' && g.items.length ? 'border-amber-300 bg-warning-50 font-medium text-amber-900' : 'border-stone-300 bg-white text-stone-700')}>
+                  g.s === 'pending' && g.items.length ? 'border-warning-300 bg-warning-50 font-medium text-warning-900' : 'border-stone-300 bg-white text-stone-700')}>
                 {ORDER_STATUS[g.s].label}<span className="tabular rounded-full bg-white/80 px-1.5 text-xs font-semibold">{g.items.length}</span></button>
             ))}
           </nav>
@@ -271,8 +281,8 @@ function OrdersInner() {
               {print.settings.auto_print_on_confirm ? autoHint : 'Impressão automática desligada: use "Imprimir" quando quiser.'}</p>
           )}
           {sel.notes?.trim() && (
-            <p className="flex gap-2 rounded-control border border-warning-200 bg-warning-50 p-2.5 text-sm text-amber-950">
-              <MessageSquareText className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden /><span><span className="font-semibold">Observação do pedido:</span> {sel.notes}</span></p>
+            <p className="flex gap-2 rounded-control border border-warning-200 bg-warning-50 p-2.5 text-sm text-warning-950">
+              <MessageSquareText className="mt-0.5 size-4 shrink-0 text-warning-700" aria-hidden /><span><span className="font-semibold">Observação do pedido:</span> {sel.notes}</span></p>
           )}
           <div className="grid gap-3 text-sm sm:grid-cols-3">
             <div className="rounded-control border border-line p-2.5">
@@ -298,11 +308,11 @@ function OrdersInner() {
           </div>
           {sel.status !== 'cancelled' && isValidWhatsapp(sel.customer_phone) && (
             <div className="rounded-control border border-success-200 bg-success-50 p-2">
-              <p className="mb-1.5 flex items-center gap-1 text-xs font-medium text-emerald-800"><MessageCircle className="size-3.5" aria-hidden />Avisar o cliente no WhatsApp</p>
+              <p className="mb-1.5 flex items-center gap-1 text-xs font-medium text-success-800"><MessageCircle className="size-3.5" aria-hidden />Avisar o cliente no WhatsApp</p>
               <div className="flex flex-wrap gap-2">
                 {noticesFor(sel.fulfillment).map((k) => (
                   <a key={k} href={whatsappUrl(sel.customer_phone, statusMessage(k, sel.customer_name, sel.number, t.tenant.name))} target="_blank" rel="noopener noreferrer"
-                    className="rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 text-sm font-medium text-emerald-800 hover:bg-emerald-100">{STATUS_NOTICES[k]}</a>
+                    className="rounded-md border border-success-300 bg-white px-2.5 py-1.5 text-sm font-medium text-success-800 hover:bg-success-100">{STATUS_NOTICES[k]}</a>
                 ))}
               </div>
             </div>

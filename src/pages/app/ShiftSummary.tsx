@@ -119,13 +119,13 @@ function Inner() {
         )}
       </div>
 
-      {q.error ? <p className="rounded-control bg-danger-50 p-3 text-sm text-red-800">Não foi possível carregar o resumo: {q.error}</p>
+      {q.error ? <p className="rounded-control bg-danger-50 p-3 text-sm text-danger-800">Não foi possível carregar o resumo: {q.error}</p>
         : !s ? <Spinner /> : s.orders + s.cancelled.count === 0 ? (
           <Empty title="Nenhum pedido neste período">Escolha outra data ou turno. Pedidos cancelados também aparecem aqui quando houver.</Empty>
         ) : <>
           {pendencias > 0 ? (
-            <div role="status" className="flex gap-2 rounded-card border border-amber-300 bg-warning-50 p-3 text-sm text-amber-950">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden />
+            <div role="status" className="flex gap-2 rounded-card border border-warning-300 bg-warning-50 p-3 text-sm text-warning-950">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-700" aria-hidden />
               <div>
                 <p className="font-semibold">Antes de fechar, confira:</p>
                 {s.open.length > 0 && <p>{s.open.length === 1 ? '1 pedido ainda em andamento' : `${s.open.length} pedidos ainda em andamento`}: {s.open.map((o) => `#${o.number}`).join(', ')}</p>}
@@ -134,7 +134,7 @@ function Inner() {
               </div>
             </div>
           ) : (
-            <p role="status" className="flex items-center gap-2 rounded-card border border-success-200 bg-success-50 p-3 text-sm text-emerald-900">
+            <p role="status" className="flex items-center gap-2 rounded-card border border-success-200 bg-success-50 p-3 text-sm text-success-900">
               <CheckCircle2 className="size-4 text-success-600" aria-hidden />Tudo conferido: nenhum pedido em andamento e nenhum concluído sem pagamento.</p>
           )}
 

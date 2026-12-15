@@ -9,6 +9,7 @@ import { ArrowDown, ArrowUp, Bike, CheckCircle2, MessageCircle, PackageCheck, Pr
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
+import { useBusy } from '@/lib/useBusy'
 import { DELIVERY_STATUS, money, ORDER_STATUS, PAYMENT_METHODS, paymentLabel } from '@/lib/format'
 import {
   AGE_BUCKET, courierState, dispatchCode, groupSuggestions, inAgeBucket, minutesSince, neighborhoodOf, OCCURRENCE, runNoticeMessage,
@@ -17,7 +18,7 @@ import {
 import { isValidWhatsapp, whatsappUrl } from '@/lib/whatsapp'
 import { preparePrintFrame, printHtml, usePrintSettings } from '@/lib/printing'
 import {
-  Alert, Badge, Button, Card, Checkbox, cn, confirmAction, Empty, Field, IconButton, Modal, PageHeader, SegmentedControl, Select, SkeletonList, Stat,
+  Alert, Badge, Button, Card, Checkbox, cn, confirmAction, Empty, Field, IconButton, LoadError, Modal, PageHeader, SegmentedControl, Select, SkeletonList, StaleDataAlert, Stat,
   Table, Textarea, useToast,
 } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
@@ -77,7 +78,8 @@ function DispatchInner() {
   const [review, setReview] = useState<{ ids: string[]; courier: string } | null>(null)
   const [swap, setSwap] = useState<{ run: Run; courier: string } | null>(null)
   const [resolve, setResolve] = useState<Resolve | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
+  // uma ação por vez, com tempo limite (lib/useBusy); os botões só liberam com o quadro já recarregado
+  const { busy, run: once, blocked } = useBusy({ onTimeout: () => toast('A ação demorou demais para responder. Confira o quadro antes de tentar de novo.', 'warning') })
 
   // devolve a promessa: as ações só liberam os botões com o quadro já atualizado (evita reordenar sobre dados velhos)
   const reloadAll = () => Promise.all([orders.reload(), runs.reload(), closed.reload(), summary.reload(), notices.reload()])
@@ -124,13 +126,12 @@ function DispatchInner() {
   const byZone = groupSuggestions(ready, (o) => (o.zone_id ? zoneName.get(o.zone_id) ?? '' : ''))
   const filtersOn = !!(bairro || zone || age !== 'all' || pay || status !== 'ready')
 
-  // outra ação ainda gravando/recarregando: o botão fica desativado (antes o clique era ignorado sem aviso)
-  const blocked = (key: string) => !!busy && busy !== key
+  // outra ação ainda gravando/recarregando: o botão fica desativado (blocked) em vez de perder o clique
 
   async function act<T>(key: string, fn: () => PromiseLike<{ data: T; error: unknown }>, ok?: string) {
-    if (busy) return undefined
-    setBusy(key)
-    try { return await run(fn as never, ok) } finally { await reloadAll().catch(() => undefined); setBusy(null) }
+    return once(key, async () => {
+      try { return await run(fn as never, ok) as T | null | undefined } finally { await reloadAll().catch(() => undefined) }
+    })
   }
 
   function pick(ids: string[]) {
@@ -144,11 +145,12 @@ function DispatchInner() {
     const name = courierName(review.courier)
     const existing = openRuns.find((x) => x.row.courier_id === review.courier)
     if (existing) {
-      setBusy('review')
       let added = 0
-      try {
-        for (const id of review.ids) { const r = await run(() => supabase.rpc('delivery_run_add', { p_run: existing.run.id, p_order: id })); if (r !== undefined) added++; else break }
-      } finally { await reloadAll().catch(() => undefined); setBusy(null) }
+      await once('review', async () => {
+        try {
+          for (const id of review.ids) { const r = await run(() => supabase.rpc('delivery_run_add', { p_run: existing.run.id, p_order: id })); if (r !== undefined) added++; else break }
+        } finally { await reloadAll().catch(() => undefined) }
+      })
       if (added) { toast(`${plural(added, 'pedido adicionado', 'pedidos adicionados')} à ${existing.run.code ?? 'saída'} de ${name}`); setSelected([]); setReview(null) }
       return
     }
@@ -231,12 +233,18 @@ function DispatchInner() {
   const reviewBlocked = !!review?.courier && !allowNext && reviewState?.kind === 'out'
   const s = summary.data
   const loading = orders.loading && !orders.data
+  // erro de carga (A1): sem dados mostra o erro no lugar da lista; com dados antigos, um aviso no topo
+  const failed = [orders, runs, couriers].filter((q) => q.error)
+  const stale = failed.filter((q) => q.data)
+  const retryAll = () => Promise.all([reloadAll(), couriers.reload()])
 
   return (
     <div className="space-y-6">
       <PageHeader title="Central de Despacho"
         subtitle="Monte saídas por bairro ou região, confira e despache. A ordem das paradas é sempre a da loja: sem GPS nem distância."
         actions={<Link to="../entregas" className="text-sm font-medium text-stone-600 underline-offset-2 hover:underline">Entregas e entregadores</Link>} />
+
+      {stale.length > 0 && <StaleDataAlert title="Não foi possível atualizar a Central" message={stale[0].error} onRetry={retryAll} />}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Stat label="Prontos para sair" value={<span className="tabular">{ready.length}</span>} hint={`até ${maxStops} paradas por saída`} />
@@ -284,7 +292,9 @@ function DispatchInner() {
               </div>
             )}
 
-            {loading ? <SkeletonList rows={3} label="Carregando pedidos…" /> : !shown.length ? (
+            {loading ? <SkeletonList rows={3} label="Carregando pedidos…" />
+              : orders.error && !orders.data ? <LoadError title="Não foi possível carregar os pedidos" message={orders.error} onRetry={retryAll} />
+              : !shown.length ? (
               filtersOn && pool.length
                 ? <Empty icon={PackageCheck} title="Nenhum pedido com estes filtros" action={<Button variant="secondary" onClick={() => { setBairro(''); setZone(''); setAge('all'); setPay(''); setStatus('ready') }}>Limpar filtros</Button>} />
                 : <Empty icon={PackageCheck} title="Nenhum pedido pronto para sair">Quando a cozinha marcar um pedido de entrega como Pronto, ele aparece aqui para entrar numa saída.</Empty>
@@ -338,7 +348,9 @@ function DispatchInner() {
         </Card>
 
         <Card title="Entregadores">
-          {couriers.loading && !couriers.data ? <SkeletonList rows={2} label="Carregando entregadores…" /> : !allCouriers.filter((c) => c.is_active).length
+          {couriers.loading && !couriers.data ? <SkeletonList rows={2} label="Carregando entregadores…" />
+            : couriers.error && !couriers.data ? <LoadError title="Não foi possível carregar os entregadores" message={couriers.error} onRetry={couriers.reload} />
+            : !allCouriers.filter((c) => c.is_active).length
             ? <Empty icon={UserRound} title="Nenhum entregador ativo">Cadastre entregadores em <Link className="underline" to="../entregas">Entregas</Link>.</Empty> : (
               <ul className="divide-y divide-stone-100" aria-label="Situação dos entregadores">
                 {allCouriers.filter((c) => c.is_active).map((c) => {
@@ -361,6 +373,12 @@ function DispatchInner() {
           </p>
         </Card>
       </div>
+
+      {runs.error && !runs.data && (
+        <Card title="Saídas">
+          <LoadError title="Não foi possível carregar as saídas" message={runs.error} onRetry={retryAll} />
+        </Card>
+      )}
 
       {openRuns.length > 0 && (
         <Card title="Saídas em montagem">
@@ -481,7 +499,9 @@ function DispatchInner() {
       )}
 
       <Card title="Concluídas hoje">
-        {closed.loading && !closed.data ? <SkeletonList rows={2} label="Carregando saídas concluídas…" /> : !closed.data?.length
+        {closed.loading && !closed.data ? <SkeletonList rows={2} label="Carregando saídas concluídas…" />
+          : closed.error && !closed.data ? <LoadError title="Não foi possível carregar as saídas concluídas" message={closed.error} onRetry={closed.reload} />
+          : !closed.data?.length
           ? <Empty icon={Route} title="Nenhuma saída concluída hoje">As saídas aparecem aqui quando todas as paradas forem entregues ou resolvidas.</Empty> : (
             <Table head={['Saída', 'Entregador', 'Paradas', 'Saiu', 'Concluída', 'Despacho', '']}>
               {closed.data.map((row) => {

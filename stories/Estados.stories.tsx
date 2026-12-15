@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { ClipboardList, Pencil, RefreshCw, Store } from 'lucide-react'
-import { Alert, Badge, Button, Checkbox, Empty, Field, IconButton, Input, LoadError, PageSkeleton, Select, Table } from '@/components/ui'
+import { Alert, Badge, Button, Checkbox, Empty, Field, IconButton, Input, LoadError, PageSkeleton, Select, StaleDataAlert, Table } from '@/components/ui'
 import { NightButton, NightLink, StoreCard } from '@/components/discovery/night'
 import { Notice, StoresSkeleton } from '@/components/discovery/shell'
 import type { Theme } from '../.storybook/frames'
@@ -20,7 +20,12 @@ function Claro({ estado }: { estado: Estado }) {
   switch (estado) {
     case 'carregando': return <PageSkeleton label="Carregando pedidos" stats={3} rows={3} />
     case 'vazio': return <Empty icon={ClipboardList} title="Nenhum pedido ainda" action={<Button variant="secondary">Compartilhar o link da loja</Button>}>Os pedidos aparecem aqui assim que chegarem.</Empty>
-    case 'erro': return <LoadError message="Verifique sua conexão." onRetry={() => {}} />
+    case 'erro': return (
+      <div className="grid gap-3">
+        <LoadError message="Sem conexão com o servidor." onRetry={() => {}} />
+        <StaleDataAlert title="Não foi possível atualizar os pedidos" message="Sem conexão com o servidor." onRetry={() => {}} />
+      </div>
+    )
     case 'sucesso': return (
       <div className="grid gap-3">
         <Alert tone="success" title="Pedido #102 marcado como pronto">O cliente foi avisado.</Alert>

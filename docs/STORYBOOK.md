@@ -23,6 +23,10 @@ no build. A correção sugerida por ele troca o pacote `typescript` do projeto p
 build de produção; por isso o docgen fica desligado (`reactDocgen: false`) e os controles vêm de `args`/`argTypes`
 declarados nas histórias. O build conclui normalmente.
 
+Atualização (15/12/2026): desde a etapa 4 o pacote `typescript` é o TS 6 (o `tsc` do build continua TS 7, via
+`@typescript/native`). Reativar o docgen foi testado e não gerou tabela útil, porque as histórias declaram o componente
+em poucos lugares; ele continua desligado.
+
 ## Como está montado
 
 ```
@@ -86,7 +90,7 @@ export const Bloqueado: Story = {
 |---|---|
 | Introdução | visão geral e cobertura do pedido |
 | Fundamentos | a página interna `/app/<loja>/design-system`, sem alterações (cores, tipografia, raios, sombras, tokens noturnos) |
-| Kit de UI | Botões, Campos (Input, Textarea, Select, Checkbox, barra de pesquisa), Superfícies (Card, Badge, Stat, PageHeader, Table, paginação, ícones), Carregamento/vazio/erro, Diálogos (Modal, Drawer, confirmAction), Menus e seleção (Menu, SegmentedControl), Avisos e notificações (Alert, toast) |
+| Kit de UI | Botões, Campos (Input, Textarea, Select, Checkbox, barra de pesquisa), Superfícies (Card, Badge, Stat, PageHeader, Table, paginação, ícones), Carregamento/vazio/erro (inclui `LoadError` com recarga em andamento e tempo limite, `StaleDataAlert` e o padrão de erro por seção das telas operacionais), Diálogos (Modal, Drawer, confirmAction), Menus e seleção (Menu, SegmentedControl), Avisos e notificações (Alert, toast) |
 | Estados obrigatórios | carregando, vazio, erro, sucesso e desativado × claro, escuro e noturno (3 visões completas + 15 individuais) |
 | Planos e permissões | liberado, carregando, bloqueado pelo plano, assinatura inativa, sem permissão, sem acesso à assinatura, limites (abaixo de 80%, ≥ 80%, 100%, ilimitado), ações P0402/P0403 com o modal real (abre sozinho), cada bloqueio nos 3 temas |
 | Navegação | `PanelShell` do estabelecimento e do MASTER, desktop e celular |
@@ -115,3 +119,9 @@ próximas etapas, sem mudar comportamento.
 - `npm run storybook -- --ci --smoke-test`: aprovado.
 - `npm run build`: concluído; `dist/` idêntico ao do commit anterior (sha256 de todos os arquivos).
 - `npx vitest run`: 338/338. `npm run typecheck` e `npm run typecheck:stories`: sem erros.
+
+## Validação da etapa 4 (15/12/2026)
+- 4 histórias novas (erro de carga, tempo limite, dados desatualizados, tela operacional) e o estado "erro" com o aviso de
+  dados desatualizados: **87 histórias**.
+- `npm run build-storybook`: concluído. As 87 abertas no Chromium: 0 erros de JavaScript ou console, 0 requisições externas.
+- Nenhum segredo nem endereço do Supabase em `storybook-static/`.

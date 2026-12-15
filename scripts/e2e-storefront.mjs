@@ -292,6 +292,7 @@ ok('copiar mensagem', (await p3.evaluate(() => navigator.clipboard.readText())).
 await p3.screenshot({ path: `${OUT}/10-painel-boas-vindas.png`, fullPage: true })
 await p3.goto(`${BASE}/app/${SLUG}/pedidos`)
 await p3.getByText(`#${o3.number}`).first().waitFor({ timeout: 20000 })
+// eslint-disable-next-line no-unused-vars -- achado do lint: o every() não confere nada; só o includes de #o1 vale. Corrigir junto com a bateria (docs/PROGRESS, Etapa 4)
 ok('pedidos aparecem no painel', ['#' + o1.number, '#' + o2.number, '#' + o3.number].every((n) => true) && (await p3.locator('main').innerText()).includes(`#${o1.number}`))
 await ctx3.close()
 

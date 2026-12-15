@@ -13,7 +13,8 @@ export async function fetchPublicPlans(): Promise<PublicPlan[]> {
     .select('id, code, name, description, highlight, sort_order, current_version_id, version:plan_versions!plans_current_version_fk(id, price_monthly, price_yearly, yearly_discount_pct, trial_days, promo_discount_pct, entitlements:plan_entitlements(feature_key, enabled, limit_value, config))')
     .eq('is_active', true).eq('is_public', true).order('sort_order')
   if (error) throw error
-  return (data ?? []).filter((p: any) => p.version).map((p: any) => ({
+  type Row = Omit<PublicPlan, 'version' | 'entitlements'> & { version: (PublicPlan['version'] & { entitlements?: PublicPlan['entitlements'] }) | null }
+  return ((data ?? []) as unknown as Row[]).filter((p): p is Row & { version: NonNullable<Row['version']> } => !!p.version).map((p) => ({
     ...p, entitlements: p.version.entitlements ?? [],
   }))
 }

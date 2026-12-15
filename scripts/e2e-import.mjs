@@ -109,7 +109,7 @@ ok('link "Importar cardápio" leva à tela de importação', page.url().endsWith
 ok('sem rolagem horizontal (envio)', await noHScroll())
 { const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Baixar modelo (CSV)' }).click()])
   const txt = fs.readFileSync(await dl.path(), 'utf8')
-  ok('modelo CSV só com o cabeçalho (sem produtos fictícios)', dl.suggestedFilename() === 'modelo-cardapio-ordena.csv' && txt.replace(/^﻿/, '').trim() === 'categoria;produto;descricao;preco', JSON.stringify(txt)) }
+  ok('modelo CSV só com o cabeçalho (sem produtos fictícios)', dl.suggestedFilename() === 'modelo-cardapio-ordena.csv' && txt.replace(/^\ufeff/, '').trim() === 'categoria;produto;descricao;preco', JSON.stringify(txt)) }
 await shot('01-envio')
 
 console.log('# Arquivos recusados no navegador (nada vai ao servidor)')

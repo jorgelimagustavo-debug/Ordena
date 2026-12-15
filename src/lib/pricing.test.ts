@@ -31,7 +31,7 @@ describe('breakdownLines (revisão antes de confirmar)', () => {
   it('anual com crédito: original, desconto, preço, crédito e total', () => {
     const q = baseQuote({ amount: 1487.8, credit: 41.2, price: 1529, billing_cycle: 'yearly',
       breakdown: { cycle: 'yearly', list_price: 1798.8, yearly_discount: 269.8, yearly_discount_pct: 15, promo_discount: 0, promo_discount_pct: 0, final_price: 1529, monthly_equivalent: 127.42 } })
-    const l = breakdownLines(q).map((x) => `${x.label} = ${x.value}`.replace(/ /g, ' '))
+    const l = breakdownLines(q).map((x) => `${x.label} = ${x.value}`.replace(/\u00a0/g, ' '))
     expect(l).toEqual([
       'Valor original (12 × R$ 149,90) = R$ 1.798,80',
       'Desconto anual (15%) = − R$ 269,80',
@@ -43,15 +43,15 @@ describe('breakdownLines (revisão antes de confirmar)', () => {
   it('linha de promoção só aparece quando existe', () => {
     expect(breakdownLines(baseQuote()).some((x) => /promocional/.test(x.label))).toBe(false)
     const q = baseQuote({ amount: 90, breakdown: { ...baseQuote().breakdown, list_price: 100, promo_discount: 10, promo_discount_pct: 10, final_price: 90 } })
-    expect(breakdownLines(q).find((x) => /promocional/.test(x.label))?.value.replace(/ /g, ' ')).toBe('− R$ 10,00')
+    expect(breakdownLines(q).find((x) => /promocional/.test(x.label))?.value.replace(/\u00a0/g, ' ')).toBe('− R$ 10,00')
   })
   it('crédito excedente: mostra só o crédito usado e os dias extras', () => {
     const q = baseQuote({ amount: 0, credit: 1524.81, price: 249.9, credit_leftover: 1274.91, bonus_days: 158,
       breakdown: { ...baseQuote().breakdown, list_price: 249.9, final_price: 249.9 } })
     const l = breakdownLines(q)
-    expect(l.find((x) => /Crédito/.test(x.label))?.value.replace(/ /g, ' ')).toBe('− R$ 249,90')
+    expect(l.find((x) => /Crédito/.test(x.label))?.value.replace(/\u00a0/g, ' ')).toBe('− R$ 249,90')
     expect(l.find((x) => /Sobra/.test(x.label))?.value).toBe('+ 158 dias')
-    expect(l.at(-1)?.value.replace(/ /g, ' ')).toBe('R$ 0,00')
+    expect(l.at(-1)?.value.replace(/\u00a0/g, ' ')).toBe('R$ 0,00')
   })
 })
 

@@ -73,7 +73,7 @@ export function AppShell() {
         { label: 'Sair', icon: LogOut, onClick: async () => { await signOut(); nav('/entrar') } },
       ]}>
       {t.tenant.tenant_status !== 'active' && (
-        <div className="mb-4 rounded-control border border-danger-200 bg-danger-50 px-4 py-3 text-sm text-red-800">
+        <div className="mb-4 rounded-control border border-danger-200 bg-danger-50 px-4 py-3 text-sm text-danger-800">
           Este estabelecimento está {t.tenant.tenant_status === 'suspended' ? 'suspenso' : 'cancelado'} pela administração da plataforma.
           Os dados estão preservados.
         </div>

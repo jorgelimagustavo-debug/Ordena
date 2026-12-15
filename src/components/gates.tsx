@@ -57,7 +57,7 @@ export function LimitMeter({ limitKey }: { limitKey: string }) {
       <div className="flex justify-between"><span>{name}</span><span className="tabular">{l.used} / {l.max ?? '∞'}</span></div>
       {l.max !== null && (
         <div className="mt-1 h-1.5 rounded-full bg-stone-200">
-          <div className={`h-1.5 rounded-full ${pct >= 100 ? 'bg-red-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${pct}%` }} />
+          <div className={`h-1.5 rounded-full ${pct >= 100 ? 'bg-danger-500' : pct >= 80 ? 'bg-warning-500' : 'bg-success-500'}`} style={{ width: `${pct}%` }} />
         </div>
       )}
     </div>

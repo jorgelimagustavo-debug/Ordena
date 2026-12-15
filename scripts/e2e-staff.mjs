@@ -31,8 +31,8 @@ const TID = mem.tenant_id
 let pass = 0, fail = 0
 const ok = (n, c, x) => { if (c) { pass++; console.log('  ✔', n) } else { fail++; console.log('  ✘', n, x ?? '') } }
 const must = (r, what) => { if (r.error) die(`${what}: ${r.error.message}`); return r.data }
-const brl = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v).replace(/[  ]/g, ' ')
-const flat = (t) => t.replace(/[  ]/g, ' ').replace(/\s+/g, ' ')
+const brl = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v).replace(/[\u00a0\u202f]/g, ' ')
+const flat = (t) => t.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ')
 fs.mkdirSync(OUT, { recursive: true })
 
 console.log('# Preparação (RLS do proprietário)')

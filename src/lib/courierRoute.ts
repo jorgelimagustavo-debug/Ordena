@@ -8,6 +8,7 @@ import { OCCURRENCE, orderedStops, type Occurrence, type Run, type RunStop } fro
 type Addr = Record<string, string | null | undefined> | null | undefined
 export interface StoreArea { city?: string | null; state?: string | null }
 
+// eslint-disable-next-line no-control-regex -- de propósito: troca caracteres de controle por espaço
 const clean = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
 /** "s/n", "sn", "s.n.", "sem número", "sem numero" (sem número no imóvel). */
 const NO_NUMBER = /^(s\s*[/.-]?\s*n\.?|sem\s+n[uú]mero|sem\s+n[ºo°]?)$/i

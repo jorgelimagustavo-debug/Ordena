@@ -42,9 +42,11 @@ Os tokens semânticos têm os mesmos valores da paleta Tailwind que as telas já
 | Papel | Tons disponíveis | Equivale a | Uso |
 |---|---|---|---|
 | `success` | 50, 200, 600, 700 | emerald | Pago, entregue, liberado |
-| `warning` | 50, 200, 600, **800** (não há 700) | amber | Atenção, atraso, limite perto do fim |
+| `warning` | 50, 200, 600, 700, 800 | amber | Atenção, atraso, limite perto do fim |
 | `danger` | 50, 200, 600, 700 | red | Erro, cancelado, ação destrutiva |
 | `info` | 50, 200, 600, 700 | sky | Orientação neutra |
+
+Tons intermediários adicionados em 15/12/2026, com o mesmo valor da paleta de origem (para trocar cores cruas sem mudar a tela): `success` 100/300/500/800/900, `warning` 100/300/400/500/700/900/950, `danger` 300/500/800, `info` 300/400/900. Use-os só onde os tons principais não servem (ícone sobre fundo escuro, anel de foco, toast).
 
 **Padrão de cada tom:**
 - `50` é o fundo suave.
@@ -167,13 +169,15 @@ O logotipo oficial (comanda + "ordena.") não muda.
 | `Alert` | Aviso dentro da página | Tons `success`, `warning`, `danger`, `info`. **`danger` usa `role="alert"`; os demais usam `role="status"`.** `action` para "Tentar de novo" |
 | `PageHeader` | Título da página (`h1`), subtítulo e ações | Um por página |
 | `PageSkeleton`, `SkeletonList`, `Skeleton` | Carregamento | Usam `role="status"` com texto para leitor de tela |
-| `LoadError` | Falha ao carregar | Explica, diz que nada foi alterado e oferece "Tentar de novo" |
+| `LoadError` | Falha ao carregar, sem dados na tela | `role="alert"`. Explica, diz que nada foi alterado e oferece "Tentar de novo" (carregando até a recarga terminar; `onRetry` pode devolver uma promessa) |
+| `StaleDataAlert` | A recarga falhou, mas a tela já tinha dados | `Alert` `warning` (`role="status"`): mantém a lista e avisa que pode estar desatualizada, com "Tentar de novo". Use em telas que se atualizam sozinhas |
 | `Empty` | Estado vazio | Diz o que é a área e o que fazer; ação opcional |
 | `Modal`, `Drawer` | Diálogos | Prendem o foco, fecham com Esc (só o do topo) e devolvem o foco ao fechar. Folha inferior no celular |
 | `confirmAction({title, message, confirmLabel, tone})` | Confirmação | Substitui `window.confirm` (que fica só como reserva sem provedor). Use `tone: 'danger'` para ações destrutivas |
 | `Menu`, `SegmentedControl` | Menu de ações e alternância | `Menu` navega por teclado (setas, Home/End, Esc). `SegmentedControl` usa botões nativos com rótulo de grupo |
 | `useToast()` | Retorno curto após uma ação | Erros como `'error'`. Não use para informação que precisa ficar visível |
 | `Spinner` | Indicador dentro de botões e verificações curtas | **Não use como estado de página inteira** (use `PageSkeleton`) |
+| `useBusy()` (`src/lib/useBusy.ts`) | Uma ação por vez na tela | `run(chave, fn)` ignora o clique se outra ação está em andamento; `busy` diz qual (para `loading` no botão certo) e `blocked(chave)` desativa os demais. Libera sempre: sucesso, erro ou tempo limite (30 s, `onTimeout`) |
 
 ### Estruturas (shells)
 **`PanelShell`** monta os dois painéis:
