@@ -186,7 +186,8 @@ await desk.getByRole('heading', { name: 'Central de Despacho', level: 1 }).waitF
 ok('menu: "Central de Despacho" abre a página própria', desk.url().endsWith(`/app/${SLUG}/despacho`), desk.url())
 const readyList = desk.getByRole('list', { name: 'Pedidos prontos para sair' })
 await readyList.waitFor({ timeout: 20000 })
-const rt = flat(await readyList.innerText())
+// as regiões chegam numa consulta própria, depois da lista: espera o nome aparecer em vez de ler na hora
+const rt = (await until(async () => { const t = flat(await readyList.innerText()); return t.includes('região Zona Norte QA') ? t : null })) ?? flat(await readyList.innerText())
 const shownNumbers = async () => (await readyList.getByRole('listitem').allInnerTexts().catch(() => [])).map((x) => Number((x.match(/#(\d+)/) ?? [])[1]))
 const first = (await shownNumbers()).sort((a, b) => a - b)
 ok('"Prontos para sair": só entregas no estado Pronto (sem as confirmadas nem a retirada)',

@@ -124,6 +124,9 @@ function DispatchInner() {
   const byZone = groupSuggestions(ready, (o) => (o.zone_id ? zoneName.get(o.zone_id) ?? '' : ''))
   const filtersOn = !!(bairro || zone || age !== 'all' || pay || status !== 'ready')
 
+  // outra ação ainda gravando/recarregando: o botão fica desativado (antes o clique era ignorado sem aviso)
+  const blocked = (key: string) => !!busy && busy !== key
+
   async function act<T>(key: string, fn: () => PromiseLike<{ data: T; error: unknown }>, ok?: string) {
     if (busy) return undefined
     setBusy(key)
@@ -394,11 +397,11 @@ function DispatchInner() {
                     ))}
                   </ol>
                   <footer className="mt-3 flex flex-wrap gap-2 border-t border-stone-100 pt-3">
-                    {canManage && <Button disabled={!all} loading={busy === `${r.id}:dispatch`} onClick={() => storeDispatch(r)}
+                    {canManage && <Button disabled={!all || blocked(`${r.id}:dispatch`)} loading={busy === `${r.id}:dispatch`} onClick={() => storeDispatch(r)}
                       title={all ? undefined : 'O entregador precisa conferir todos os pacotes antes'}><CheckCircle2 className="size-4" aria-hidden />Despachar pela loja</Button>}
                     <Button variant="secondary" onClick={() => printSheet(r)}><Printer className="size-4" aria-hidden />Imprimir folha</Button>
                     {canManage && <Button variant="secondary" onClick={() => setSwap({ run: r, courier: '' })}><RefreshCw className="size-4" aria-hidden />Trocar entregador</Button>}
-                    {canManage && <Button variant="ghost" className="text-danger-700" loading={busy === `${r.id}:cancel`} onClick={() => cancelRun(r)}>Desfazer saída</Button>}
+                    {canManage && <Button variant="ghost" className="text-danger-700" loading={busy === `${r.id}:cancel`} disabled={blocked(`${r.id}:cancel`)} onClick={() => cancelRun(r)}>Desfazer saída</Button>}
                   </footer>
                   <p className="mt-2 text-xs text-stone-500">
                     {all ? 'Tudo conferido: o entregador confirma a saída no celular, ou a loja despacha por aqui.'
@@ -454,7 +457,7 @@ function DispatchInner() {
                             <div className="mt-2 flex flex-wrap gap-2 pl-9" role="group" aria-label={`Resolver o pedido #${x.order.number}`}>
                               <Button variant="secondary" onClick={() => setResolve({ kind: 'retry', run: r, stop: x, courier: r.courier_id ?? '', note: '' })}>
                                 <RefreshCw className="size-4" aria-hidden />Nova tentativa</Button>
-                              {t.can('orders.edit') && <Button variant="secondary" loading={busy === `${x.delivery_id}:return`} onClick={() => returnStop(r, x)}>
+                              {t.can('orders.edit') && <Button variant="secondary" loading={busy === `${x.delivery_id}:return`} disabled={blocked(`${x.delivery_id}:return`)} onClick={() => returnStop(r, x)}>
                                 <Undo2 className="size-4" aria-hidden />Voltar para a loja</Button>}
                               {t.can('orders.cancel') && <Button variant="ghost" className="text-danger-700" onClick={() => setResolve({ kind: 'cancel', run: r, stop: x, courier: '', note: '' })}>
                                 <XCircle className="size-4" aria-hidden />Cancelar pedido</Button>}
@@ -505,7 +508,7 @@ function DispatchInner() {
       {review && (
         <Modal open wide onClose={() => setReview(null)} title="Revisar saída"
           footer={<><Button variant="secondary" onClick={() => setReview(null)}>Voltar</Button>
-            <Button loading={busy === 'review'} disabled={!review.courier || !reviewOrders.length || reviewTotal > maxStops || reviewBlocked} onClick={confirmReview}>
+            <Button loading={busy === 'review'} disabled={blocked('review') || !review.courier || !reviewOrders.length || reviewTotal > maxStops || reviewBlocked} onClick={confirmReview}>
               <Route className="size-4" aria-hidden />{reviewOpen ? `Adicionar à ${reviewOpen.run.code ?? 'saída'}` : 'Criar saída'}</Button></>}>
           <Field label="Entregador da saída">
             <Select value={review.courier} onChange={(e) => setReview({ ...review, courier: e.target.value })}>
@@ -544,7 +547,7 @@ function DispatchInner() {
       {swap && (
         <Modal open onClose={() => setSwap(null)} title={`Trocar entregador da ${swap.run.code ?? 'saída'}`}
           footer={<><Button variant="secondary" onClick={() => setSwap(null)}>Voltar</Button>
-            <Button loading={busy === 'swap'} disabled={!swap.courier} onClick={confirmSwap}>Trocar entregador</Button></>}>
+            <Button loading={busy === 'swap'} disabled={blocked('swap') || !swap.courier} onClick={confirmSwap}>Trocar entregador</Button></>}>
           <p className="text-sm">Hoje com <strong>{courierName(swap.run.courier_id)}</strong>. A troca só vale antes da saída.</p>
           <Field label="Novo entregador">
             <Select value={swap.courier} onChange={(e) => setSwap({ ...swap, courier: e.target.value })}>
@@ -559,7 +562,7 @@ function DispatchInner() {
       {resolve && (
         <Modal open onClose={() => setResolve(null)} title={resolve.kind === 'retry' ? `Nova tentativa do pedido #${resolve.stop.order.number}` : `Cancelar o pedido #${resolve.stop.order.number}?`}
           footer={<><Button variant="secondary" onClick={() => setResolve(null)}>Voltar</Button>
-            <Button variant={resolve.kind === 'cancel' ? 'danger' : 'primary'} loading={busy === 'resolve'} onClick={confirmResolve}>
+            <Button variant={resolve.kind === 'cancel' ? 'danger' : 'primary'} loading={busy === 'resolve'} disabled={blocked('resolve')} onClick={confirmResolve}>
               {resolve.kind === 'retry' ? 'Confirmar nova tentativa' : 'Cancelar pedido'}</Button></>}>
           {resolve.stop.occurrence && <p className="text-sm">Ocorrência: <strong>{OCCURRENCE[resolve.stop.occurrence]}</strong> às {hhmm(resolve.stop.occurrence_at)}.</p>}
           {resolve.kind === 'retry' ? (
