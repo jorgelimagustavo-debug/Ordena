@@ -94,6 +94,7 @@ export const Bloqueado: Story = {
 | Estados obrigatórios | carregando, vazio, erro, sucesso e desativado × claro, escuro e noturno (3 visões completas + 15 individuais) |
 | Planos e permissões | liberado, carregando, bloqueado pelo plano, assinatura inativa, sem permissão, sem acesso à assinatura, limites (abaixo de 80%, ≥ 80%, 100%, ilimitado), ações P0402/P0403 com o modal real (abre sozinho), cada bloqueio nos 3 temas |
 | Navegação | `PanelShell` do estabelecimento e do MASTER, desktop e celular |
+| Telas/Equipe | peças do cadastro e convite de funcionários (`src/components/team.tsx`): como funciona, cartões por função, confirmação com copiar/WhatsApp, erro, carregando, vazio e desatualizado |
 | Marca | `Logo` (4 tamanhos, claro e escuro), `LogoMark`, `PoweredBy` |
 | Noturno | `NightButton`/`NightLink`, `Eyebrow`, `SectionHeader`, `CategoryTile`, `StoreCard`, `StoreLogo`, `OpenStatus`, `ComandaEdge`, `BenefitStrip`, `Steps` |
 
@@ -125,3 +126,7 @@ próximas etapas, sem mudar comportamento.
   dados desatualizados: **87 histórias**.
 - `npm run build-storybook`: concluído. As 87 abertas no Chromium: 0 erros de JavaScript ou console, 0 requisições externas.
 - Nenhum segredo nem endereço do Supabase em `storybook-static/`.
+
+## Validação da tela Equipe (15/12/2026)
+- 12 histórias em `Telas/Equipe`: **99 histórias**. `build-storybook` concluído; todas abertas no Chromium com 0 erros e 0
+  requisições externas; as de Equipe sem rolagem lateral a 375 px.

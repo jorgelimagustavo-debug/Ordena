@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams 
 import { AuthProvider, useAuth } from '@/lib/auth'
 import { TenantProvider } from '@/lib/tenant'
 import { supabaseConfigured } from '@/lib/supabase'
-import { hasPendingAuthRedirectError } from '@/lib/authFlow'
+import { hasPendingAuthRedirectError, hasPendingInvite } from '@/lib/authFlow'
 import { Spinner, ToastProvider } from '@/components/ui'
 import { ActionProvider } from '@/components/gates'
 import { AppShell } from '@/components/AppShell'
@@ -65,6 +65,17 @@ function AuthLinkErrorGate({ children }: { children: ReactNode }) {
     const plan = new URLSearchParams(location.search).get('plano')
     return <Navigate to={`/entrar${plan ? `?plano=${encodeURIComponent(plan)}` : ''}`} replace />
   }
+  return <InviteGate>{children}</InviteGate>
+}
+
+// Link de convite da equipe: a pessoa chega com sessão e sem senha. Depois que a sessão do link é lida,
+// leva para criar a senha (sem isso ela cairia no login pedindo uma senha que nunca criou).
+function InviteGate({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  const { session, loading } = useAuth()
+  if (!hasPendingInvite() || pathname === '/redefinir-senha') return <>{children}</>
+  if (loading) return <Spinner />
+  if (session) return <Navigate to="/redefinir-senha?convite=1" replace />
   return <>{children}</>
 }
 

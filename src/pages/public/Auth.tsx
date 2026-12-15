@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
-import { redirectErrorMessage, retryAfterSeconds, translateAuthError, useAuthRedirectError, useCooldown } from '@/lib/authFlow'
+import { clearPendingInvite, redirectErrorMessage, retryAfterSeconds, translateAuthError, useAuthRedirectError, useCooldown } from '@/lib/authFlow'
 import { Eye, EyeOff } from 'lucide-react'
 import { Alert as Box, Button, Field, Input, Spinner } from '@/components/ui'
 import { Logo } from '@/components/Logo'
@@ -257,6 +257,10 @@ export function ForgotPassword({ notice }: { notice?: string }) {
 export function ResetPassword() {
   const nav = useNavigate()
   const linkError = useAuthRedirectError()
+  // ?convite=1: veio do e-mail de convite da equipe; a pessoa cria a primeira senha (mesma troca de senha do Supabase)
+  const [params] = useSearchParams()
+  const invited = params.get('convite') === '1'
+  useEffect(() => { if (invited) clearPendingInvite() }, [invited])
   const [status, setStatus] = useState<'checking' | 'ready' | 'invalid' | 'done'>(linkError ? 'invalid' : 'checking')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -288,22 +292,25 @@ export function ResetPassword() {
     setStatus('done')
   }
 
-  if (status === 'checking') return <AuthLayout title="Nova senha"><div className="flex justify-center py-6"><Spinner /></div></AuthLayout>
+  if (status === 'checking') return <AuthLayout title={invited ? 'Crie sua senha de acesso' : 'Nova senha'}><div className="flex justify-center py-6"><Spinner /></div></AuthLayout>
   if (status === 'invalid') return (
-    <ForgotPassword notice={linkError ? redirectErrorMessage(linkError, 'recovery')
+    <ForgotPassword notice={invited
+      ? 'O link do convite expirou ou já foi usado. Informe o e-mail em que recebeu o convite para receber um link de criar senha, ou peça ao responsável da loja para adicionar você de novo.'
+      : linkError ? redirectErrorMessage(linkError, 'recovery')
       : 'Para criar uma nova senha, abra o link enviado ao seu e-mail. Se ele expirou, peça outro abaixo.'} />
   )
   if (status === 'done') return (
-    <AuthLayout title="Senha alterada">
+    <AuthLayout title={invited ? 'Senha criada' : 'Senha alterada'}>
       <div className="space-y-4">
-        <Notice>Sua senha foi alterada com sucesso. Use a nova senha nos próximos acessos.</Notice>
+        <Notice>{invited ? 'Pronto! Nas próximas vezes, entre com o seu e-mail e esta senha.' : 'Sua senha foi alterada com sucesso. Use a nova senha nos próximos acessos.'}</Notice>
         <Button className="min-h-11 w-full" onClick={() => nav('/app', { replace: true })}>Continuar para o painel</Button>
       </div>
     </AuthLayout>
   )
   return (
-    <AuthLayout title="Crie uma nova senha">
+    <AuthLayout title={invited ? 'Crie sua senha de acesso' : 'Crie uma nova senha'}>
       <form onSubmit={submit} className="space-y-4">
+        {invited && <Box tone="info">Você foi convidado para a equipe de uma loja no ORDENA. Crie uma senha para entrar no painel agora e nas próximas vezes.</Box>}
         <PasswordField label="Nova senha" hint="Mínimo de 8 caracteres" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         <PasswordField label="Repita a nova senha" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         {error && <Alert>{error}</Alert>}

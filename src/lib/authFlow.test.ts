@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readAuthRedirectError, redirectErrorMessage, retryAfterSeconds, translateAuthError } from './authFlow'
+import { isInviteLink, readAuthRedirectError, redirectErrorMessage, retryAfterSeconds, translateAuthError } from './authFlow'
 
 describe('readAuthRedirectError', () => {
   it('lê o erro do fragmento (fluxo implícito do Supabase)', () => {
@@ -33,5 +33,18 @@ describe('mensagens', () => {
     expect(translateAuthError({ message: 'New password should be different from the old password.', code: 'same_password' })).toMatch(/diferente/)
     expect(translateAuthError({ message: 'Auth session missing!' })).toMatch(/sessão expirou/)
     expect(translateAuthError({ message: 'Failed to fetch' })).toMatch(/Sem conexão/)
+  })
+})
+
+describe('isInviteLink', () => {
+  it('reconhece o retorno do e-mail de convite com sessão', () => {
+    expect(isInviteLink({ hash: '#access_token=abc&expires_in=3600&refresh_token=r&token_type=bearer&type=invite' })).toBe(true)
+  })
+  it('ignora recuperação, cadastro, convite sem token e convite com erro', () => {
+    expect(isInviteLink({ hash: '#access_token=abc&type=recovery' })).toBe(false)
+    expect(isInviteLink({ hash: '#access_token=abc&type=signup' })).toBe(false)
+    expect(isInviteLink({ hash: '#type=invite' })).toBe(false)
+    expect(isInviteLink({ hash: '#error=access_denied&error_code=otp_expired&type=invite&access_token=x' })).toBe(false)
+    expect(isInviteLink({ hash: '' })).toBe(false)
   })
 })

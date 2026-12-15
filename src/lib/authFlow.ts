@@ -26,6 +26,23 @@ function stripAuthParams() {
 
 let pending: AuthRedirectError | null = typeof window === 'undefined' ? null : readAuthRedirectError()
 
+/**
+ * O link do e-mail de convite da equipe (staff-invite) volta com `#access_token=...&type=invite`: a pessoa entra
+ * com sessão, mas ainda sem senha. Lido na carga, antes de o cliente Supabase limpar o fragmento.
+ */
+export function isInviteLink(loc: { hash: string } = window.location): boolean {
+  const p = new URLSearchParams(loc.hash.replace(/^#/, ''))
+  return p.get('type') === 'invite' && !!p.get('access_token') && !p.get('error') && !p.get('error_code')
+}
+
+let invite = typeof window === 'undefined' ? false : isInviteLink()
+
+/** Chegou por um link de convite e ainda não foi levado a criar a senha? (não consome) */
+export function hasPendingInvite() { return invite }
+
+/** Marca o convite como tratado (a tela de criar senha já abriu). */
+export function clearPendingInvite() { invite = false }
+
 /** Chamado na carga do app (antes de criar o cliente Supabase). */
 export function captureAuthRedirect() { if (pending) stripAuthParams() }
 

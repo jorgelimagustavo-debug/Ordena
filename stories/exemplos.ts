@@ -20,3 +20,13 @@ export const pedidosExemplo = [
 /** Simula a resposta do banco para o ActionProvider (mesmo formato do PostgREST), sem rede. */
 export const respostaBanco = <T,>(result: { data?: T; error?: { message: string; code?: string; details?: string; hint?: string } }) =>
   () => Promise.resolve({ data: result.data ?? null, error: result.error ?? null })
+
+/** Funções da equipe de exemplo (mesmas chaves e nomes dos papéis padrão criados pelo banco) e um papel personalizado. */
+export const funcoesExemplo = [
+  { id: 'f-owner', key: 'owner', name: 'Proprietário', description: 'Acesso total conforme o plano', base_role: 'owner', is_system: true },
+  { id: 'f-manager', key: 'manager', name: 'Gerente', description: 'Gestão operacional e administrativa', base_role: 'manager', is_system: true },
+  { id: 'f-attendant', key: 'attendant', name: 'Atendente', description: 'Pedidos, clientes e atendimento', base_role: 'attendant', is_system: true },
+  { id: 'f-kitchen', key: 'kitchen', name: 'Cozinha', description: 'Fila de produção', base_role: 'kitchen', is_system: true },
+  { id: 'f-courier', key: 'courier', name: 'Entregador', description: 'Somente as próprias entregas', base_role: 'courier', is_system: true },
+  { id: 'f-caixa', key: 'caixa_exemplo', name: 'Caixa (exemplo)', description: 'Papel personalizado de exemplo: só pedidos e pagamentos.', base_role: 'custom', is_system: false },
+]

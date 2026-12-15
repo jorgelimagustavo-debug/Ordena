@@ -80,7 +80,13 @@ testes recebem só `QA_SLUG` e `QA_OWNER_FILE`.
 
 | Suíte | O que cobre | Verificações | Validação |
 |---|---|---|---|
+| `team.spec.ts` | Equipe: "Como funciona", cartões por função, permissões recolhidas e formulário (só leitura); carregando, erro e vazio simulados (`page.route`); no Supabase local, adicionar conta existente, duplo clique, copiar, wa.me, convite por e-mail (Mailpit), criar a senha pelo link, entrar como Entregador e revogar | 52 por projeto (desktop, iPhone 13, iPhone SE) | Supabase local, 15/12/2026 (312/312 repetido 2×) |
 | `load-errors.spec.ts` | Pedidos, Central de Despacho e Entregas com falha de rede (requisição abortada) e servidor que não responde (tempo limite), só nas leituras (`page.route`): erro por seção, recuperação com "Tentar de novo", nenhuma escrita; no Supabase local, dados antigos mantidos com aviso após falha na recarga (edita um entregador da loja de QA) | 33 por projeto (desktop, iPhone 13, iPhone SE) | Supabase local, 15/12/2026 (198/198 repetido 2×) |
+
+`team.spec.ts` lê o e-mail de convite no Mailpit do Supabase local (`MAILPIT_URL`, padrão `http://127.0.0.1:54324`). O link do
+convite volta para a Site URL do stack local (`http://127.0.0.1:3000`), então rode o app nesse endereço. Se o runtime de
+funções local não conseguir baixar dependências, sirva `supabase/functions/staff-invite/index.ts` com Deno e chaves locais e
+aponte `STAFF_INVITE_URL` para ele (só local; o teste encaminha a chamada do navegador).
 
 Os scripts antigos `e2e-orders.mjs`, `e2e-print.mjs` e `e2e-dispatch.mjs` também aceitam `ENV_FILE`, para rodar contra o
 Supabase local com as mesmas chaves públicas do build.

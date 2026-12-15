@@ -177,6 +177,7 @@ O logotipo oficial (comanda + "ordena.") não muda.
 | `Menu`, `SegmentedControl` | Menu de ações e alternância | `Menu` navega por teclado (setas, Home/End, Esc). `SegmentedControl` usa botões nativos com rótulo de grupo |
 | `useToast()` | Retorno curto após uma ação | Erros como `'error'`. Não use para informação que precisa ficar visível |
 | `Spinner` | Indicador dentro de botões e verificações curtas | **Não use como estado de página inteira** (use `PageSkeleton`) |
+| `TeamHowItWorks`, `RolePicker`, `RolePermissions`, `AccessCard` (`src/components/team.tsx`) | Cadastro e convite de funcionários | Função em cartões com rádio nativo (nome curto como nome acessível, descrição em `aria-describedby`); permissões em `<details>` recolhido; confirmação com resumo, mensagem pronta, "Copiar acesso" e "Enviar no WhatsApp" (`wa.me`) |
 | `useBusy()` (`src/lib/useBusy.ts`) | Uma ação por vez na tela | `run(chave, fn)` ignora o clique se outra ação está em andamento; `busy` diz qual (para `loading` no botão certo) e `blocked(chave)` desativa os demais. Libera sempre: sucesso, erro ou tempo limite (30 s, `onTimeout`) |
 
 ### Estruturas (shells)
