@@ -15,6 +15,8 @@ import { addressLine, changeToBring, estimateFor, hasNotes, itemsSummary, nextAc
   type NextAction, type OrderTiming, type Urgency } from '@/lib/orderQueue'
 import { PauseBanner, PauseButton, useStorePause } from '@/components/StorePause'
 import { loadSeen, markSeen, playAlert, REPEAT_MS, setSoundEnabled, soundEnabled, soundUnlocked, unlockSound } from '@/lib/newOrderAlert'
+import { m } from 'motion/react'
+import { rise } from '@/lib/motion'
 
 interface Order { id: string; number: number; customer_name: string; customer_phone: string; fulfillment: string; address: Record<string, string> | null; zone_id: string | null
   subtotal: number; discount: number; delivery_fee: number; total: number; payment_method: string; payment_status: string; change_for: number | null
@@ -358,7 +360,8 @@ function OrderCard({ o, timing: age, isNew, printed, action, autoPrint, printRea
   const FIcon = FULFILLMENT_ICON[o.fulfillment] ?? ShoppingBag
   const finished = DONE.includes(o.status)
   return (
-    <li className={cn('overflow-hidden rounded-card border border-l-4 border-line bg-white transition-shadow hover:shadow-sm', URGENCY_CARD[age.urgency])}>
+    // Pedido novo (ainda não visto) entra subindo de leve; os demais aparecem sem animação.
+    <m.li {...rise} initial={isNew ? rise.initial : false} className={cn('overflow-hidden rounded-card border border-l-4 border-line bg-white transition-shadow hover:shadow-sm', URGENCY_CARD[age.urgency])}>
       <button type="button" onClick={onOpen} className="block w-full p-3 text-left">
         <div className="flex items-baseline justify-between gap-2">
           <span className="flex items-center gap-1.5"><span className="text-base font-bold tracking-tight">#{o.number}</span>
@@ -393,7 +396,7 @@ function OrderCard({ o, timing: age, isNew, printed, action, autoPrint, printRea
             {busy !== 'print' && <Printer className="size-4" aria-hidden />}</Button>
         </div>
       )}
-    </li>
+    </m.li>
   )
 }
 

@@ -77,7 +77,8 @@ test.describe('Design System: peças comuns', () => {
     await check('Esc fecha o menu e devolve o foco ao botão', async () => (await active(page)) === 'Mais ações (exemplo)', () => active(page))
     await menuBtn.click(); await menu.getByRole('menuitem', { name: 'Excluir' }).click()
     const toast = page.getByText('Excluir (exemplo)')
-    await check('item do menu executa a ação (toast de atenção)', toast.isVisible())
+    // o aviso aparece um quadro depois do clique (Sonner): espera curta em vez de olhar na hora
+    await check('item do menu executa a ação (toast de atenção)', toast.waitFor({ timeout: 3000 }).then(() => true, () => false))
     await page.getByRole('region', { name: 'Notificações' }).getByRole('button', { name: 'Fechar aviso' }).first().click()
     await check('toast fecha pelo botão "Fechar aviso"', toast.waitFor({ state: 'detached', timeout: 3000 }).then(() => true, () => false))
     await menuBtn.click(); await page.mouse.click(5, 5)

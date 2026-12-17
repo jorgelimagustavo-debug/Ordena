@@ -6,6 +6,7 @@ import { useData } from '@/lib/useData'
 import { buildWelcomeMessage, welcomeSourceHash, WELCOME_MAX, type OpeningHours, type Segment, type WelcomeSource } from '@/lib/welcome'
 import { Badge, Button, Card, confirmAction, LoadError, PageHeader, PageSkeleton, Textarea, useToast } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
+import { notify } from '@/lib/notify'
 
 interface Row {
   segment: Segment | null; opening_hours: OpeningHours | null; accepts_delivery: boolean; accepts_pickup: boolean
@@ -15,18 +16,6 @@ interface Row {
 
 export default function Divulgacao() {
   return <FeatureGate permission="settings.view"><Inner /></FeatureGate>
-}
-
-/** Copia para a área de transferência; em navegadores sem a API, usa a seleção de texto. */
-export async function copyText(text: string): Promise<boolean> {
-  try { await navigator.clipboard.writeText(text); return true } catch { /* segue para o modo antigo */ }
-  const el = document.createElement('textarea')
-  el.value = text; el.setAttribute('readonly', ''); el.style.position = 'fixed'; el.style.opacity = '0'
-  document.body.appendChild(el); el.select()
-  let ok = false
-  try { ok = document.execCommand('copy') } catch { ok = false }
-  document.body.removeChild(el)
-  return ok
 }
 
 /** Prévia com *negrito* e _itálico_ do WhatsApp, sem HTML (texto do lojista nunca vira marcação). */
@@ -100,8 +89,7 @@ function Inner() {
     if (await save(text === generated ? null : text, text === generated ? null : hash)) { setEditing(null); toast('Mensagem salva') }
   }
   async function copy(text: string, what: string) {
-    if (await copyText(text)) toast(`${what} copiado`)
-    else toast('Não foi possível copiar. Selecione o texto e copie manualmente.', 'error')
+    await notify.copy(text, { success: `${what} copiado` })
   }
 
   return (

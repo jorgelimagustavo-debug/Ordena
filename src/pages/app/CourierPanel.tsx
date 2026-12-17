@@ -14,6 +14,7 @@ import {
   routeSummary, sameLocalDay, stopActive, stopOutcome, wazeUrl, type MyDelivery, type MyDeliveryLink, type MyRunRow, type StoreArea,
 } from '@/lib/courierRoute'
 import { FeatureGate, useAction } from '@/components/gates'
+import { notify } from '@/lib/notify'
 
 export default function CourierPanel() {
   return <FeatureGate feature="delivery_management" permission="deliveries.update_own"><CourierInner /></FeatureGate>
@@ -22,16 +23,6 @@ export default function CourierPanel() {
 interface CourierData { deliveries: MyDelivery[]; links: MyDeliveryLink[]; runs: MyRunRow[] }
 const hm = (v?: string | null) => (v ? new Date(v).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '')
 const stopDomId = (id: string) => `parada-${id}`
-
-async function copyText(text: string): Promise<boolean> {
-  try { await navigator.clipboard.writeText(text); return true } catch { /* sem permissão: cai no método antigo */ }
-  try {
-    const ta = document.createElement('textarea')
-    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'
-    document.body.appendChild(ta); ta.select()
-    const ok = document.execCommand('copy'); ta.remove(); return ok
-  } catch { return false }
-}
 
 function CourierInner() {
   const t = useTenant()
@@ -264,7 +255,6 @@ function RouteCard({ run: r, ...actions }: { run: Run } & StopActions) {
 /** Card de uma parada em andamento (da rota ou avulsa): endereço, cobrança, mapas e ações com uma mão. */
 function StopCard({ id, status, order: o, position, total, area, focus, onUpdate, onFail }:
   { id: string; status: string; order: RunStop['order']; position?: number; total?: number } & StopActions) {
-  const toast = useToast()
   const a = (o.address ?? {}) as Record<string, string>
   const addr = checkStopAddress(a, area)
   const line = stopAddress(a)
@@ -274,8 +264,7 @@ function StopCard({ id, status, order: o, position, total, area, focus, onUpdate
   const where = position ? `a parada ${position}` : `o pedido #${o.number}`
   async function copy() {
     if (!addr.copyText) return
-    if (await copyText(addr.copyText)) toast(`Endereço copiado: ${addr.copyText}`)
-    else toast('Não foi possível copiar. Segure o dedo no endereço para copiar.', 'error')
+    await notify.copy(addr.copyText, { success: `Endereço copiado: ${addr.copyText}`, failure: 'Não foi possível copiar. Segure o dedo no endereço para copiar.' })
   }
   return (
     <li id={stopDomId(id)} tabIndex={-1} aria-label={`Entrega do pedido #${o.number}`}

@@ -5,6 +5,7 @@ import { TenantProvider } from '@/lib/tenant'
 import { supabaseConfigured } from '@/lib/supabase'
 import { hasPendingAuthRedirectError, hasPendingInvite } from '@/lib/authFlow'
 import { Spinner, ToastProvider } from '@/components/ui'
+import { MotionProvider } from '@/components/motion'
 import { ActionProvider } from '@/components/gates'
 import { AppShell } from '@/components/AppShell'
 
@@ -121,6 +122,7 @@ export default function App() {
   if (!supabaseConfigured) return <NotConfigured />
   return (
     <BrowserRouter>
+      <MotionProvider>
       <ToastProvider>
         <AuthProvider>
           <Suspense fallback={<Spinner />}>
@@ -185,6 +187,7 @@ export default function App() {
           </Suspense>
         </AuthProvider>
       </ToastProvider>
+      </MotionProvider>
     </BrowserRouter>
   )
 }

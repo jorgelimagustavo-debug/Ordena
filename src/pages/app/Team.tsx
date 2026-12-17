@@ -7,7 +7,7 @@ import { useData } from '@/lib/useData'
 import { useBusy } from '@/lib/useBusy'
 import { parseEngineError } from '@/lib/errors'
 import { dateTime } from '@/lib/format'
-import { copyText } from '@/lib/clipboard'
+import { notify } from '@/lib/notify'
 import { defaultRoleId, inviteErrorText, isValidEmail, pickerRoles, type AccessKind, type TeamRole } from '@/lib/team'
 import { Alert, Badge, Button, Card, cn, confirmAction, Empty, Field, Input, LoadError, Modal, PageHeader, PageSkeleton, Select, StaleDataAlert, Table, useToast } from '@/components/ui'
 import { FeatureGate, LimitMeter, LockedFeature, useAction } from '@/components/gates'
@@ -212,7 +212,7 @@ function Inner() {
             <Button variant="secondary" onClick={openInvite}>Adicionar outro</Button>
             <Button onClick={() => setAdded(null)}>Concluir</Button>
           </>}>
-          <AccessCard phone={added.form.phone} onCopy={async (text) => { const ok = await copyText(text); toast(ok ? 'Mensagem de acesso copiada' : 'Não foi possível copiar', ok ? 'ok' : 'error'); return ok }}
+          <AccessCard phone={added.form.phone} onCopy={(text) => notify.copy(text, { success: 'Mensagem de acesso copiada', failure: 'Não foi possível copiar' })}
             info={{ kind: added.kind, name: added.form.name.trim(), email: added.form.email, roleName: added.roleName, storeName: t.tenant.name, origin }}
             note={added.baseRole === 'courier' && (
               <Alert tone="info" title="Último passo para entregadores">

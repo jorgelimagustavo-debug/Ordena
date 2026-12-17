@@ -29,9 +29,11 @@
     "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.87.0",
+    "motion": "15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-router-dom": "^7.18.7",
+    "sonner": "2.0.8"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

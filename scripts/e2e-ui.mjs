@@ -113,7 +113,8 @@ for (const [dev, opt] of [['iphone', devices['iPhone 13']], ['desktop', { viewpo
   ok('Esc fecha o menu e devolve o foco ao botão', (await active()) === 'Mais ações (exemplo)', await active())
   await menuBtn.click(); await menu.getByRole('menuitem', { name: 'Excluir' }).click()
   const toast = page.getByText('Excluir (exemplo)')
-  ok('item do menu executa a ação (toast de atenção)', await toast.isVisible())
+  // o aviso aparece um quadro depois do clique (Sonner): espera curta em vez de olhar na hora
+  ok('item do menu executa a ação (toast de atenção)', await toast.waitFor({ timeout: 3000 }).then(() => true, () => false))
   await page.getByRole('region', { name: 'Notificações' }).getByRole('button', { name: 'Fechar aviso' }).first().click()
   await toast.waitFor({ state: 'detached', timeout: 3000 }).then(() => ok('toast fecha pelo botão "Fechar aviso"', true), () => ok('toast fecha pelo botão "Fechar aviso"', false))
   await menuBtn.click(); await page.mouse.click(5, 5); await menu.waitFor({ state: 'detached' })

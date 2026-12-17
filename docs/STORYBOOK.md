@@ -130,3 +130,8 @@ próximas etapas, sem mudar comportamento.
 ## Validação da tela Equipe (15/12/2026)
 - 12 histórias em `Telas/Equipe`: **99 histórias**. `build-storybook` concluído; todas abertas no Chromium com 0 erros e 0
   requisições externas; as de Equipe sem rolagem lateral a 375 px.
+
+## Validação da camada 1: Sonner + Motion (17/12/2026)
+- 7 histórias novas: `Kit de UI/Notificações (Sonner)` (demonstração com os 4 tons, "Desfazer", copiar link, aviso atualizado por id, fila de 6 mostrando 4, API antiga `useToast()`; cartões parados para conferir cor e contraste) e `Kit de UI/Movimento (Motion)` (presets com "Repetir", modal/gaveta/confirmação/menu reais, lista com entrada e saída, `Reveal` e erro de carga, movimento reduzido): **106 histórias**.
+- `MotionProvider` entrou no decorador `withApp` de `.storybook/preview.tsx`, junto do `ToastProvider`.
+- `build-storybook` concluído. No Chromium (desktop e iPhone 13): 0 erros e 0 requisições externas; avisos aparecem na região "Notificações", erro com `role="alert"`, "Desfazer" executa, "Fechar aviso" fecha, copiar coloca o link na área de transferência, a fila mostra 4; o modal entra com escala (desktop) ou subindo (celular), termina sem transformação, o foco vai para o diálogo e volta ao botão no Esc, e com "reduzir movimento" não há transformação.

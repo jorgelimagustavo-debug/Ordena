@@ -9,6 +9,7 @@ import '@fontsource/manrope/latin-800.css'
 import '@fontsource/plus-jakarta-sans/latin-800.css'
 import '../src/index.css' // no Storybook, o plugin de .storybook/main.ts devolve as histórias ao escaneamento do Tailwind
 import { ToastProvider } from '@/components/ui'
+import { MotionProvider } from '@/components/motion'
 import { TenantProvider, type TenantScenario } from '@/lib/tenant' // no Storybook: .storybook/mocks/tenant.tsx
 import { ThemeFrame, type Theme } from './frames'
 
@@ -23,10 +24,10 @@ const withTenant: Decorator = (Story, ctx) => (
   <TenantProvider scenario={ctx.parameters.tenant as TenantScenario | undefined}><Story /></TenantProvider>
 )
 
-/** Rotas em memória (links e NavLink funcionam sem sair do Storybook) e o host de avisos/confirmações. */
+/** Rotas em memória (links e NavLink funcionam sem sair do Storybook), movimento (Motion) e o host de avisos/confirmações. */
 const withApp: Decorator = (Story, ctx) => (
   <MemoryRouter initialEntries={[(ctx.parameters.route as string | undefined) ?? '/master/estabelecimentos']}>
-    <ToastProvider><Story /></ToastProvider>
+    <MotionProvider><ToastProvider><Story /></ToastProvider></MotionProvider>
   </MemoryRouter>
 )
 

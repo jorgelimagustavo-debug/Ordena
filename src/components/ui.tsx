@@ -1,7 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentProps,
+import { useCallback, useEffect, useId, useRef, useState, type ComponentProps,
   type ComponentType, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, Inbox, Info, Loader2, X, XCircle } from 'lucide-react'
+import { m } from 'motion/react'
+import { drawerIn, fade, pop, rise, sheetOrDialog } from '@/lib/motion'
+import { notify, Notifications, type NotifyTone } from '@/lib/notify'
 
 /*
  * Peças comuns do ORDENA Design System (Fase C), sobre os tokens de src/index.css.
@@ -136,11 +139,11 @@ export function PageSkeleton({ label = 'Carregando…', stats = 0, rows = 3 }: {
 /** Falha ao carregar: explica e oferece tentar de novo (no lugar de um carregando que nunca termina). */
 export function LoadError({ title = 'Não foi possível carregar esta tela', message, onRetry }: { title?: string; message?: string | null; onRetry?: () => unknown }) {
   return (
-    <div role="alert">
+    <m.div role="alert" {...rise}>
       <Empty icon={AlertTriangle} title={title} action={onRetry && <RetryButton onRetry={onRetry} />}>
         {message ? `${message} ` : ''}Verifique a conexão e tente de novo. Nada foi alterado.
       </Empty>
-    </div>
+    </m.div>
   )
 }
 
@@ -260,17 +263,17 @@ export function Modal({ open, onClose, title, children, footer, wide }:
   const closeRef = useDialog(open, ref, onClose)
   if (!open) return null
   return (
-    <div className="ui-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) closeRef.current() }}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal aria-label={title} onMouseDown={(e) => e.stopPropagation()}
-        className={cn('ui-sheet max-h-[92vh] w-full overflow-y-auto rounded-t-sheet bg-white shadow-e3 outline-none sm:rounded-sheet', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
+    <m.div {...fade} className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) closeRef.current() }}>
+      <m.div {...sheetOrDialog()} ref={ref} tabIndex={-1} role="dialog" aria-modal aria-label={title} onMouseDown={(e) => e.stopPropagation()}
+        className={cn('max-h-[92vh] w-full overflow-y-auto rounded-t-sheet bg-white shadow-e3 outline-none sm:rounded-sheet', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
         <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-stone-100 bg-white py-2 pl-5 pr-3">
           <h2 className="font-semibold">{title}</h2>
           <button type="button" onClick={() => closeRef.current()} aria-label="Fechar" className="grid size-10 shrink-0 place-items-center rounded-control text-stone-600 hover:bg-stone-100 hover:text-ink"><X className="size-5" aria-hidden /></button>
         </header>
         <div className="space-y-4 p-5">{children}</div>
         {footer && <footer className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-stone-100 bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</footer>}
-      </div>
-    </div>
+      </m.div>
+    </m.div>
   )
 }
 
@@ -281,15 +284,15 @@ export function Drawer({ open, onClose, title, children, closeLabel = 'Fechar', 
   const closeRef = useDialog(open, ref, onClose)
   if (!open) return null
   return (
-    <div className="ui-overlay fixed inset-0 z-50 bg-black/40" onMouseDown={(e) => { if (e.target === e.currentTarget) closeRef.current() }}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal aria-label={title} onMouseDown={(e) => e.stopPropagation()}
-        className={cn('ui-drawer relative flex h-full w-[min(20rem,86vw)] flex-col shadow-e3 outline-none', className ?? 'bg-white')}>
+    <m.div {...fade} className="fixed inset-0 z-50 bg-black/40" onMouseDown={(e) => { if (e.target === e.currentTarget) closeRef.current() }}>
+      <m.div {...drawerIn} ref={ref} tabIndex={-1} role="dialog" aria-modal aria-label={title} onMouseDown={(e) => e.stopPropagation()}
+        className={cn('relative flex h-full w-[min(20rem,86vw)] flex-col shadow-e3 outline-none', className ?? 'bg-white')}>
         <button type="button" onClick={() => closeRef.current()} aria-label={closeLabel}
           className="absolute right-2 top-[max(0.5rem,env(safe-area-inset-top))] z-10 grid size-11 place-items-center rounded-control text-current opacity-70 hover:bg-black/5 hover:opacity-100">
           <X className="size-5" aria-hidden /></button>
         {children}
-      </div>
-    </div>
+      </m.div>
+    </m.div>
   )
 }
 
@@ -333,9 +336,9 @@ function ConfirmHost() {
   const closeRef = useDialog(!!req, ref, () => finish(false), danger ? cancelRef : okRef)
   if (!req) return null
   return (
-    <div className="ui-overlay fixed inset-0 z-[70] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) closeRef.current() }}>
-      <div ref={ref} tabIndex={-1} role="alertdialog" aria-modal aria-labelledby={`${ids}-t`} aria-describedby={`${ids}-m`}
-        className="ui-sheet w-full rounded-t-sheet bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-e3 outline-none sm:max-w-md sm:rounded-sheet">
+    <m.div {...fade} className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) closeRef.current() }}>
+      <m.div {...sheetOrDialog()} ref={ref} tabIndex={-1} role="alertdialog" aria-modal aria-labelledby={`${ids}-t`} aria-describedby={`${ids}-m`}
+        className="w-full rounded-t-sheet bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-e3 outline-none sm:max-w-md sm:rounded-sheet">
         <div className="flex gap-3">
           {danger && <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-danger-50 text-danger-600"><AlertTriangle className="size-5" /></span>}
           <div className="min-w-0">
@@ -347,8 +350,8 @@ function ConfirmHost() {
           <Button ref={cancelRef} variant="secondary" className="py-2.5 sm:py-2" onClick={() => finish(false)}>{req.cancelLabel ?? 'Cancelar'}</Button>
           <Button ref={okRef} variant={danger ? 'danger' : 'primary'} className="py-2.5 sm:py-2" onClick={() => finish(true)}>{req.confirmLabel ?? 'Confirmar'}</Button>
         </div>
-      </div>
-    </div>
+      </m.div>
+    </m.div>
   )
 }
 
@@ -410,8 +413,8 @@ export function Menu({ label, items, trigger, align = 'end' }:
         {trigger ?? <span aria-hidden className="text-lg leading-none">⋯</span>}
       </button>
       {open && (
-        <div ref={list} id={id} role="menu" aria-label={label} onKeyDown={onKey}
-          className={cn('ui-pop absolute z-40 mt-1 min-w-48 overflow-hidden rounded-card border border-line bg-white py-1 shadow-e2', align === 'end' ? 'right-0' : 'left-0')}>
+        <m.div {...pop} ref={list} id={id} role="menu" aria-label={label} onKeyDown={onKey}
+          className={cn('absolute z-40 mt-1 min-w-48 overflow-hidden rounded-card border border-line bg-white py-1 shadow-e2', align === 'end' ? 'right-0' : 'left-0')}>
           {items.map((it) => (
             <button key={it.label} type="button" role="menuitem" tabIndex={-1} disabled={it.disabled}
               onClick={() => { setOpen(false); btn.current?.focus(); it.onSelect() }}
@@ -420,7 +423,7 @@ export function Menu({ label, items, trigger, align = 'end' }:
               {it.icon && <it.icon className="size-4 shrink-0" />}{it.label}
             </button>
           ))}
-        </div>
+        </m.div>
       )}
     </div>
   )
@@ -444,52 +447,22 @@ export function SegmentedControl<T extends string>({ label, value, onChange, opt
 }
 
 // ---- Toasts ----------------------------------------------------------------
-export type ToastTone = 'ok' | 'error' | 'warning' | 'info'
-type Toast = { id: number; text: string; tone: ToastTone }
-const toastStyle: Record<ToastTone, { box: string; icon: ReactNode }> = {
-  ok: { box: 'bg-ink text-white', icon: <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success-400" aria-hidden /> },
-  error: { box: 'bg-danger-700 text-white', icon: <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> },
-  warning: { box: 'bg-warning-100 text-warning-950 ring-1 ring-warning-300', icon: <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-700" aria-hidden /> },
-  info: { box: 'bg-ink text-white', icon: <Info className="mt-0.5 size-4 shrink-0 text-info-300" aria-hidden /> },
-}
-const ToastCtx = createContext<(text: string, tone?: ToastTone) => void>(() => {})
+// Os avisos passam pelo ponto único de notificações (src/lib/notify.tsx, sobre o Sonner).
+// `useToast()` continua igual para as telas: toast(texto, 'ok' | 'error' | 'warning' | 'info').
+export type ToastTone = NotifyTone
+const legacyToast = (text: string, tone: ToastTone = 'ok') => { notify(text, tone) }
+/** Raiz dos avisos e das confirmações. Montar uma vez só, perto da raiz do app. */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<Toast[]>([])
-  const dismiss = useCallback((id: number) => setItems((x) => x.filter((t) => t.id !== id)), [])
-  const push = useCallback((text: string, tone: ToastTone = 'ok') => {
-    const id = Date.now() + Math.random()
-    setItems((x) => [...x.slice(-3), { id, text, tone }])
-    setTimeout(() => dismiss(id), tone === 'error' || tone === 'warning' ? 7000 : 3500)
-  }, [dismiss])
   return (
-    <ToastCtx.Provider value={push}>
+    <>
       {children}
       <ConfirmHost />
-      {/* no topo: as barras fixas de ação (seleção em massa, revisão de importação) ficam embaixo e não escondem o aviso */}
-      <section aria-label="Notificações" className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-[80] flex flex-col items-center gap-2 px-4">
-        <div aria-live="polite" className="flex flex-col items-center gap-2">
-          {items.filter((t) => t.tone !== 'error').map((t) => <ToastItem key={t.id} t={t} onClose={() => dismiss(t.id)} />)}
-        </div>
-        <div aria-live="assertive" className="flex flex-col items-center gap-2">
-          {items.filter((t) => t.tone === 'error').map((t) => <ToastItem key={t.id} t={t} onClose={() => dismiss(t.id)} />)}
-        </div>
-      </section>
-    </ToastCtx.Provider>
+      <Notifications />
+    </>
   )
 }
-function ToastItem({ t, onClose }: { t: Toast; onClose: () => void }) {
-  const s = toastStyle[t.tone]
-  return (
-    <div className={cn('ui-pop pointer-events-auto flex max-w-md items-start gap-2 rounded-card py-2.5 pl-4 pr-1.5 text-sm font-medium shadow-e2', s.box)}>
-      {s.icon}
-      <span className="min-w-0 flex-1 py-px">{t.text}</span>
-      <button type="button" onClick={onClose} aria-label="Fechar aviso" className="-my-1 grid size-7 shrink-0 pointer-coarse:-my-2.5 pointer-coarse:size-11 place-items-center rounded-control opacity-70 hover:bg-white/10 hover:opacity-100">
-        <X className="size-4" aria-hidden />
-      </button>
-    </div>
-  )
-}
-export const useToast = () => useContext(ToastCtx)
+/** Atalho da API antiga; telas novas podem importar `notify` de '@/lib/notify' direto. */
+export const useToast = () => legacyToast
 
 export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
   return (

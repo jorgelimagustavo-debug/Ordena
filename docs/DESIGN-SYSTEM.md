@@ -10,6 +10,8 @@ Catálogo vivo das peças, estados e bloqueios por plano nos 3 temas: `npm run s
 |---|---|
 | `src/index.css` (`@theme`) | Todos os tokens: cores, tipografia, raios, elevação, movimento e foco |
 | `src/components/ui.tsx` | Peças comuns: botões, campos, cartões, estados, diálogos, menus e toasts |
+| `src/lib/notify.tsx` | Ponto único de notificações (Sonner): `notify.success/error/warning/info/copy` e a área `<Notifications />` |
+| `src/lib/motion.ts`, `src/components/motion.tsx` | Padrões de movimento (Motion): presets, `MotionProvider`, `Reveal`, `Presence` |
 | `src/components/PanelShell.tsx` | Estrutura dos painéis: barra lateral, trilho no tablet, atalhos e gaveta no celular |
 | `src/components/AppShell.tsx` / `src/pages/master/MasterShell.tsx` | Painel do estabelecimento (claro) e painel MASTER (escuro) |
 | `src/components/gates.tsx` | Recursos por plano: `FeatureGate`, `LockedFeature`, `LimitMeter`, `useAction` |
@@ -99,7 +101,19 @@ Use a escala do Tailwind (`text-xs` … `text-4xl`) ou a escala semântica.
 
 Não use `rounded-lg/xl/2xl`, `border-stone-200`, `bg-stone-900`, `text-stone-900` nem `emerald/red/amber-*` quando houver token equivalente. A varredura da Fase G zerou esses usos.
 
-As animações `ui-*` (diálogos, menus, toasts, esqueleto, gaveta) e `sf-*` (vitrine) são desligadas com **reduzir movimento**.
+A entrada de diálogos, gavetas e menus é do Motion (presets abaixo); os avisos são do Sonner; o esqueleto (`ui-skeleton`) e a vitrine (`sf-*`) continuam em CSS. Tudo respeita **reduzir movimento**: o `MotionProvider` usa `reducedMotion="user"`, o Sonner tem regra própria e as animações CSS são desligadas por media query.
+
+### Movimento (Motion, camada 1 — 17/12/2026)
+
+| Preset (`src/lib/motion.ts`) | Duração | Onde |
+|---|---|---|
+| `fade` | 200 ms | fundo de `Modal`, `Drawer` e confirmação |
+| `sheetUp` / `dialogIn` (`sheetOrDialog()`) | 200 ms | `Modal` e confirmação: sobe de baixo no celular, cresce de leve a partir de 40rem |
+| `drawerIn` | 200 ms | `Drawer` |
+| `pop` | 120 ms | `Menu` |
+| `rise` (`Reveal`, `stagger(i)`) | 200 ms | confirmação da Equipe, `LoadError`, pedido novo chegando na fila |
+
+Regras: use `m.*` (o `LazyMotion` em modo `strict` recusa `motion.*`); diálogos, gavetas e menus animam **só a entrada**, e o fechamento é imediato (o foco volta na hora e nada fica por cima capturando cliques); saída animada só dentro de `<Presence>`, onde nada depende do elemento sumir na hora. Os recursos de animação (~28 KB gzip) ficam num pedaço separado do bundle (`motion-features`), pedido quando o app monta.
 
 ### Tema noturno (Fase H: home pública e descoberta de lojas)
 É usado **apenas** na home (`/`) e na descoberta de lojas. O cardápio de cada loja (`/:slug`), o checkout, o acompanhamento e os painéis continuam claros.
@@ -175,7 +189,7 @@ O logotipo oficial (comanda + "ordena.") não muda.
 | `Modal`, `Drawer` | Diálogos | Prendem o foco, fecham com Esc (só o do topo) e devolvem o foco ao fechar. Folha inferior no celular |
 | `confirmAction({title, message, confirmLabel, tone})` | Confirmação | Substitui `window.confirm` (que fica só como reserva sem provedor). Use `tone: 'danger'` para ações destrutivas |
 | `Menu`, `SegmentedControl` | Menu de ações e alternância | `Menu` navega por teclado (setas, Home/End, Esc). `SegmentedControl` usa botões nativos com rótulo de grupo |
-| `useToast()` | Retorno curto após uma ação | Erros como `'error'`. Não use para informação que precisa ficar visível |
+| `notify.*` (`src/lib/notify.tsx`) / `useToast()` | Retorno curto após uma ação | Um ponto só (Sonner, no topo e ao centro). `success`/`info` 3,5 s; `error`/`warning`/com ação 7 s; hover pausa, mas sai no máximo 5 s depois. `action` para "Desfazer"; `copy(texto)` copia e avisa; `id` atualiza o mesmo aviso. Erro anuncia como `alert`. Telas antigas: `toast(texto, tom)`, mesmo cartão. Não use para informação que precisa ficar visível |
 | `Spinner` | Indicador dentro de botões e verificações curtas | **Não use como estado de página inteira** (use `PageSkeleton`) |
 | `TeamHowItWorks`, `RolePicker`, `RolePermissions`, `AccessCard` (`src/components/team.tsx`) | Cadastro e convite de funcionários | Função em cartões com rádio nativo (nome curto como nome acessível, descrição em `aria-describedby`); permissões em `<details>` recolhido; confirmação com resumo, mensagem pronta, "Copiar acesso" e "Enviar no WhatsApp" (`wa.me`) |
 | `useBusy()` (`src/lib/useBusy.ts`) | Uma ação por vez na tela | `run(chave, fn)` ignora o clique se outra ação está em andamento; `busy` diz qual (para `loading` no botão certo) e `blocked(chave)` desativa os demais. Libera sempre: sucesso, erro ou tempo limite (30 s, `onTimeout`) |

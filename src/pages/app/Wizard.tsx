@@ -12,7 +12,7 @@ import { errorMessage } from '@/lib/errors'
 import { Button, Card, Checkbox, cn, Field, Input, Spinner, Textarea, useToast } from '@/components/ui'
 import { FeatureGate } from '@/components/gates'
 import { uploadImage } from './Menu'
-import { copyText } from './Divulgacao'
+import { notify } from '@/lib/notify'
 import {
   completeStep, currentStep, goToStep, missingLabel, recommendations, TOTAL_STEPS, WIZARD_STEPS,
   type Onboarding, type StepKey,
@@ -237,7 +237,7 @@ function Inner() {
       {step === 6 && (
         <Review s={s} ready={ready} menu={menu.data} zones={zones.data ?? 0} slug={slug} publicUrl={publicUrl}
           justPublished={justPublished} saving={saving} onPublish={publish} onGo={jump}
-          onCopy={async () => { if (await copyText(publicUrl)) toast('Link copiado'); else toast('Não foi possível copiar. Selecione o link e copie manualmente.', 'error') }} />
+          onCopy={() => notify.copy(publicUrl, { success: 'Link copiado', failure: 'Não foi possível copiar. Selecione o link e copie manualmente.' })} />
       )}
 
       {step < TOTAL_STEPS && (

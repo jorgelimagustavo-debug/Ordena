@@ -3,6 +3,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { Bike, Check, ChefHat, ClipboardCopy, Headset, KeyRound, MailCheck, MessageCircle, ShieldCheck, UserCog, UserPlus } from 'lucide-react'
 import { Badge, Button, buttonClass, cn } from '@/components/ui'
 import { accessMessage, accessWhatsappUrl, loginUrl, rolePreset, type AccessInfo, type TeamRole } from '@/lib/team'
+import { Reveal } from '@/components/motion'
 
 const ICONS: Record<string, typeof Headset> = { attendant: Headset, kitchen: ChefHat, courier: Bike, manager: UserCog }
 
@@ -101,7 +102,7 @@ export function AccessCard({ info, phone, onCopy, footer, note }: AccessCardProp
   const headingId = useId()
   return (
     <section aria-labelledby={headingId} className="space-y-4">
-      <div className="flex items-start gap-3 rounded-card border border-success-200 bg-success-50 p-3 text-sm text-success-800">
+      <Reveal className="flex items-start gap-3 rounded-card border border-success-200 bg-success-50 p-3 text-sm text-success-800">
         {invited ? <MailCheck className="mt-0.5 size-5 shrink-0" aria-hidden /> : <Check className="mt-0.5 size-5 shrink-0" aria-hidden />}
         <div className="min-w-0">
           <h3 id={headingId} className="font-semibold">{invited ? 'Convite enviado' : 'Funcionário adicionado'}</h3>
@@ -109,7 +110,7 @@ export function AccessCard({ info, phone, onCopy, footer, note }: AccessCardProp
             ? 'A pessoa ainda não tinha conta: enviamos um e-mail para ela criar a senha. Mande também a mensagem abaixo para ela saber o que fazer.'
             : 'A pessoa já tinha conta no ORDENA e já pode entrar. Mande a mensagem abaixo com o passo a passo.'}</p>
         </div>
-      </div>
+      </Reveal>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-card border border-line bg-white p-3 text-sm">
         <dt className="text-stone-500">Nome</dt><dd className="min-w-0 break-words font-medium text-ink">{info.name || '—'}</dd>
         <dt className="text-stone-500">Função</dt><dd className="font-medium text-ink">{info.roleName}</dd>

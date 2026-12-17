@@ -138,17 +138,13 @@ html {
 .sf-rise { animation: sf-rise 0.2s ease-out }
 @media (prefers-reduced-motion: reduce) { .sf-bump, .sf-rise { animation: none } }
 
-/* Peças comuns (Fase C): entrada de diálogos, menus/toasts e esqueleto de carregamento. */
-@keyframes ui-fade { from { opacity: 0 } }
-@keyframes ui-sheet-up { from { transform: translateY(24px); opacity: 0.6 } }
-@keyframes ui-pop { from { transform: translateY(-4px) scale(0.98); opacity: 0 } }
+/* Esqueleto de carregamento. A entrada de diálogos, gavetas e menus agora é do Motion (src/lib/motion.ts)
+   e os avisos são do Sonner (src/lib/notify.tsx); os dois respeitam o movimento reduzido do sistema. */
 @keyframes ui-shimmer { 50% { opacity: 0.45 } }
-.ui-overlay { animation: ui-fade var(--duration-base) var(--ease-ordena) }
-.ui-sheet { animation: ui-sheet-up var(--duration-base) var(--ease-ordena) }
-.ui-pop { animation: ui-pop var(--duration-fast) var(--ease-ordena) }
 .ui-skeleton { animation: ui-shimmer 1.4s ease-in-out infinite }
-@keyframes ui-dialog-in { from { transform: scale(0.97); opacity: 0 } }
-@media (min-width: 40rem) { .ui-sheet { animation-name: ui-dialog-in } }
-@keyframes ui-drawer-in { from { transform: translateX(-100%) } }
-.ui-drawer { animation: ui-drawer-in var(--duration-base) var(--ease-ordena) }
-@media (prefers-reduced-motion: reduce) { .ui-overlay, .ui-sheet, .ui-pop, .ui-skeleton, .ui-drawer { animation: none } }
+@media (prefers-reduced-motion: reduce) { .ui-skeleton { animation: none } }
+/* Avisos (Sonner, src/lib/notify.tsx): só o cartão recebe toque e clique; a faixa larga em volta deixa
+   passar para a tela de baixo, como no aviso anterior. Arrastar para fechar continua (o evento sobe do cartão). */
+[data-sonner-toast] { pointer-events: none }
+/* usamos só top-center: a faixa ocupa a largura da área e o cartão (w-fit) fica centralizado, como antes */
+[data-sonner-toaster][data-x-position=center] [data-sonner-toast] { left: 0; right: 0 }
