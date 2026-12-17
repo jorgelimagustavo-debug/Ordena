@@ -174,11 +174,19 @@ function automated() {
   return typeof navigator !== 'undefined' && navigator.webdriver === true
 }
 
-const env = import.meta.env as Record<string, string | boolean | undefined>
+// Só leituras estáticas (import.meta.env.X): o Vite troca cada uma pelo valor e não embute mais nada.
+// Ler o objeto inteiro (import.meta.env as Record) fazia o bundle público carregar TODAS as variáveis VITE_*,
+// inclusive as que a Vercel cria sozinha (mensagem e autor do commit, repositório, IDs do projeto e do deploy).
+const env = {
+  key: import.meta.env.VITE_POSTHOG_KEY as string | undefined,
+  host: import.meta.env.VITE_POSTHOG_HOST as string | undefined,
+  mode: import.meta.env.MODE,
+  storybook: import.meta.env.STORYBOOK as string | boolean | undefined,
+}
 const analytics = createAnalytics({
-  key: typeof env.VITE_POSTHOG_KEY === 'string' ? env.VITE_POSTHOG_KEY : undefined,
-  host: typeof env.VITE_POSTHOG_HOST === 'string' ? env.VITE_POSTHOG_HOST : undefined,
-  disabled: env.MODE === 'test' || !!env.STORYBOOK || automated(),
+  key: typeof env.key === 'string' ? env.key : undefined,
+  host: typeof env.host === 'string' ? env.host : undefined,
+  disabled: env.mode === 'test' || !!env.storybook || automated(),
 }, async ({ key, host }) => (await import('@/lib/posthog-loader')).initPostHog(key, host, scrubEvent))
 
 export const analyticsEnabled = analytics.enabled
