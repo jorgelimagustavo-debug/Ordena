@@ -57,7 +57,8 @@ for (const [dev, opt] of [['iphone', devices['iPhone 13']], ['desktop', { viewpo
     // pronto = título da tela (ou aviso de recurso de outro plano) e nenhum esqueleto/carregando na área principal
     const head = locked ? main.getByText(/plano/i).first() : main.getByRole('heading', { name: title, exact: true })
     const shown = await head.waitFor({ timeout: 20000 }).then(() => true).catch(() => false)
-    const settled = await page.waitForFunction(() => !document.querySelector('main [role="status"][aria-live]'), null, { timeout: 20000 }).then(() => true).catch(() => false)
+    // carregando = região de status do app; a região de anúncios do arraste (dnd kit, id DndLiveRegion-*) fica sempre na tela e não conta
+    const settled = await page.waitForFunction(() => !document.querySelector('main [role="status"][aria-live]:not([id^="DndLiveRegion"])'), null, { timeout: 20000 }).then(() => true).catch(() => false)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
     const stuck = await main.getByText('Não foi possível carregar').count()
     ok(`${title || 'Início'}: abre${locked ? ' (recurso de outro plano)' : ''}, termina de carregar, sem erro e sem rolagem lateral`, shown && settled && !overflow && !stuck,

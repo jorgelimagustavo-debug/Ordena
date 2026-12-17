@@ -39,7 +39,10 @@ let pass = 0, fail = 0
 const ok = (n, c, x) => { if (c) { pass++; console.log('  ✔', n) } else { fail++; console.log('  ✘', n, x ?? '') } }
 
 // Arraste (Camada 3, dnd kit) pela alça "Arrastar …": mouse em passos até o centro do item de destino.
+// mouse/teclado crus não esperam o botão ficar ativo como o click(): a tela desativa a lista enquanto grava a ação anterior
+const enabled = async (handle) => { await handle.waitFor({ timeout: 15000 }); const end = Date.now() + 15000; while (Date.now() < end && !(await handle.isEnabled())) await new Promise((r) => setTimeout(r, 200)) }
 async function dragByMouse(pg, handle, target) {
+  await enabled(handle); await target.waitFor({ timeout: 15000 })
   const h = await handle.boundingBox(); const t = await target.boundingBox()
   await pg.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await pg.mouse.down()
   for (let i = 1; i <= 12; i++) { await pg.mouse.move(h.x + h.width / 2, h.y + h.height / 2 + ((t.y + t.height / 2) - (h.y + h.height / 2)) * i / 12); await pg.waitForTimeout(16) }
@@ -47,7 +50,7 @@ async function dragByMouse(pg, handle, target) {
 }
 // Teclado: Espaço pega, setas movem, Espaço solta (ou Esc cancela).
 async function dragByKeys(pg, handle, keys) {
-  await handle.focus(); await pg.keyboard.press('Space'); await pg.waitForTimeout(150)
+  await enabled(handle); await handle.focus(); await pg.keyboard.press('Space'); await pg.waitForTimeout(150)
   for (const k of keys) { await pg.keyboard.press(k); await pg.waitForTimeout(250) }
 }
 const must = (r, what) => { if (r.error) die(`${what}: ${r.error.message}`); return r.data }
