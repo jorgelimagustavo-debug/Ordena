@@ -34,7 +34,8 @@ for (const [dev, opt] of [['iphone', devices['iPhone 13']], ['desktop', { viewpo
   const errs = []; page.on('pageerror', (e) => errs.push(e.message))
   const native = []; page.on('dialog', (d) => { native.push(d.message()); d.dismiss() })
   const writes = []; page.on('request', (r) => { if (r.method() !== 'GET' && /\/rest\/v1\/(?!rpc\/get_)/.test(r.url())) writes.push(r.method() + ' ' + r.url()) })
-  const active = () => page.evaluate(() => { const a = document.activeElement; return (a?.getAttribute('aria-label') || a?.textContent || a?.tagName || '').trim() })
+  // espera uma volta do loop de eventos: ao fechar um diálogo, o Radix devolve o foco num setTimeout(0)
+  const active = () => page.evaluate(async () => { await new Promise((r) => setTimeout(r, 0)); const a = document.activeElement; return (a?.getAttribute('aria-label') || a?.textContent || a?.tagName || '').trim() })
   const inDialog = (role) => page.evaluate((r) => !!document.activeElement?.closest(`[role="${r}"]`), role)
   const mobile = dev === 'iphone'
 
@@ -62,7 +63,7 @@ for (const [dev, opt] of [['iphone', devices['iPhone 13']], ['desktop', { viewpo
   const dlg = page.getByRole('dialog', { name: 'Modal de exemplo' })
   await dlg.waitFor()
   ok('modal recebe o foco ao abrir', await inDialog('dialog'))
-  ok('fundo sem rolagem com o modal aberto', await page.evaluate(() => document.body.style.overflow === 'hidden'))
+  ok('fundo sem rolagem com o modal aberto', await page.evaluate(() => getComputedStyle(document.body).overflow === 'hidden'))
   let trapped = true
   for (let i = 0; i < 8; i++) { await page.keyboard.press('Tab'); trapped &&= await inDialog('dialog') }
   for (let i = 0; i < 4; i++) { await page.keyboard.press('Shift+Tab'); trapped &&= await inDialog('dialog') }
@@ -72,7 +73,7 @@ for (const [dev, opt] of [['iphone', devices['iPhone 13']], ['desktop', { viewpo
   await page.keyboard.press('Escape')
   await dlg.waitFor({ state: 'detached' })
   ok('Esc fecha o modal e devolve o foco ao botão', (await active()) === 'Abrir modal', await active())
-  ok('rolagem do fundo restaurada', await page.evaluate(() => document.body.style.overflow === ''))
+  ok('rolagem do fundo restaurada', await page.evaluate(() => getComputedStyle(document.body).overflow !== 'hidden'))
   await ds.getByRole('button', { name: 'Abrir modal' }).click(); await dlg.waitFor()
   await dlg.getByRole('button', { name: 'Fechar' }).click(); await dlg.waitFor({ state: 'detached' })
   ok('botão "Fechar" do modal funciona', true)
@@ -96,7 +97,8 @@ for (const [dev, opt] of [['iphone', devices['iPhone 13']], ['desktop', { viewpo
   await conf.getByRole('button', { name: 'Excluir' }).click(); await conf.waitFor({ state: 'detached' })
   ok('confirmar resolve como confirmado', (await answer.innerText()) === 'confirmado')
   await ds.getByRole('button', { name: 'Excluir', exact: true }).click(); await conf.waitFor()
-  await page.mouse.click(5, 5); await conf.waitFor({ state: 'detached' })
+  // o Radix passa a ouvir o clique fora logo depois de montar o diálogo: espera assentar antes de clicar fora
+  await page.waitForTimeout(300); await page.mouse.click(5, 5); await conf.waitFor({ state: 'detached' })
   ok('clique fora cancela', (await answer.innerText()) === 'cancelado')
   ok('nenhuma confirmação nativa do navegador', native.length === 0, native.join(' | '))
 

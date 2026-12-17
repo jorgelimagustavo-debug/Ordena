@@ -135,3 +135,9 @@ próximas etapas, sem mudar comportamento.
 - 7 histórias novas: `Kit de UI/Notificações (Sonner)` (demonstração com os 4 tons, "Desfazer", copiar link, aviso atualizado por id, fila de 6 mostrando 4, API antiga `useToast()`; cartões parados para conferir cor e contraste) e `Kit de UI/Movimento (Motion)` (presets com "Repetir", modal/gaveta/confirmação/menu reais, lista com entrada e saída, `Reveal` e erro de carga, movimento reduzido): **106 histórias**.
 - `MotionProvider` entrou no decorador `withApp` de `.storybook/preview.tsx`, junto do `ToastProvider`.
 - `build-storybook` concluído. No Chromium (desktop e iPhone 13): 0 erros e 0 requisições externas; avisos aparecem na região "Notificações", erro com `role="alert"`, "Desfazer" executa, "Fechar aviso" fecha, copiar coloca o link na área de transferência, a fila mostra 4; o modal entra com escala (desktop) ou subindo (celular), termina sem transformação, o foco vai para o diálogo e volta ao botão no Esc, e com "reduzir movimento" não há transformação.
+
+## Validação da camada 2: base shadcn/ui (17/12/2026)
+- 3 histórias novas em `Kit de UI/Base shadcn` (`Botão como link` com `asChild`, `Diálogo composto` com as peças `Dialog*`, `Modal com aviso e confirmação`): **109 histórias**.
+- Comparação de pixels `main` × branch, todas as histórias em 1280 px e 390 px: **212/212 capturas idênticas** (o visual não mudou).
+- Varredura das 109 histórias no Chromium: 0 erros, 0 avisos no console e 0 requisições externas.
+- Comportamento dos diálogos e axe nas histórias de modal, gaveta e confirmação: **70/70** no branch (no `main`, 50/52: faltavam só as 2 checagens de "fundo isolado", que é o ganho desta camada).

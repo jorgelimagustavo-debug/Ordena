@@ -37,12 +37,14 @@ async function shell(page: Page, layout: Layout, navName: string) {
 
 // Gaveta: foco preso, Esc fecha e devolve o foco, X com 44 px dentro do painel, navegar fecha.
 async function drawer(page: Page, opener: Locator, navName: string, target: string, url: RegExp) {
+  // com a gaveta aberta o fundo fica inerte e o getByRole não acha mais o botão: guarda a referência antes
+  const openerEl = (await opener.elementHandle())!
   await opener.click()
   const dlg = page.getByRole('dialog', { name: navName })
   await dlg.waitFor({ timeout: 5_000 })
   await page.waitForTimeout(300)
   await check('gaveta abre como diálogo com o nome do menu e foco dentro', focusInside(page, 'dialog'))
-  await check('botão do menu informa aria-expanded', async () => (await opener.getAttribute('aria-expanded')) === 'true')
+  await check('botão do menu informa aria-expanded', async () => (await openerEl.getAttribute('aria-expanded')) === 'true')
   let trapped = true
   for (let i = 0; i < 45 && trapped; i++) { await page.keyboard.press('Tab'); trapped = await focusInside(page, 'dialog') }
   await check('Tab não sai da gaveta', trapped)
@@ -51,7 +53,7 @@ async function drawer(page: Page, opener: Locator, navName: string, target: stri
   await check('rolagem do fundo travada com a gaveta aberta', bodyScrollLocked(page))
   await page.keyboard.press('Escape')
   await dlg.waitFor({ state: 'detached', timeout: 5_000 }).catch(() => {})
-  await check('Esc fecha e o foco volta ao botão do menu', async () => !(await dlg.isVisible()) && (await opener.evaluate((e) => e === document.activeElement)))
+  await check('Esc fecha e o foco volta ao botão do menu', async () => !(await dlg.isVisible()) && (await openerEl.evaluate(async (e) => { await new Promise((r) => setTimeout(r, 0)); return e === document.activeElement })))
   await check('rolagem do fundo liberada ao fechar', bodyScrollFree(page))
   await opener.click(); await dlg.waitFor()
   await dlg.getByRole('link', { name: target, exact: true }).click()

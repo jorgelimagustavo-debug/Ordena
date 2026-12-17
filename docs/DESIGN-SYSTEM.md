@@ -12,6 +12,8 @@ Catálogo vivo das peças, estados e bloqueios por plano nos 3 temas: `npm run s
 | `src/components/ui.tsx` | Peças comuns: botões, campos, cartões, estados, diálogos, menus e toasts |
 | `src/lib/notify.tsx` | Ponto único de notificações (Sonner): `notify.success/error/warning/info/copy` e a área `<Notifications />` |
 | `src/lib/motion.ts`, `src/components/motion.tsx` | Padrões de movimento (Motion): presets, `MotionProvider`, `Reveal`, `Presence` |
+| `src/components/ui/` (`button.tsx`, `dialog.tsx`), `src/lib/utils.ts`, `components.json` | Base shadcn/ui (camada 2): `buttonVariants` (cva) com `asChild` (Radix Slot), primitivos `Dialog*` (Radix) e `cn` (clsx) |
+| `src/components/dialogs.tsx` | Aparência de `Modal`, `Drawer` e da confirmação sobre o `Dialog` da base; pedaço separado do bundle |
 | `src/components/PanelShell.tsx` | Estrutura dos painéis: barra lateral, trilho no tablet, atalhos e gaveta no celular |
 | `src/components/AppShell.tsx` / `src/pages/master/MasterShell.tsx` | Painel do estabelecimento (claro) e painel MASTER (escuro) |
 | `src/components/gates.tsx` | Recursos por plano: `FeatureGate`, `LockedFeature`, `LimitMeter`, `useAction` |
@@ -115,6 +117,23 @@ A entrada de diálogos, gavetas e menus é do Motion (presets abaixo); os avisos
 
 Regras: use `m.*` (o `LazyMotion` em modo `strict` recusa `motion.*`); diálogos, gavetas e menus animam **só a entrada**, e o fechamento é imediato (o foco volta na hora e nada fica por cima capturando cliques); saída animada só dentro de `<Presence>`, onde nada depende do elemento sumir na hora. Os recursos de animação (~28 KB gzip) ficam num pedaço separado do bundle (`motion-features`), pedido quando o app monta.
 
+### Base shadcn/ui (camada 2 — 17/12/2026)
+
+Adoção cirúrgica, com a API das telas intacta (`Button`, `Modal`, `Drawer`, `confirmAction` continuam iguais):
+
+| Peça | O que mudou | Ganho |
+|---|---|---|
+| `cn` (`src/lib/utils.ts`) | Passa a usar `clsx` (aceita objetos e listas, como no shadcn). `ui.tsx` reexporta | Mesmo texto de classes do `cn` anterior: nenhuma mudança visual |
+| `buttonVariants` (`src/components/ui/button.tsx`) | Variantes do botão em `cva`, com as **mesmas classes**; `Button` ganhou `asChild` (Radix Slot) e `ButtonLink` usa `asChild` | Um lugar só para a aparência do botão; aparência de botão em links sem `<button>` dentro de `<a>` |
+| `Dialog*` (`src/components/ui/dialog.tsx`) | `Modal`, `Drawer` e a confirmação passaram para o Radix Dialog, com os mesmos presets do Motion | Fundo `inert` (fora do Tab e do leitor de tela) com o diálogo aberto, regiões `aria-live` poupadas (os avisos continuam anunciados e clicáveis); camadas empilhadas (Esc e clique fora só no topo); trava de rolagem do Radix; o código próprio de foco (`useDialog`, `focusables`) saiu |
+
+Decisões e regras:
+- **Sem `tailwind-merge`.** Medido: +9 KB gzip no bundle principal e **49 de 212 capturas do Storybook mudavam** (ele remove `leading-none` antes de `text-lg`, que no Tailwind 4 continua valendo e mexia na altura do logotipo, e troca qual classe vence em conflitos que hoje o CSS resolve). Para sobrepor o padrão de um componente, prefira uma variante (`cva`) a uma classe que concorre com outra do mesmo grupo.
+- **Diálogos num pedaço separado.** O Radix Dialog (~15 KB gzip) fica em `dialogs-*.js` (13,7 KB gzip), pedido quando o navegador fica ocioso (`requestIdleCallback`, a partir do `ToastProvider`) ou, no máximo, quando o primeiro diálogo abre. Bundle principal: +1,0 KB gzip; vitrine (`Storefront`): sem mudança.
+- **Foco ao fechar.** O Radix devolve o foco ao `Dialog.Trigger`, que não usamos (os diálogos abrem por estado). O `DialogContent` guarda quem tinha o foco já na 1ª renderização (antes de o fundo ficar `inert`) e devolve a ele ao fechar, se ainda existir e se o foco não estiver em outro diálogo.
+- **Clique fora.** O Radix passa a ouvir o clique fora logo depois de montar o diálogo; testes automáticos devem esperar o diálogo assentar (~300 ms) antes de clicar fora. Uma pessoa não consegue clicar tão rápido.
+- **Não adotados agora** (sem ganho claro): `Menu` (só na referência viva; já tem teclado completo), `Select`/`Checkbox` nativos (melhores no celular), `SegmentedControl`, tooltip (o app usa `title`). Componentes novos devem nascer em `src/components/ui/` sobre Radix + `cva`, como estes.
+
 ### Tema noturno (Fase H: home pública e descoberta de lojas)
 É usado **apenas** na home (`/`) e na descoberta de lojas. O cardápio de cada loja (`/:slug`), o checkout, o acompanhamento e os painéis continuam claros.
 
@@ -172,7 +191,7 @@ O logotipo oficial (comanda + "ordena.") não muda.
 
 | Peça | Para quê | Regras |
 |---|---|---|
-| `Button`, `buttonClass(variant)`, `ButtonLink` | Ações e links com cara de botão | Variantes `primary` (grafite), `secondary`, `ghost`, `danger`. `loading` desabilita e mostra o spinner. **44 px em tela de toque** (`pointer-coarse:min-h-11`). Esse mínimo é uma media query e vence `min-h-*` na tela; para um botão maior no toque, use altura fixa (`h-12`, `h-14`), como no painel do entregador |
+| `Button`, `buttonClass(variant)`, `ButtonLink` | Ações e links com cara de botão | Base `buttonVariants` (cva). `asChild` aplica a aparência ao filho (ex.: `<Button asChild><Link …/></Button>`). Variantes `primary` (grafite), `secondary`, `ghost`, `danger`. `loading` desabilita e mostra o spinner. **44 px em tela de toque** (`pointer-coarse:min-h-11`). Esse mínimo é uma media query e vence `min-h-*` na tela; para um botão maior no toque, use altura fixa (`h-12`, `h-14`), como no painel do entregador |
 | `IconButton` | Botão só com ícone | `label` obrigatório (vira `aria-label` e `title`). 40 px no mouse, 44 px no toque |
 | `Field` + `Input` / `Textarea` / `Select` | Formulários | `Field` é um `<label>` que envolve o campo: o rótulo sempre existe. Fonte de **16 px no celular e no toque** (sem zoom automático no iPhone), 44 px de altura no toque |
 | `Checkbox` | Caixa com rótulo | Área clicável de 44 px no toque, `accent-ink` |
@@ -186,7 +205,7 @@ O logotipo oficial (comanda + "ordena.") não muda.
 | `LoadError` | Falha ao carregar, sem dados na tela | `role="alert"`. Explica, diz que nada foi alterado e oferece "Tentar de novo" (carregando até a recarga terminar; `onRetry` pode devolver uma promessa) |
 | `StaleDataAlert` | A recarga falhou, mas a tela já tinha dados | `Alert` `warning` (`role="status"`): mantém a lista e avisa que pode estar desatualizada, com "Tentar de novo". Use em telas que se atualizam sozinhas |
 | `Empty` | Estado vazio | Diz o que é a área e o que fazer; ação opcional |
-| `Modal`, `Drawer` | Diálogos | Prendem o foco, fecham com Esc (só o do topo) e devolvem o foco ao fechar. Folha inferior no celular |
+| `Modal`, `Drawer` | Diálogos | Base Radix (`src/components/ui/dialog.tsx`). Prendem o foco, fecham com Esc (só o do topo) e devolvem o foco ao fechar; o fundo fica `inert` enquanto abertos. Folha inferior no celular |
 | `confirmAction({title, message, confirmLabel, tone})` | Confirmação | Substitui `window.confirm` (que fica só como reserva sem provedor). Use `tone: 'danger'` para ações destrutivas |
 | `Menu`, `SegmentedControl` | Menu de ações e alternância | `Menu` navega por teclado (setas, Home/End, Esc). `SegmentedControl` usa botões nativos com rótulo de grupo |
 | `notify.*` (`src/lib/notify.tsx`) / `useToast()` | Retorno curto após uma ação | Um ponto só (Sonner, no topo e ao centro). `success`/`info` 3,5 s; `error`/`warning`/com ação 7 s; hover pausa, mas sai no máximo 5 s depois. `action` para "Desfazer"; `copy(texto)` copia e avisa; `id` atualiza o mesmo aviso. Erro anuncia como `alert`. Telas antigas: `toast(texto, tom)`, mesmo cartão. Não use para informação que precisa ficar visível |
@@ -240,7 +259,7 @@ O item atual recebe `aria-current="page"`.
 | Rótulos | Todo campo tem nome acessível | `Field`/`<label htmlFor>`/`aria-label`. O botão de mostrar senha não usa a palavra "senha" (contrato `getByLabel('Senha')`) |
 | Anúncios | Erros como `alert`, avisos e carregamento como `status` | `Alert`, `PageSkeleton`, toasts |
 | Movimento | Respeita `prefers-reduced-motion` | Animações `ui-*` e `sf-*` |
-| Teclado | Diálogos prendem o foco e devolvem ao fechar. Menus com setas | `Modal`, `Drawer`, `Menu` |
+| Teclado e leitor de tela | Diálogos prendem o foco e devolvem ao fechar; com diálogo aberto o resto da página fica `inert` (fora do Tab e do leitor de tela), menos os avisos (`aria-live`). Menus com setas | `Modal`, `Drawer`, `confirmAction` (Radix), `Menu` |
 | Sem rolagem lateral | Nenhuma página passa da largura da tela | Verificado em todas as telas nas suítes de navegação e no MASTER simulado |
 
 ## 6. Contratos dos testes E2E

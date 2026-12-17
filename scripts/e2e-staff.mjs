@@ -170,6 +170,8 @@ must(await owner.rpc('assign_delivery', { p_order: d2.id, p_courier: courierId }
   await ent(D1.number).getByRole('button', { name: 'Não entregue' }).click()
   await conf.getByRole('radio', { name: /^Cliente ausente/ }).click()
   await conf.getByRole('button', { name: 'Registrar ocorrência' }).click()
+  // com o diálogo aberto o fundo fica fora da árvore de acessibilidade (Radix): espere o diálogo fechar antes de olhar a lista
+  await conf.waitFor({ state: 'detached', timeout: 15000 })
   await ent(D1.number).waitFor({ state: 'detached', timeout: 15000 })
   const st2 = must(await owner.from('deliveries').select('status').eq('order_id', d1.id).order('assigned_at', { ascending: false }).limit(1).single(), 'entrega')
   ok('confirmado: entrega registrada como não entregue (servidor) e sai da lista', st2.status === 'failed')

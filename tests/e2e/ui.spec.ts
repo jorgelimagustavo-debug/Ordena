@@ -3,7 +3,7 @@
 // Só leitura: nenhuma escrita no banco (conferido pelas requisições).
 import { test } from './helpers/fixtures'
 import { check } from './helpers/checks'
-import { active, bodyScrollFree, bodyScrollLocked, focusInside, focusTrapped, loginUI, noHorizontalScroll, settle, watchPage } from './helpers/page'
+import { active, bodyScrollFree, bodyScrollLocked, focusInside, focusTrapped, isolated, loginUI, noHorizontalScroll, settle, watchPage } from './helpers/page'
 
 test.describe('Design System: peças comuns', () => {
   test('campos das telas de login e cadastro', async ({ page, layout }) => {
@@ -30,6 +30,8 @@ test.describe('Design System: peças comuns', () => {
     await check('borda do campo line-strong (#948d88)', border === 'rgb(148, 141, 136)', border)
 
     // Modal: foco preso, Esc fecha, foco volta a quem abriu, rolagem do fundo travada.
+    // referência ao título antes de abrir: com o modal aberto o fundo fica inerte e o getByRole não o acha mais
+    const dsTitle = (await ds.getByRole('heading', { name: 'ORDENA Design System' }).elementHandle())!
     await ds.getByRole('button', { name: 'Abrir modal' }).click()
     const dlg = page.getByRole('dialog', { name: 'Modal de exemplo' })
     await dlg.waitFor()
@@ -37,9 +39,26 @@ test.describe('Design System: peças comuns', () => {
     await check('fundo sem rolagem com o modal aberto', bodyScrollLocked(page))
     await check('Tab e Shift+Tab não saem do modal', focusTrapped(page, 'dialog', 8, 4))
     await settle(page); await shot('modal')
+    await check('fundo fora do alcance do leitor de tela com o modal aberto', isolated(dsTitle))
+    await check('o próprio modal continua acessível', async () => !(await isolated(dlg)))
+    // Aviso com o modal aberto: segue anunciável (região aria-live fora do isolamento) e clicável sem fechar o modal.
+    await dlg.getByRole('button', { name: 'Mostrar aviso' }).click()
+    const dsToast = page.getByText('Aviso sobre o modal (exemplo)')
+    await dsToast.waitFor({ timeout: 3000 })
+    await check('aviso não fica isolado com o modal aberto', async () => !(await isolated(dsToast)))
+    await page.getByRole('button', { name: 'Fechar aviso' }).first().click()
+    await check('fechar o aviso não fecha o modal', async () => { await dsToast.waitFor({ state: 'detached', timeout: 3000 }); return dlg.isVisible() })
+    // Confirmação empilhada: Esc fecha só a de cima e o foco volta para dentro do modal.
+    await dlg.getByRole('button', { name: 'Confirmação por cima' }).click()
+    await page.getByRole('alertdialog').waitFor()
+    await check('confirmação por cima do modal recebe o foco', focusInside(page, 'alertdialog'))
+    await page.keyboard.press('Escape'); await page.getByRole('alertdialog').waitFor({ state: 'detached' })
+    await check('Esc fecha só a confirmação; o modal continua aberto', () => dlg.isVisible())
+    await check('foco volta ao botão do modal que abriu a confirmação', async () => (await active(page)) === 'Confirmação por cima', () => active(page))
     await page.keyboard.press('Escape'); await dlg.waitFor({ state: 'detached' })
     await check('Esc fecha o modal e devolve o foco ao botão', async () => (await active(page)) === 'Abrir modal', () => active(page))
     await check('rolagem do fundo restaurada', bodyScrollFree(page))
+    await check('fundo volta a ficar acessível ao fechar', async () => !(await isolated(dsTitle)))
     await ds.getByRole('button', { name: 'Abrir modal' }).click(); await dlg.waitFor()
     await dlg.getByRole('button', { name: 'Fechar' }).click()
     await check('botão "Fechar" do modal funciona', dlg.waitFor({ state: 'detached' }).then(() => true, () => false))
@@ -60,7 +79,8 @@ test.describe('Design System: peças comuns', () => {
     await conf.getByRole('button', { name: 'Excluir' }).click(); await conf.waitFor({ state: 'detached' })
     await check('confirmar resolve como confirmado', async () => (await answer.innerText()) === 'confirmado')
     await ds.getByRole('button', { name: 'Excluir', exact: true }).click(); await conf.waitFor()
-    await page.mouse.click(5, 5); await conf.waitFor({ state: 'detached' })
+    // o Radix passa a ouvir o clique fora logo depois de montar o diálogo: espera assentar antes de clicar fora
+    await settle(page); await page.mouse.click(5, 5); await conf.waitFor({ state: 'detached' })
     await check('clique fora cancela', async () => (await answer.innerText()) === 'cancelado')
     await check('nenhuma confirmação nativa do navegador', w.native.length === 0, w.native.join(' | '))
 

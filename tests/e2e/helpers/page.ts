@@ -1,5 +1,5 @@
 // Leitura de estado da página e ações comuns (login, foco, rolagem), iguais às da bateria antiga.
-import type { Locator, Page } from '@playwright/test'
+import type { ElementHandle, Locator, Page } from '@playwright/test'
 import type { QaAccount } from './qa'
 
 export type Watch = { errs: string[]; writes: string[]; native: string[] }
@@ -32,8 +32,12 @@ export async function loginUI(page: Page, acc: QaAccount) {
   await page.waitForURL(/\/app\//, { timeout: 20_000 })
 }
 
-/** Nome do elemento com foco (aria-label, texto ou tag). */
-export const active = (page: Page) => page.evaluate(() => {
+/**
+ * Nome do elemento com foco (aria-label, texto ou tag). Espera uma volta do loop de eventos antes de ler:
+ * ao fechar um diálogo, o Radix devolve o foco num setTimeout(0).
+ */
+export const active = (page: Page) => page.evaluate(async () => {
+  await new Promise((r) => setTimeout(r, 0))
   const a = document.activeElement
   return (a?.getAttribute('aria-label') || a?.textContent || a?.tagName || '').trim()
 })
@@ -49,8 +53,17 @@ export async function focusTrapped(page: Page, role: string, tabs: number, back 
 }
 
 export const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
-export const bodyScrollLocked = (page: Page) => page.evaluate(() => document.body.style.overflow === 'hidden')
-export const bodyScrollFree = (page: Page) => page.evaluate(() => document.body.style.overflow === '')
+// Rolagem do fundo pelo estilo calculado: vale para qualquer mecanismo de trava (estilo direto ou o do Radix).
+export const bodyScrollLocked = (page: Page) => page.evaluate(() => getComputedStyle(document.body).overflow === 'hidden')
+export const bodyScrollFree = (page: Page) => page.evaluate(() => getComputedStyle(document.body).overflow !== 'hidden')
+
+/**
+ * O elemento está fora do alcance de leitores de tela e do Tab (inert ou aria-hidden num ancestral)?
+ * Com um diálogo aberto, `getByRole` não acha mais o fundo (como um leitor de tela): passe um ElementHandle
+ * obtido antes de abrir o diálogo.
+ */
+const isIsolated = (e: Element) => !!e.closest('[inert], [aria-hidden="true"]')
+export const isolated = (t: Locator | ElementHandle<Element>): Promise<boolean> => ('waitFor' in t ? t.evaluate(isIsolated) : t.evaluate(isIsolated))
 
 /** Espera o React marcar o link como página atual (aria-current="page"). */
 export async function isCurrent(loc: Locator, ms = 5_000) {

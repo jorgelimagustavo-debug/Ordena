@@ -285,6 +285,11 @@ export default function DesignSystem() {
         footer={<><Button variant="secondary" onClick={() => setModal(false)}>Cancelar</Button><Button onClick={() => setModal(false)}>Confirmar</Button></>}>
         <p className="text-sm text-muted">Conteúdo ilustrativo. Nada é salvo.</p>
         <Field label="Campo dentro do modal"><Input placeholder="Tab circula dentro do diálogo" /></Field>
+        {/* Camada 2 (Radix): aviso continua clicável sem fechar o modal; confirmação empilhada por cima. */}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => toast('Aviso sobre o modal (exemplo)', 'info')}>Mostrar aviso</Button>
+          <Button variant="secondary" onClick={async () => setAnswer(await confirmAction({ title: 'Confirmar dentro do modal?', message: 'Nada é salvo.', confirmLabel: 'Confirmar' }) ? 'confirmado' : 'cancelado')}>Confirmação por cima</Button>
+        </div>
       </Modal>
     </div>
   )

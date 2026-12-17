@@ -1,42 +1,25 @@
-import { useCallback, useEffect, useId, useRef, useState, type ComponentProps,
-  type ComponentType, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type ComponentProps,
+  type ComponentType, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, Inbox, Info, Loader2, X, XCircle } from 'lucide-react'
 import { m } from 'motion/react'
-import { drawerIn, fade, pop, rise, sheetOrDialog } from '@/lib/motion'
+import { pop, rise } from '@/lib/motion'
 import { notify, Notifications, type NotifyTone } from '@/lib/notify'
+import { cn } from '@/lib/utils'
+import { Button, buttonClass, type Variant } from '@/components/ui/button'
 
 /*
  * Peças comuns do ORDENA Design System (Fase C), sobre os tokens de src/index.css.
- * Referência viva: /app/<loja>/design-system.
+ * Camada 2: o botão e os diálogos usam a base shadcn/ui (src/components/ui/*, Radix + cva);
+ * a API usada pelas telas continua a mesma. Referência viva: /app/<loja>/design-system.
  */
 
-export function cn(...c: (string | false | null | undefined)[]) { return c.filter(Boolean).join(' ') }
+export { cn, Button, buttonClass }
+export type { Variant }
 
 type IconType = ComponentType<{ className?: string }>
 
 // ---- Botões ------------------------------------------------------------------
-export type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
-// Em tela de toque (pointer: coarse) todo botão tem ao menos 44 px de altura (WCAG 2.5.5 / Apple HIG).
-const buttonBase = 'inline-flex items-center justify-center gap-2 rounded-control px-3.5 py-2 text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed pointer-coarse:min-h-11'
-const buttonStyles: Record<Variant, string> = {
-  primary: 'bg-ink text-white hover:bg-stone-800 disabled:bg-stone-400',
-  secondary: 'bg-white text-stone-800 border border-stone-300 hover:bg-stone-100 disabled:text-stone-400',
-  ghost: 'text-stone-700 hover:bg-stone-100 disabled:text-stone-400',
-  danger: 'bg-danger-600 text-white hover:bg-danger-700 disabled:bg-danger-300',
-}
-export function buttonClass(variant: Variant = 'primary', className?: string) { return cn(buttonBase, buttonStyles[variant], className) }
-
-export function Button({ variant = 'primary', loading, className, children, disabled, ...rest }:
-  ComponentProps<'button'> & { variant?: Variant; loading?: boolean }) {
-  return (
-    <button {...rest} disabled={disabled || loading} aria-busy={loading || undefined} className={buttonClass(variant, className)}>
-      {loading && <Loader2 className="size-4 animate-spin" aria-hidden />}
-      {children}
-    </button>
-  )
-}
-
 /** Botão só com ícone: o nome acessível (label) é obrigatório; 40 px no mouse e 44 px em tela de toque. */
 export function IconButton({ label, icon: Icon, variant = 'ghost', className, ...rest }:
   Omit<ComponentProps<'button'>, 'children' | 'aria-label'> & { label: string; icon: IconType; variant?: Variant }) {
@@ -49,7 +32,7 @@ export function IconButton({ label, icon: Icon, variant = 'ghost', className, ..
 
 /** Link com aparência de botão (navegação interna). */
 export function ButtonLink({ variant = 'primary', className, ...rest }: LinkProps & { variant?: Variant }) {
-  return <Link {...rest} className={buttonClass(variant, className)} />
+  return <Button asChild variant={variant} className={className}><Link {...rest} /></Button>
 }
 
 // ---- Campos ------------------------------------------------------------------
@@ -209,91 +192,35 @@ export function Alert({ tone = 'info', title, children, onClose, action, classNa
   )
 }
 
-// ---- Diálogos: captura de foco, Esc só no diálogo do topo, foco devolvido ao fechar ----
-const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
-const dialogStack: HTMLElement[] = []
-let savedOverflow = ''
+// ---- Diálogos: base shadcn/ui + Radix (src/components/ui/dialog.tsx, aparência em src/components/dialogs.tsx) ----
+// Foco preso, Esc só no diálogo do topo, foco devolvido ao fechar, fundo sem rolagem e fora do alcance de
+// leitores de tela. O código do Radix fica num pedaço separado do bundle: é pedido quando o navegador fica
+// ocioso (preloadDialogs, na raiz) ou, no máximo, quando o primeiro diálogo abre.
+const loadDialogs = () => import('@/components/dialogs')
+const ModalView = lazy(() => loadDialogs().then((r) => ({ default: r.ModalView })))
+const DrawerView = lazy(() => loadDialogs().then((r) => ({ default: r.DrawerView })))
+const ConfirmView = lazy(() => loadDialogs().then((r) => ({ default: r.ConfirmView })))
 
-export function focusables(root: HTMLElement) {
-  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0)
-}
-
-/** Comportamento comum dos diálogos (Modal e confirmação). */
-function useDialog(open: boolean, ref: RefObject<HTMLDivElement | null>, onClose: () => void, initial?: RefObject<HTMLElement | null>) {
-  // onClose costuma ser uma função nova a cada render (ex.: () => setX(null)); guardá-la em ref evita
-  // que os efeitos abaixo rodem a cada tecla digitada.
-  const closeRef = useRef(onClose)
-  useEffect(() => { closeRef.current = onClose })
+/** Baixa o pedaço dos diálogos sem bloquear a primeira tela (chamado uma vez, na raiz). */
+function usePreloadDialogs() {
   useEffect(() => {
-    const el = ref.current
-    if (!open || !el) return
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    dialogStack.push(el)
-    if (dialogStack.length === 1) { savedOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden' }
-    const onKey = (e: KeyboardEvent) => {
-      if (dialogStack[dialogStack.length - 1] !== el) return
-      if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); return }
-      if (e.key !== 'Tab') return
-      const items = focusables(el)
-      if (!items.length) { e.preventDefault(); el.focus(); return }
-      const first = items[0], last = items[items.length - 1], a = document.activeElement
-      if (e.shiftKey && (a === first || a === el || !el.contains(a))) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && (a === last || !el.contains(a))) { e.preventDefault(); first.focus() }
-    }
-    document.addEventListener('keydown', onKey)
-    // Foco inicial só ao abrir, e só se nada dentro do diálogo já estiver focado: nunca rouba o foco
-    // de um campo em edição (no celular isso fechava o teclado a cada letra).
-    if (!el.contains(document.activeElement)) (initial?.current ?? el).focus({ preventScroll: true })
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      const i = dialogStack.indexOf(el)
-      if (i >= 0) dialogStack.splice(i, 1)
-      if (!dialogStack.length) document.body.style.overflow = savedOverflow
-      // devolve o foco a quem abriu, se ainda existir e se o foco não estiver em outro diálogo aberto
-      const active = document.activeElement
-      if (opener?.isConnected && !dialogStack.some((d) => d.contains(active))) opener.focus({ preventScroll: true })
-    }
-  }, [open, ref, initial])
-  return closeRef
+    const go = () => { void loadDialogs().catch(() => {}) }
+    if ('requestIdleCallback' in window) { const id = window.requestIdleCallback(go, { timeout: 4000 }); return () => window.cancelIdleCallback(id) }
+    const t = setTimeout(go, 1500); return () => clearTimeout(t)
+  }, [])
 }
 
 export function Modal({ open, onClose, title, children, footer, wide }:
   { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const closeRef = useDialog(open, ref, onClose)
   if (!open) return null
-  return (
-    <m.div {...fade} className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) closeRef.current() }}>
-      <m.div {...sheetOrDialog()} ref={ref} tabIndex={-1} role="dialog" aria-modal aria-label={title} onMouseDown={(e) => e.stopPropagation()}
-        className={cn('max-h-[92vh] w-full overflow-y-auto rounded-t-sheet bg-white shadow-e3 outline-none sm:rounded-sheet', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
-        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-stone-100 bg-white py-2 pl-5 pr-3">
-          <h2 className="font-semibold">{title}</h2>
-          <button type="button" onClick={() => closeRef.current()} aria-label="Fechar" className="grid size-10 shrink-0 place-items-center rounded-control text-stone-600 hover:bg-stone-100 hover:text-ink"><X className="size-5" aria-hidden /></button>
-        </header>
-        <div className="space-y-4 p-5">{children}</div>
-        {footer && <footer className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-stone-100 bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</footer>}
-      </m.div>
-    </m.div>
-  )
+  return <Suspense fallback={null}><ModalView onClose={onClose} title={title} footer={footer} wide={wide}>{children}</ModalView></Suspense>
 }
 
 /** Gaveta lateral (menu no celular/tablet): mesmo comportamento do Modal — foco preso, Esc, foco devolvido. */
 export function Drawer({ open, onClose, title, children, closeLabel = 'Fechar', className }:
   { open: boolean; onClose: () => void; title: string; children: ReactNode; closeLabel?: string; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const closeRef = useDialog(open, ref, onClose)
   if (!open) return null
-  return (
-    <m.div {...fade} className="fixed inset-0 z-50 bg-black/40" onMouseDown={(e) => { if (e.target === e.currentTarget) closeRef.current() }}>
-      <m.div {...drawerIn} ref={ref} tabIndex={-1} role="dialog" aria-modal aria-label={title} onMouseDown={(e) => e.stopPropagation()}
-        className={cn('relative flex h-full w-[min(20rem,86vw)] flex-col shadow-e3 outline-none', className ?? 'bg-white')}>
-        <button type="button" onClick={() => closeRef.current()} aria-label={closeLabel}
-          className="absolute right-2 top-[max(0.5rem,env(safe-area-inset-top))] z-10 grid size-11 place-items-center rounded-control text-current opacity-70 hover:bg-black/5 hover:opacity-100">
-          <X className="size-5" aria-hidden /></button>
-        {children}
-      </m.div>
-    </m.div>
-  )
+  return <Suspense fallback={null}><DrawerView onClose={onClose} title={title} closeLabel={closeLabel} className={className}>{children}</DrawerView></Suspense>
 }
 
 // ---- Confirmação própria (substitui window.confirm) --------------------------
@@ -318,10 +245,6 @@ export function confirmAction(o: string | ConfirmOptions): Promise<boolean> {
 function ConfirmHost() {
   const [req, setReq] = useState<ConfirmRequest | null>(null)
   const cur = useRef<ConfirmRequest | null>(null)
-  const ref = useRef<HTMLDivElement>(null)
-  const cancelRef = useRef<HTMLButtonElement>(null)
-  const okRef = useRef<HTMLButtonElement>(null)
-  const ids = useId()
   const finish = useCallback((v: boolean) => { const r = cur.current; cur.current = null; setReq(null); r?.resolve(v) }, [])
   useEffect(() => {
     confirmBridge = (o) => new Promise<boolean>((resolve) => {
@@ -332,26 +255,11 @@ function ConfirmHost() {
     })
     return () => { confirmBridge = null; cur.current?.resolve(false); cur.current = null }
   }, [])
-  const danger = req?.tone === 'danger'
-  const closeRef = useDialog(!!req, ref, () => finish(false), danger ? cancelRef : okRef)
   if (!req) return null
   return (
-    <m.div {...fade} className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) closeRef.current() }}>
-      <m.div {...sheetOrDialog()} ref={ref} tabIndex={-1} role="alertdialog" aria-modal aria-labelledby={`${ids}-t`} aria-describedby={`${ids}-m`}
-        className="w-full rounded-t-sheet bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-e3 outline-none sm:max-w-md sm:rounded-sheet">
-        <div className="flex gap-3">
-          {danger && <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-danger-50 text-danger-600"><AlertTriangle className="size-5" /></span>}
-          <div className="min-w-0">
-            <h2 id={`${ids}-t`} className="text-h2 font-semibold text-ink">{req.title ?? 'Confirmar ação'}</h2>
-            <div id={`${ids}-m`} className="mt-1 whitespace-pre-line text-sm text-stone-600">{req.message}</div>
-          </div>
-        </div>
-        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button ref={cancelRef} variant="secondary" className="py-2.5 sm:py-2" onClick={() => finish(false)}>{req.cancelLabel ?? 'Cancelar'}</Button>
-          <Button ref={okRef} variant={danger ? 'danger' : 'primary'} className="py-2.5 sm:py-2" onClick={() => finish(true)}>{req.confirmLabel ?? 'Confirmar'}</Button>
-        </div>
-      </m.div>
-    </m.div>
+    <Suspense fallback={null}>
+      <ConfirmView message={req.message} title={req.title} confirmLabel={req.confirmLabel} cancelLabel={req.cancelLabel} tone={req.tone} onFinish={finish} />
+    </Suspense>
   )
 }
 
@@ -453,6 +361,7 @@ export type ToastTone = NotifyTone
 const legacyToast = (text: string, tone: ToastTone = 'ok') => { notify(text, tone) }
 /** Raiz dos avisos e das confirmações. Montar uma vez só, perto da raiz do app. */
 export function ToastProvider({ children }: { children: ReactNode }) {
+  usePreloadDialogs()
   return (
     <>
       {children}

@@ -65,22 +65,24 @@ async function common(page, kind, navName) {
 
 // Gaveta: foco preso, Esc fecha e devolve o foco, X com 44 px dentro do painel, navegar fecha.
 async function drawer(page, opener, navName, target, urlRe) {
+  // com a gaveta aberta o fundo fica inerte e o getByRole não acha mais o botão: guarda a referência antes
+  const openerEl = await opener.elementHandle()
   await opener.click()
   const dlg = page.getByRole('dialog', { name: navName })
   await dlg.waitFor({ timeout: 5000 })
   await page.waitForTimeout(300)
   ok('gaveta abre como diálogo com o nome do menu e foco dentro', await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')))
-  ok('botão do menu informa aria-expanded', (await opener.getAttribute('aria-expanded')) === 'true')
+  ok('botão do menu informa aria-expanded', (await openerEl.getAttribute('aria-expanded')) === 'true')
   let trapped = true
   for (let i = 0; i < 45; i++) { await page.keyboard.press('Tab'); if (!(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')))) { trapped = false; break } }
   ok('Tab não sai da gaveta', trapped)
   const x = await dlg.getByRole('button', { name: 'Fechar menu' }).boundingBox(), d = await dlg.boundingBox()
   ok('"Fechar menu" com 44 px, dentro do painel', x.width >= 44 && x.height >= 44 && x.x >= d.x && x.x + x.width <= d.x + d.width + 0.5, JSON.stringify(x))
-  ok('rolagem do fundo travada com a gaveta aberta', await page.evaluate(() => document.body.style.overflow === 'hidden'))
+  ok('rolagem do fundo travada com a gaveta aberta', await page.evaluate(() => getComputedStyle(document.body).overflow === 'hidden'))
   await page.keyboard.press('Escape')
   await dlg.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {})
-  ok('Esc fecha e o foco volta ao botão do menu', !(await dlg.isVisible()) && await opener.evaluate((e) => e === document.activeElement))
-  ok('rolagem do fundo liberada ao fechar', await page.evaluate(() => document.body.style.overflow === ''))
+  ok('Esc fecha e o foco volta ao botão do menu', !(await dlg.isVisible()) && await opener.evaluate(async (e) => { await new Promise((r) => setTimeout(r, 0)); return e === document.activeElement }))
+  ok('rolagem do fundo liberada ao fechar', await page.evaluate(() => getComputedStyle(document.body).overflow !== 'hidden'))
   await opener.click(); await dlg.waitFor()
   await dlg.getByRole('link', { name: target, exact: true }).click()
   await page.waitForURL(urlRe, { timeout: 15000 })
