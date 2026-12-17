@@ -35,6 +35,9 @@ const SITE_URL = (
   "http://localhost:4173"
 ).replace(/\/+$/, "");
 const INDEX = process.env.SITE_INDEX === "true";
+// Vercel Web Analytics: o script /_vercel/insights/script.js só existe em
+// deploys da Vercel com Analytics ligado. Desligue com ANALYTICS=false.
+const ANALYTICS = process.env.ANALYTICS ? process.env.ANALYTICS === "true" : Boolean(process.env.VERCEL);
 
 const manifest = JSON.parse(readFileSync(join(ROOT, "assets/img/manifest.json"), "utf8"));
 const hash = (buf) => createHash("sha256").update(buf).digest("hex").slice(0, 10);
@@ -104,6 +107,7 @@ function renderHtml(html) {
     .replace(/<img\s([^>]*data-pic="[^"]+"[^>]*)>/g, (_, attrs) => picture(" " + attrs))
     .replace(/\{\{wa:([^}]+)\}\}/g, (_, msg) => escapeAttr(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg.trim())}`))
     .replace(/%%SITE_URL%%/g, SITE_URL)
+    .replace(/\n?%%ANALYTICS%%/g, ANALYTICS ? '\n<script src="/_vercel/insights/script.js" defer></script>' : "")
     .replace(/%%ROBOTS%%/g, INDEX ? "index, follow, max-image-preview:large" : "noindex, nofollow")
     .replace(/(href|src)="(\/assets\/(?:css|js)\/[^"?]+)"/g, (m, attr, path) =>
       versions[path] ? `${attr}="${path}?v=${versions[path]}"` : m)
@@ -133,7 +137,7 @@ for (const file of readdirSync(DIST).filter((f) => f.endsWith(".html"))) {
   const refs = [...html.matchAll(/(?:href|src|poster)="(\/[^"#?]*)/g), ...html.matchAll(/srcset="([^"]+)"/g)]
     .flatMap((m) => (m[0].startsWith("srcset") ? m[1].split(",").map((s) => s.trim().split(" ")[0]) : [m[1]]));
   for (const ref of new Set(refs)) {
-    if (ref === "/") continue;
+    if (ref === "/" || ref.startsWith("/_vercel/")) continue;
     if (!existsSync(join(DIST, ref))) problems.push(`${file}: ${ref}`);
   }
   if (/\{\{|%%/.test(html)) problems.push(`${file}: marcador não substituído`);
@@ -154,5 +158,5 @@ function size(dir) {
 }
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 console.log(`Build OK → ${relative(process.cwd(), DIST) || "dist"}`);
-console.log(`  URL do site: ${SITE_URL}  |  indexação: ${INDEX ? "liberada" : "desligada (demo)"}`);
+console.log(`  URL do site: ${SITE_URL}  |  indexação: ${INDEX ? "liberada" : "desligada (demo)"}  |  analytics: ${ANALYTICS ? "ligado" : "desligado"}`);
 console.log(`  index.html ${kb(statSync(join(DIST, "index.html")).size)} · CSS ${kb(statSync(join(DIST, "assets/css/styles.css")).size)} · JS ${kb(statSync(join(DIST, "assets/js/main.js")).size)} · total ${kb(size(DIST))}`);

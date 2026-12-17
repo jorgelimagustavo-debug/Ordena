@@ -157,7 +157,19 @@ try {
   ok((await pc.textContent("[data-copy-label]")) === "Endereço copiado", "botão de copiar sem confirmação");
   await ctxC.close();
 
-  // 8. Página 404
+  // 8. Eventos de clique para o Analytics
+  const pe = await browser.newPage();
+  await pe.goto(URL);
+  const events = await pe.evaluate(() => {
+    document.addEventListener("click", (e) => e.preventDefault());
+    document.querySelector('[data-track="wa-hero"]').click();
+    document.querySelector('[data-track="tel"]').click();
+    return (window.vaq || []).map((a) => `${a[1].name}:${a[1].data.local}`);
+  });
+  ok(events.join() === "WhatsApp:wa-hero,Telefone:tel", `eventos de clique: ${events.join()}`);
+  await pe.close();
+
+  // 9. Página 404
   const p404 = await browser.newPage();
   const res = await p404.goto(`${URL}nao-existe`);
   ok(res.status() === 404 && (await p404.title()).includes("não encontrada"), "página 404 incorreta");

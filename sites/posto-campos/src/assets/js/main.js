@@ -192,6 +192,21 @@
     video.addEventListener("ended", () => { card.classList.remove("is-playing"); video.controls = false; });
   });
 
+  /* ---------- Medição de cliques (Vercel Web Analytics) ----------
+     Cada link com data-track gera um evento. Sem o script da Vercel
+     (ex.: rodando localmente) os eventos ficam só na fila, sem erro. */
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  const trackName = (id) =>
+    id.startsWith("wa-") ? "WhatsApp" :
+    id.startsWith("instagram") ? "Instagram" :
+    id === "tel" ? "Telefone" :
+    id === "google-reviews" ? "Avaliações Google" : "Rota";
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-track]");
+    if (!el) return;
+    try { window.va("event", { name: trackName(el.dataset.track), data: { local: el.dataset.track } }); } catch (_) {}
+  }, { capture: true });
+
   /* ---------- Copiar endereço ---------- */
   document.querySelectorAll("[data-copy]").forEach((btn) => {
     const label = btn.querySelector("[data-copy-label]");

@@ -52,6 +52,11 @@ e `npm run brand-assets` (usa o Chromium do Playwright).
   nacionais (incluindo Sexta-feira Santa) usam o horário de domingo; feriados
   municipais de Campo do Tenente podem ser acrescentados em `EXTRA_HOLIDAYS` ("MM-DD").
 - Botão "Copiar endereço" no cartão de localização.
+- **Vercel Web Analytics:** ligado no projeto `posto-campos-demo`. O build inclui o
+  script só quando roda na Vercel (`ANALYTICS=false` desliga). Links com
+  `data-track` geram eventos (WhatsApp, Telefone, Instagram, Rota, Avaliações Google)
+  com o local do clique; eventos personalizados aparecem no painel em planos que os
+  suportam (Pro ou superior). Visitas e páginas aparecem em qualquer plano.
 
 ## Publicar a demonstração na Vercel
 
