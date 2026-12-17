@@ -37,6 +37,11 @@ Depois:
 ## 2. Vercel
 Projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES) já criado: Vite, `npm ci`, `npm run build`, saída `dist`,
 com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (chaves públicas) em Production/Preview/Development.
+Opcional, análise de uso (PostHog, `src/lib/analytics.ts`): `VITE_POSTHOG_KEY` (chave pública do projeto, `phc_...`)
+e `VITE_POSTHOG_HOST` (padrão `https://us.i.posthog.com`; `https://eu.i.posthog.com` para a nuvem da UE). Sem a chave, nada é
+carregado nem enviado. Defina só em **Production** (prévias e desenvolvimento ficam sem análise) e só depois de atualizar a
+Política de Privacidade (seção 5 de `src/pages/public/Legal.tsx`) e `docs/LGPD.md`. Variável `VITE_*` entra no build: depois
+de criar ou mudar, é preciso um novo deploy.
 Falta conectar o repositório GitHub (Settings → Git) para os deploys automáticos. Depois do primeiro deploy,
 usar a URL de produção em `APP_URL`/`APP_ORIGINS` (secrets das Edge Functions) e em Auth → URL Configuration.
 

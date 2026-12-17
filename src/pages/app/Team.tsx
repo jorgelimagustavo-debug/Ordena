@@ -8,6 +8,7 @@ import { useBusy } from '@/lib/useBusy'
 import { parseEngineError } from '@/lib/errors'
 import { dateTime } from '@/lib/format'
 import { notify } from '@/lib/notify'
+import { trackEvent } from '@/lib/analytics'
 import { defaultRoleId, inviteErrorText, isValidEmail, pickerRoles, type AccessKind, type TeamRole } from '@/lib/team'
 import { Alert, Badge, Button, Card, cn, confirmAction, Empty, Field, Input, LoadError, Modal, PageHeader, PageSkeleton, Select, StaleDataAlert, Table, useToast } from '@/components/ui'
 import { FeatureGate, LimitMeter, LockedFeature, useAction } from '@/components/gates'
@@ -85,6 +86,7 @@ function Inner() {
     })
     if (!res) return
     setAdded(res); setInvite(null)
+    if (!t.tenant.is_test) trackEvent('team_member_added', { result: res.kind, role: res.baseRole, tenant_id: tid })
     members.reload(); t.reload()
   }
 
@@ -212,7 +214,7 @@ function Inner() {
             <Button variant="secondary" onClick={openInvite}>Adicionar outro</Button>
             <Button onClick={() => setAdded(null)}>Concluir</Button>
           </>}>
-          <AccessCard phone={added.form.phone} onCopy={(text) => notify.copy(text, { success: 'Mensagem de acesso copiada', failure: 'Não foi possível copiar' })}
+          <AccessCard phone={added.form.phone} onCopy={(text) => notify.copy(text, { kind: 'access_message', success: 'Mensagem de acesso copiada', failure: 'Não foi possível copiar' })}
             info={{ kind: added.kind, name: added.form.name.trim(), email: added.form.email, roleName: added.roleName, storeName: t.tenant.name, origin }}
             note={added.baseRole === 'courier' && (
               <Alert tone="info" title="Último passo para entregadores">

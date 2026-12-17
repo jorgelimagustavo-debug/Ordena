@@ -88,8 +88,8 @@ function Inner() {
     // igual ao modelo gerado: volta a ser automática (acompanha mudanças nos dados da loja)
     if (await save(text === generated ? null : text, text === generated ? null : hash)) { setEditing(null); toast('Mensagem salva') }
   }
-  async function copy(text: string, what: string) {
-    await notify.copy(text, { success: `${what} copiado` })
+  async function copy(text: string, what: 'Link' | 'Mensagem') {
+    await notify.copy(text, { success: `${what} copiado`, kind: what === 'Link' ? 'store_link' : 'welcome_message' })
   }
 
   return (

@@ -17,6 +17,7 @@ import { PauseBanner, PauseButton, useStorePause } from '@/components/StorePause
 import { loadSeen, markSeen, playAlert, REPEAT_MS, setSoundEnabled, soundEnabled, soundUnlocked, unlockSound } from '@/lib/newOrderAlert'
 import { m } from 'motion/react'
 import { rise } from '@/lib/motion'
+import { trackEvent } from '@/lib/analytics'
 
 interface Order { id: string; number: number; customer_name: string; customer_phone: string; fulfillment: string; address: Record<string, string> | null; zone_id: string | null
   subtotal: number; discount: number; delivery_fee: number; total: number; payment_method: string; payment_status: string; change_for: number | null
@@ -165,6 +166,7 @@ function OrdersInner() {
       return true
     })
     if (started && ok !== undefined) {
+      if (!t.tenant.is_test) trackEvent('order_status_changed', { tenant_id: tid, from: o.status, to })
       if (frame && groups) {
         const printedOk = await printOrder({ ...o, status: to }, { frame, groups, silent: true })
         if (printedOk) toast('Pedido confirmado. Comanda enviada para impressão.')

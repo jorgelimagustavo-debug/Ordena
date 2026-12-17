@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Toaster, toast as sonner } from 'sonner'
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react'
 import { copyText } from '@/lib/clipboard'
+import { trackEvent, type CopyKind } from '@/lib/analytics'
 
 /*
  * Ponto único de notificações do ORDENA, sobre o Sonner.
@@ -107,6 +108,8 @@ export interface CopyOptions {
   success?: string
   /** Aviso se o navegador recusar. Padrão: pede para copiar manualmente. */
   failure?: string
+  /** O que foi copiado, para a análise de uso (nunca o texto em si). */
+  kind?: CopyKind
 }
 
 /**
@@ -124,6 +127,7 @@ export const notify = Object.assign(
     /** Copia o texto e avisa o resultado. Retorna true se copiou. */
     copy: async (text: string, o?: CopyOptions): Promise<boolean> => {
       const ok = await copyText(text)
+      if (o?.kind) trackEvent('content_copied', { kind: o.kind, ok })
       if (ok) show('ok', o?.success ?? 'Copiado')
       else show('error', o?.failure ?? 'Não foi possível copiar. Selecione o texto e copie manualmente.')
       return ok

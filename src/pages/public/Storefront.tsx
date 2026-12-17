@@ -14,6 +14,7 @@ import { storePausedNote } from '@/lib/availability'
 import { Button, buttonClass, cn, Field, Input, Modal, Select, Textarea } from '@/components/ui'
 import { Logo, PoweredBy } from '@/components/Logo'
 import { LegalLinks } from '@/components/LegalLinks'
+import { trackEvent } from '@/lib/analytics'
 
 type AddonGroup = SfGroup
 type Product = SfProduct
@@ -716,6 +717,8 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
     const url = r.whatsapp_number && r.whatsapp_message && isValidBrWhatsapp(r.whatsapp_number)
       ? whatsappUrl(r.whatsapp_number, r.whatsapp_message) : null
     setCart([])
+    // análise de uso: só o tipo do pedido (nada do cliente, itens ou valores); lojas de teste ficam de fora
+    if (!store.tenant.is_test) trackEvent('order_created', { tenant_id: store.tenant.id, fulfillment, payment_method: payment, items: items.length, coupon: !!appliedCoupon })
     // Guarda só neste navegador o atalho para o acompanhamento ("Pedidos neste aparelho"); nada vai para o servidor.
     addDeviceOrder({ token: r.public_token, number: r.number, store_slug: store.tenant.slug, store_name: store.tenant.name,
       placed_at: new Date().toISOString(), total: quote?.total ?? 0, fulfillment, items: linesFromCart(cart) })

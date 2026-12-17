@@ -264,7 +264,7 @@ function StopCard({ id, status, order: o, position, total, area, focus, onUpdate
   const where = position ? `a parada ${position}` : `o pedido #${o.number}`
   async function copy() {
     if (!addr.copyText) return
-    await notify.copy(addr.copyText, { success: `Endereço copiado: ${addr.copyText}`, failure: 'Não foi possível copiar. Segure o dedo no endereço para copiar.' })
+    await notify.copy(addr.copyText, { kind: 'delivery_address', success: `Endereço copiado: ${addr.copyText}`, failure: 'Não foi possível copiar. Segure o dedo no endereço para copiar.' })
   }
   return (
     <li id={stopDomId(id)} tabIndex={-1} aria-label={`Entrega do pedido #${o.number}`}

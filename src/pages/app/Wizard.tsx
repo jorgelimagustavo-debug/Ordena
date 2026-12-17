@@ -237,7 +237,7 @@ function Inner() {
       {step === 6 && (
         <Review s={s} ready={ready} menu={menu.data} zones={zones.data ?? 0} slug={slug} publicUrl={publicUrl}
           justPublished={justPublished} saving={saving} onPublish={publish} onGo={jump}
-          onCopy={() => notify.copy(publicUrl, { success: 'Link copiado', failure: 'Não foi possível copiar. Selecione o link e copie manualmente.' })} />
+          onCopy={() => notify.copy(publicUrl, { kind: 'store_link', success: 'Link copiado', failure: 'Não foi possível copiar. Selecione o link e copie manualmente.' })} />
       )}
 
       {step < TOTAL_STEPS && (
