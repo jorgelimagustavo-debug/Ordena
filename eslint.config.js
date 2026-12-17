@@ -17,7 +17,7 @@ const isOff = (v) => v === 'off' || v === 0 || (Array.isArray(v) && (v[0] === 'o
 const a11yWarn = Object.fromEntries(Object.entries(jsxA11y.flatConfigs.recommended.rules).filter(([, v]) => !isOff(v)).map(([r]) => [r, 'warn']))
 
 export default tseslint.config(
-  { ignores: ['dist/', 'storybook-static/', 'playwright-report/', 'test-results/', 'blob-report/', 'node_modules/', 'supabase/functions/', '**/*.d.ts'] },
+  { ignores: ['dist/', 'storybook-static/', 'playwright-report/', 'test-results/', 'blob-report/', 'node_modules/', 'supabase/functions/', 'sites/', '**/*.d.ts'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

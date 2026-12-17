@@ -1,0 +1,199 @@
+{
+ "bombas-chocolate": {
+  "fallback": 800,
+  "h": 1416,
+  "w": 800,
+  "widths": [
+   480,
+   800
+  ]
+ },
+ "cafe-por-do-sol": {
+  "fallback": 800,
+  "h": 982,
+  "w": 800,
+  "widths": [
+   480,
+   800
+  ]
+ },
+ "cafe-xicara-campos": {
+  "fallback": 800,
+  "h": 1068,
+  "w": 800,
+  "widths": [
+   480,
+   800
+  ]
+ },
+ "chocolate-quente": {
+  "fallback": 800,
+  "h": 1125,
+  "w": 800,
+  "widths": [
+   480,
+   800
+  ]
+ },
+ "conveniencia-loja": {
+  "fallback": 480,
+  "h": 854,
+  "w": 480,
+  "widths": [
+   480
+  ]
+ },
+ "croissant-chocolate-quente": {
+  "fallback": 800,
+  "h": 994,
+  "w": 800,
+  "widths": [
+   480,
+   800
+  ]
+ },
+ "croissant-morangos": {
+  "fallback": 800,
+  "h": 1409,
+  "w": 800,
+  "widths": [
+   480,
+   800
+  ]
+ },
+ "fachada-cobertura": {
+  "fallback": 800,
+  "h": 1170,
+  "w": 1170,
+  "widths": [
+   480,
+   800,
+   1170
+  ]
+ },
+ "kids-brinquedos": {
+  "fallback": 800,
+  "h": 1067,
+  "w": 800,
+  "widths": [
+   480,
+   800
+  ]
+ },
+ "kids-estrutura": {
+  "fallback": 800,
+  "h": 1061,
+  "w": 800,
+  "widths": [
+   480,
+   800
+  ]
+ },
+ "kids-letreiro": {
+  "fallback": 800,
+  "h": 1060,
+  "w": 800,
+  "widths": [
+   480,
+   800
+  ]
+ },
+ "marca-totem": {
+  "fallback": 800,
+  "h": 899,
+  "w": 900,
+  "widths": [
+   480,
+   800,
+   900
+  ]
+ },
+ "padaria-cafe": {
+  "fallback": 800,
+  "h": 1196,
+  "w": 1000,
+  "widths": [
+   480,
+   800,
+   1000
+  ]
+ },
+ "padaria-vitrine": {
+  "fallback": 480,
+  "h": 854,
+  "w": 480,
+  "widths": [
+   480
+  ]
+ },
+ "pao-na-chapa": {
+  "fallback": 800,
+  "h": 983,
+  "w": 800,
+  "widths": [
+   480,
+   800
+  ]
+ },
+ "poster-boas-vindas": {
+  "fallback": 480,
+  "h": 854,
+  "w": 480,
+  "widths": [
+   480
+  ]
+ },
+ "poster-espaco-kids": {
+  "fallback": 480,
+  "h": 774,
+  "w": 480,
+  "widths": [
+   480
+  ]
+ },
+ "sorvete-casquinha": {
+  "fallback": 800,
+  "h": 1419,
+  "w": 800,
+  "widths": [
+   480,
+   800
+  ]
+ },
+ "sorvete-pote": {
+  "fallback": 800,
+  "h": 1414,
+  "w": 800,
+  "widths": [
+   480,
+   800
+  ]
+ },
+ "sorveteria-balcao": {
+  "fallback": 480,
+  "h": 854,
+  "w": 480,
+  "widths": [
+   480
+  ]
+ },
+ "sucos-laranja": {
+  "fallback": 800,
+  "h": 976,
+  "w": 800,
+  "widths": [
+   480,
+   800
+  ]
+ },
+ "troca-de-oleo": {
+  "fallback": 800,
+  "h": 900,
+  "w": 900,
+  "widths": [
+   480,
+   800,
+   900
+  ]
+ }
+}

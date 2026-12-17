@@ -1,0 +1,16 @@
+{
+  "name": "posto-campos-site",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Site institucional do Posto Campos — Campo do Tenente, PR",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/build.mjs && node scripts/serve.mjs",
+    "dev": "node scripts/build.mjs && node scripts/serve.mjs",
+    "test": "node scripts/build.mjs && node scripts/check.mjs",
+    "media": "python3 scripts/optimize-media.py",
+    "brand-assets": "node scripts/brand-assets.mjs"
+  }
+}
