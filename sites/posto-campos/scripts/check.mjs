@@ -110,7 +110,54 @@ try {
   ok(await page.evaluate(() => document.activeElement?.classList.contains("skip")), "primeiro Tab não foca o link de pular");
   await page.close();
 
-  // 5. Página 404
+  // 5. Status de funcionamento em datas simuladas (horário de Brasília)
+  const cases = [
+    ["2026-12-21T10:00:00-03:00", "open", "Aberto agora · fecha às 21h", "1,2,3,4,5,6"],
+    ["2026-12-21T20:30:00-03:00", "soon", "Aberto · fecha em 30 min", "1,2,3,4,5,6"],
+    ["2026-12-21T22:00:00-03:00", "closed", "Fechado agora · abre amanhã às 06h", "1,2,3,4,5,6"],
+    ["2026-12-22T05:10:00-03:00", "closed", "Fechado agora · abre hoje às 06h", "1,2,3,4,5,6"],
+    ["2026-12-25T15:00:00-03:00", "open", "Feriado · Aberto agora · fecha às 20h", "0"],
+    ["2027-03-26T20:30:00-03:00", "closed", "Fechado agora · abre amanhã às 06h", "0"],
+    ["2026-12-20T19:45:00-03:00", "soon", "Aberto · fecha em 15 min", "0"],
+  ];
+  for (const [when, state, text, row] of cases) {
+    const ctx = await browser.newContext();
+    await ctx.addInitScript((w) => { window.__POSTO_NOW__ = w; }, when);
+    const sp = await ctx.newPage();
+    await sp.goto(URL);
+    const got = await sp.evaluate(() => ({
+      state: document.querySelector("[data-status]").dataset.state,
+      text: document.querySelector("[data-status-text]").textContent,
+      row: document.querySelector(".hours .is-today")?.dataset.days,
+    }));
+    ok(got.state === state && got.text === text && got.row === row, `status em ${when}: ${JSON.stringify(got)}`);
+    await ctx.close();
+  }
+
+  // 6. Menu: foco preso dentro do menu aberto
+  const ctxM = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const pm = await ctxM.newPage();
+  await pm.goto(URL);
+  await pm.click("[data-burger]");
+  let escaped = false;
+  for (let i = 0; i < 12; i++) {
+    await pm.keyboard.press(i % 5 === 4 ? "Shift+Tab" : "Tab");
+    if (!(await pm.evaluate(() => !!document.activeElement?.closest("[data-menu], [data-burger]")))) escaped = true;
+  }
+  ok(!escaped, "o foco saiu do menu aberto");
+  await ctxM.close();
+
+  // 7. Copiar endereço
+  const ctxC = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
+  const pc = await ctxC.newPage();
+  await pc.goto(URL);
+  await pc.click("[data-copy]");
+  const copied = await pc.evaluate(() => navigator.clipboard.readText());
+  ok(/Rua Luiz Stegues Pereira, 425/.test(copied), `endereço não copiado (${copied})`);
+  ok((await pc.textContent("[data-copy-label]")) === "Endereço copiado", "botão de copiar sem confirmação");
+  await ctxC.close();
+
+  // 8. Página 404
   const p404 = await browser.newPage();
   const res = await p404.goto(`${URL}nao-existe`);
   ok(res.status() === 404 && (await p404.title()).includes("não encontrada"), "página 404 incorreta");
@@ -124,4 +171,4 @@ if (failures.length) {
   console.error(`✗ ${failures.length} problema(s):\n  - ${failures.join("\n  - ")}`);
   process.exit(1);
 }
-console.log("✓ Todos os testes passaram (9 larguras, links, SEO, menu, teclado, 404).");
+console.log("✓ Todos os testes passaram (9 larguras, links, SEO, menu, teclado, horários/feriados, copiar endereço, 404).");

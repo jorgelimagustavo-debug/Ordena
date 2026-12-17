@@ -36,7 +36,7 @@ Requer Node 18+.
 ```bash
 cd sites/posto-campos
 npm run dev        # build + servidor em http://localhost:4173
-npm test           # build + testes (9 larguras de tela, links, SEO, menu, teclado, 404)
+npm test           # build + testes (9 larguras, links, SEO, menu, teclado, horários/feriados, 404)
 ```
 
 Para regerar mídias (só se trocar fotos): `npm run media` (Python 3 + Pillow + ffmpeg)
@@ -48,7 +48,10 @@ e `npm run brand-assets` (usa o Chromium do Playwright).
   com `srcset`, `width`/`height` e `loading="lazy"` no build.
 - `href="{{wa:Mensagem}}"` vira `https://wa.me/554136281791?text=Mensagem` (codificado).
 - Horários: tabela no HTML + objeto `HOURS` em `src/assets/js/main.js` (status
-  "Aberto agora / Fechado" em horário de Brasília).
+  "Aberto agora / Fecha em X min / Fechado" em horário de Brasília). Feriados
+  nacionais (incluindo Sexta-feira Santa) usam o horário de domingo; feriados
+  municipais de Campo do Tenente podem ser acrescentados em `EXTRA_HOLIDAYS` ("MM-DD").
+- Botão "Copiar endereço" no cartão de localização.
 
 ## Publicar a demonstração na Vercel
 
@@ -83,7 +86,7 @@ durante o desenvolvimento:
 
 - [ ] Endereço: Rua Luiz Stegues Pereira, 425 – Centro, CEP 83870-000.
 - [ ] WhatsApp / telefone: (41) 3628-1791.
-- [ ] Horários: seg. a sáb. 06h–21h; domingos e feriados 06h–20h.
+- [ ] Horários: seg. a sáb. 06h–21h; domingos e feriados 06h–20h (e quais feriados municipais o posto segue).
 - [ ] Nota **4,5** e **183 avaliações** no Google (atualizar na seção "Reputação").
 - [ ] Serviços: gasolina, etanol, diesel (leves e pesados), troca de óleo,
       balanceamento, limpeza de vidros, entrega de combustível, lanchonete/restaurante.
