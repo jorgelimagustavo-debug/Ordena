@@ -7,10 +7,11 @@ import { pop, rise } from '@/lib/motion'
 import { notify, Notifications, type NotifyTone } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import { Button, buttonClass, type Variant } from '@/components/ui/button'
+import { Field, FieldControl, useFieldControl } from '@/components/ui/field'
 
 /*
  * Peças comuns do ORDENA Design System (Fase C), sobre os tokens de src/index.css.
- * Camada 2: o botão e os diálogos usam a base shadcn/ui (src/components/ui/*, Radix + cva);
+ * Camada 2: o botão, os diálogos e o Field usam a base shadcn/ui (src/components/ui/*, Radix + cva);
  * a API usada pelas telas continua a mesma. Referência viva: /app/<loja>/design-system.
  */
 
@@ -36,22 +37,14 @@ export function ButtonLink({ variant = 'primary', className, ...rest }: LinkProp
 }
 
 // ---- Campos ------------------------------------------------------------------
-export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
-  return (
-    <label className="block space-y-1">
-      <span className="text-sm font-medium text-stone-700">{label}</span>
-      {children}
-      {hint && !error && <span className="block text-xs text-stone-500">{hint}</span>}
-      {error && <span className="block text-xs text-danger-700">{error}</span>}
-    </label>
-  )
-}
+export { Field, FieldControl }
 
 // 16 px em telas de toque (abaixo disso o iPhone/iPad dá zoom ao focar o campo); 14 px só com mouse a partir de sm.
 const inputCls = 'w-full rounded-control border border-line-strong bg-white px-3 py-2 text-base sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base placeholder:text-stone-500 focus:border-ink focus-visible:outline-offset-0 aria-[invalid=true]:border-danger-600 disabled:border-stone-300 disabled:bg-stone-100'
-export const Input = (p: ComponentProps<'input'>) => <input {...p} className={cn(inputCls, p.className)} />
-export const Textarea = (p: ComponentProps<'textarea'>) => <textarea rows={3} {...p} className={cn(inputCls, p.className)} />
-export const Select = (p: ComponentProps<'select'>) => <select {...p} className={cn(inputCls, p.className)} />
+// Dentro de um Field, os três recebem aria-describedby (dica/erro) e aria-invalid (erro) — ver ui/field.tsx.
+export const Input = (p: ComponentProps<'input'>) => <input {...useFieldControl(p)} className={cn(inputCls, p.className)} />
+export const Textarea = (p: ComponentProps<'textarea'>) => <textarea rows={3} {...useFieldControl(p)} className={cn(inputCls, p.className)} />
+export const Select = (p: ComponentProps<'select'>) => <select {...useFieldControl(p)} className={cn(inputCls, p.className)} />
 
 export function Checkbox({ label, checked, onChange, disabled }: { label: ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (

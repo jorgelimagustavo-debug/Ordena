@@ -137,7 +137,7 @@ próximas etapas, sem mudar comportamento.
 - `build-storybook` concluído. No Chromium (desktop e iPhone 13): 0 erros e 0 requisições externas; avisos aparecem na região "Notificações", erro com `role="alert"`, "Desfazer" executa, "Fechar aviso" fecha, copiar coloca o link na área de transferência, a fila mostra 4; o modal entra com escala (desktop) ou subindo (celular), termina sem transformação, o foco vai para o diálogo e volta ao botão no Esc, e com "reduzir movimento" não há transformação.
 
 ## Validação da camada 2: base shadcn/ui (17/12/2026)
-- 3 histórias novas em `Kit de UI/Base shadcn` (`Botão como link` com `asChild`, `Diálogo composto` com as peças `Dialog*`, `Modal com aviso e confirmação`): **109 histórias**.
-- Comparação de pixels `main` × branch, todas as histórias em 1280 px e 390 px: **212/212 capturas idênticas** (o visual não mudou).
-- Varredura das 109 histórias no Chromium: 0 erros, 0 avisos no console e 0 requisições externas.
-- Comportamento dos diálogos e axe nas histórias de modal, gaveta e confirmação: **70/70** no branch (no `main`, 50/52: faltavam só as 2 checagens de "fundo isolado", que é o ganho desta camada).
+- 5 histórias novas em `Kit de UI/Base shadcn`: `Botão como link` (`asChild`), `Diálogo composto` (peças `Dialog*`), `Modal com aviso e confirmação`, `Estados: foco, desativado e erro` (anel de foco, os 4 botões desativados, carregando; campos com dica, com erro que some ao corrigir, desativados e arquivo via `FieldControl`, cada um com a leitura do leitor de tela) e `Modal com erro de campo` (salvar vazio mostra o erro, marca `aria-invalid` e leva o foco ao campo): **111 histórias**.
+- Comparação de pixels `main` × branch, todas as histórias que já existiam, em 1280 px e 390 px: **212/212 capturas idênticas** (inclusive os campos, que mudaram de estrutura).
+- Varredura das 111 histórias no Chromium: 0 erros, 0 avisos no console e 0 requisições externas.
+- Diálogos (comportamento + axe) **70/70** no branch (no `main`, 50/52: faltavam as 2 checagens de "fundo isolado"); histórias novas de estados e de erro de campo **32/32** (desktop e iPhone; axe sem violações; Esc devolve o foco a "Nova mesa").

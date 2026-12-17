@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Link } from 'react-router-dom'
 import { ArrowRight, X } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog'
-import { confirmAction, Field, Input, Modal, useToast } from '@/components/ui'
+import { confirmAction, Field, FieldControl, Input, Modal, Select, Textarea, useToast } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import { sheetOrDialog } from '@/lib/motion'
 
@@ -14,6 +14,7 @@ import { sheetOrDialog } from '@/lib/motion'
  * - `cn` (src/lib/utils.ts): clsx, sem tailwind-merge (mantém o visual e o bundle; ver DESIGN-SYSTEM.md).
  * - `buttonVariants` (cva) + `asChild` (Radix Slot): aparência de botão em links e outros elementos.
  * - `Dialog*` (Radix): foco preso, Esc só no topo, foco devolvido, fundo inerte para leitores de tela.
+ * - `Field` (padrão FormControl): dica e erro fora do rótulo, ligados ao controle por aria-describedby; erro marca aria-invalid.
  */
 const meta = { title: 'Kit de UI/Base shadcn', parameters: { layout: 'padded' } } satisfies Meta
 export default meta
@@ -81,3 +82,94 @@ function Empilhado() {
   )
 }
 export const ModalComAvisoEConfirmacao: Story = { name: 'Modal com aviso e confirmação', render: () => <Empilhado /> }
+
+/** Lê o que o leitor de tela recebe de um campo: nome (rótulo), estado e descrição (dica ou erro). */
+function Leitura({ alvo }: { alvo: string }) {
+  const [texto, setTexto] = useState('')
+  useEffect(() => {
+    const ler = () => {
+      const el = document.getElementById(alvo)
+      if (!el) return
+      const desc = (el.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent).filter(Boolean).join(' ')
+      const nome = el.closest('label')?.querySelector('span')?.textContent ?? ''
+      setTexto(`${nome}${el.getAttribute('aria-invalid') === 'true' ? ', inválido' : ''}${desc ? `, ${desc}` : ''}`)
+    }
+    ler()
+    const obs = new MutationObserver(ler)
+    obs.observe(document.body, { subtree: true, attributes: true, childList: true, characterData: true })
+    return () => obs.disconnect()
+  }, [alvo])
+  return <p className="text-xs text-stone-500" data-testid={`leitura-${alvo}`}>Leitor de tela: “{texto}”</p>
+}
+
+function Estados() {
+  const foco = useRef<HTMLButtonElement>(null)
+  useEffect(() => { foco.current?.focus() }, [])
+  const [troco, setTroco] = useState('abc')
+  const erro = troco && !/^\d+([,.]\d{1,2})?$/.test(troco) ? 'Informe só números, ex.: 100 ou 50,00.' : undefined
+  return (
+    <div className="grid max-w-3xl gap-6">
+      <section aria-labelledby="est-botoes" className="space-y-3">
+        <h3 id="est-botoes" className="text-sm font-semibold text-stone-700">Botões: foco, desativado e carregando</h3>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button ref={foco}>Com foco (anel do DS)</Button>
+          <Button variant="secondary">Secundário</Button>
+          <Button disabled>Desativado</Button>
+          <Button variant="secondary" disabled>Secundário desativado</Button>
+          <Button variant="ghost" disabled>Discreto desativado</Button>
+          <Button variant="danger" disabled>Excluir desativado</Button>
+          <Button loading>Salvando</Button>
+        </div>
+      </section>
+      <section aria-labelledby="est-campos" className="grid gap-4 sm:grid-cols-2">
+        <h3 id="est-campos" className="text-sm font-semibold text-stone-700 sm:col-span-2">Campos: dica, erro e desativado (ligados por aria-describedby)</h3>
+        <div className="space-y-1">
+          <Field label="WhatsApp" hint="Com DDD, só números."><Input id="campo-dica" inputMode="tel" placeholder="(41) 99999-0000" /></Field>
+          <Leitura alvo="campo-dica" />
+        </div>
+        <div className="space-y-1">
+          <Field label="Troco para" hint="Deixe em branco se não precisar." error={erro}>
+            <Input id="campo-erro" inputMode="decimal" value={troco} onChange={(e) => setTroco(e.target.value)} />
+          </Field>
+          <Leitura alvo="campo-erro" />
+        </div>
+        <Field label="Forma de pagamento (desativada)" hint="Definida pela loja."><Select disabled><option>Pix</option></Select></Field>
+        <Field label="Observação (desativada)"><Textarea defaultValue="Campo somente leitura." disabled /></Field>
+        <div className="space-y-1 sm:col-span-2">
+          <Field label="Logo" hint="Quadrado, PNG ou JPG até 5 MB">
+            <FieldControl><input id="campo-arquivo" type="file" aria-label="Enviar logo" accept="image/png,image/jpeg" className="text-sm" /></FieldControl>
+          </Field>
+          <p className="text-xs text-stone-500">Controle fora do kit (arquivo) recebe a mesma ligação pelo <code>FieldControl</code>.</p>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+export const EstadosFocoDesativadoErro: Story = { name: 'Estados: foco, desativado e erro', render: () => <Estados /> }
+
+function ModalComValidacao() {
+  const [open, setOpen] = useState(false)
+  const [nome, setNome] = useState('')
+  const [erro, setErro] = useState<string>()
+  const campo = useRef<HTMLInputElement>(null)
+  const toast = useToast()
+  const salvar = () => {
+    if (!nome.trim()) { setErro('Informe o nome da mesa.'); campo.current?.focus(); return }
+    setOpen(false); toast(`Mesa "${nome.trim()}" salva (exemplo)`, 'ok'); setNome(''); setErro(undefined)
+  }
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Nova mesa</Button>
+      <Modal open={open} onClose={() => { setOpen(false); setErro(undefined) }} title="Nova mesa"
+        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancelar</Button><Button onClick={salvar}>Salvar</Button></>}>
+        <Field label="Nome da mesa" hint="Ex.: Mesa 4, Varanda 2" error={erro}>
+          <Input id="modal-nome" ref={campo} value={nome} onChange={(e) => { setNome(e.target.value); setErro(undefined) }} />
+        </Field>
+        <Leitura alvo="modal-nome" />
+      </Modal>
+    </>
+  )
+}
+
+export const ModalComErroDeCampo: Story = { name: 'Modal com erro de campo', render: () => <ModalComValidacao /> }

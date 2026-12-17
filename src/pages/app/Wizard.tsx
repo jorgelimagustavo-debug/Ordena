@@ -9,7 +9,7 @@ import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { PAYMENT_METHODS } from '@/lib/format'
 import { errorMessage } from '@/lib/errors'
-import { Button, Card, Checkbox, cn, Field, Input, Spinner, Textarea, useToast } from '@/components/ui'
+import { Button, Card, Checkbox, cn, Field, FieldControl, Input, Spinner, Textarea, useToast } from '@/components/ui'
 import { FeatureGate } from '@/components/gates'
 import { uploadImage } from './Menu'
 import { notify } from '@/lib/notify'
@@ -156,13 +156,13 @@ function Inner() {
               <div className="flex items-center gap-3">
                 {s.logo_path ? <img src={publicAssetUrl(s.logo_path)!} alt="Logo atual" className="size-16 rounded-card object-cover" />
                   : <div className="flex size-16 items-center justify-center rounded-card bg-stone-100 text-stone-400"><ImagePlus className="size-6" /></div>}
-                <input type="file" aria-label="Enviar logo" accept="image/png,image/jpeg,image/webp" disabled={sending !== null} onChange={(e) => img('logo', e.currentTarget)} className="text-sm" />
+                <FieldControl><input type="file" aria-label="Enviar logo" accept="image/png,image/jpeg,image/webp" disabled={sending !== null} onChange={(e) => img('logo', e.currentTarget)} className="text-sm" /></FieldControl>
               </div>
               {sending === 'logo' && <span className="text-xs text-stone-500">Enviando…</span>}
             </Field>
             <Field label="Foto de capa" hint="Horizontal, aparece no topo da loja">
               {s.cover_path && <img src={publicAssetUrl(s.cover_path)!} alt="Capa atual" className="mb-2 h-20 w-full rounded-card object-cover" />}
-              <input type="file" aria-label="Enviar capa" accept="image/png,image/jpeg,image/webp" disabled={sending !== null} onChange={(e) => img('cover', e.currentTarget)} className="text-sm" />
+              <FieldControl><input type="file" aria-label="Enviar capa" accept="image/png,image/jpeg,image/webp" disabled={sending !== null} onChange={(e) => img('cover', e.currentTarget)} className="text-sm" /></FieldControl>
               {sending === 'cover' && <span className="text-xs text-stone-500">Enviando…</span>}
             </Field>
             <Field label="Cor principal"><Input type="color" value={s.primary_color} onChange={(e) => set('primary_color', e.target.value.toUpperCase())} className="h-10 w-24 p-1" /></Field>
