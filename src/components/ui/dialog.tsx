@@ -3,6 +3,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { m, type HTMLMotionProps } from 'motion/react'
 import { fade } from '@/lib/motion'
 import { cn } from '@/lib/utils'
+import { isDragHandleActive } from '@/components/ui/drag-role'
 
 /*
  * Diálogo base no padrão shadcn/ui, sobre o Radix Dialog: foco preso, Esc só na camada do topo,
@@ -39,7 +40,7 @@ type ContentProps = Omit<ComponentProps<typeof DialogPrimitive.Content>, 'asChil
   initialFocus?: RefObject<HTMLElement | null>
 }
 
-export function DialogContent({ motion, initialFocus, className, children, onPointerDownOutside, onInteractOutside, ...rest }: ContentProps) {
+export function DialogContent({ motion, initialFocus, className, children, onPointerDownOutside, onInteractOutside, onEscapeKeyDown, ...rest }: ContentProps) {
   const ref = useRef<HTMLDivElement>(null)
   // Quem abriu o diálogo, lido já na 1ª renderização. O Radix devolve o foco ao <Dialog.Trigger>, que não
   // usamos (os diálogos abrem por estado), e, sem ele, ao que estava focado quando o foco foi preso. Só que
@@ -63,6 +64,8 @@ export function DialogContent({ motion, initialFocus, className, children, onPoi
         const el = ref.current
         if (el && !el.contains(document.activeElement)) (initialFocus?.current ?? el).focus({ preventScroll: true })
       }}
+      // Camada 3: durante um arraste por teclado (lista com dnd kit dentro do diálogo), o Esc cancela o arraste e não fecha o diálogo.
+      onEscapeKeyDown={(e) => { if (isDragHandleActive(document.activeElement)) e.preventDefault(); onEscapeKeyDown?.(e) }}
       onPointerDownOutside={(e) => { if (isToastTarget(e.target)) e.preventDefault(); onPointerDownOutside?.(e) }}
       onInteractOutside={(e) => { if (isToastTarget(e.target)) e.preventDefault(); onInteractOutside?.(e) }}
     >

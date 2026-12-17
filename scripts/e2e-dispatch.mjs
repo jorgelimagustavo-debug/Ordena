@@ -37,6 +37,19 @@ fs.mkdirSync(OUT, { recursive: true })
 
 let pass = 0, fail = 0
 const ok = (n, c, x) => { if (c) { pass++; console.log('  ✔', n) } else { fail++; console.log('  ✘', n, x ?? '') } }
+
+// Arraste (Camada 3, dnd kit) pela alça "Arrastar …": mouse em passos até o centro do item de destino.
+async function dragByMouse(pg, handle, target) {
+  const h = await handle.boundingBox(); const t = await target.boundingBox()
+  await pg.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await pg.mouse.down()
+  for (let i = 1; i <= 12; i++) { await pg.mouse.move(h.x + h.width / 2, h.y + h.height / 2 + ((t.y + t.height / 2) - (h.y + h.height / 2)) * i / 12); await pg.waitForTimeout(16) }
+  await pg.waitForTimeout(150); await pg.mouse.up(); await pg.waitForTimeout(300)
+}
+// Teclado: Espaço pega, setas movem, Espaço solta (ou Esc cancela).
+async function dragByKeys(pg, handle, keys) {
+  await handle.focus(); await pg.keyboard.press('Space'); await pg.waitForTimeout(150)
+  for (const k of keys) { await pg.keyboard.press(k); await pg.waitForTimeout(250) }
+}
 const must = (r, what) => { if (r.error) die(`${what}: ${r.error.message}`); return r.data }
 const flat = (t) => t.replace(/[  ]/g, ' ').replace(/\s+/g, ' ')
 const until = async (fn, ms = 15000) => { const end = Date.now() + ms; let v; while (Date.now() < end) { v = await fn().catch(() => null); if (v) return v; await new Promise((r) => setTimeout(r, 400)) } return v }
@@ -241,6 +254,19 @@ ok('revisão: "Criar saída" desativado sem entregador', await rev.getByRole('bu
 await rev.getByRole('button', { name: `Descer o pedido #${D1.number}` }).click()
 const revOrder = (await rev.getByRole('list', { name: 'Ordem das paradas' }).getByRole('listitem').allInnerTexts()).map((x) => Number((x.match(/#(\d+)/) ?? [])[1]))
 ok('revisão: reordenar antes de criar (2, 1, 3)', JSON.stringify(revOrder) === JSON.stringify([D2, D1, D3].map((o) => o.number)), JSON.stringify(revOrder))
+{ // arraste na revisão (dentro do modal): teclado com Esc, teclado até o fim, mouse de volta
+  const revList = rev.getByRole('list', { name: 'Ordem das paradas' })
+  const nums = async () => (await revList.getByRole('listitem').allInnerTexts()).map((x) => Number((x.match(/#(\d+)/) ?? [])[1]))
+  const h3 = rev.getByRole('button', { name: `Arrastar o pedido #${D3.number} para mudar a ordem` })
+  ok('revisão: alça de arraste com nome e papel ("item arrastável")', await h3.getAttribute('aria-roledescription') === 'item arrastável')
+  await dragByKeys(desk, h3, ['ArrowUp', 'Escape'])
+  ok('revisão: Esc durante o arraste cancela só o arraste (modal aberto, ordem igual)', await rev.isVisible() && JSON.stringify(await nums()) === JSON.stringify([D2, D1, D3].map((o) => o.number)), JSON.stringify(await nums()))
+  await dragByKeys(desk, h3, ['ArrowUp', 'Space'])
+  ok('revisão: arrastar pelo teclado (2, 3, 1)', JSON.stringify(await nums()) === JSON.stringify([D2, D3, D1].map((o) => o.number)), JSON.stringify(await nums()))
+  ok('revisão: anúncio em português para leitor de tela', flat(await rev.innerText()).includes(`pedido #${D3.number} ficou na posição 2 de 3`))
+  await dragByMouse(desk, h3, revList.getByRole('listitem').nth(2))
+  ok('revisão: arrastar com o mouse de volta (2, 1, 3)', JSON.stringify(await nums()) === JSON.stringify([D2, D1, D3].map((o) => o.number)), JSON.stringify(await nums()))
+}
 ok('revisão: totais com a cobrar e troco', flat(await rev.innerText()).includes('3 paradas') && flat(await rev.innerText()).includes('troco a levar'))
 await revSel.selectOption({ label: 'Entregador Saída QA · Livre' })
 await rev.getByRole('button', { name: 'Criar saída' }).click()
@@ -259,6 +285,15 @@ await runBox.getByRole('button', { name: `Subir o pedido #${D1.number}` }).click
 ok('subir no quadro: nova ordem no servidor (1, 2, 3)', JSON.stringify(await until(async () => { const p = await pos(); return p[0] === 1 ? p : null })) === '[1,2,3]')
 await runBox.getByRole('button', { name: `Descer o pedido #${D1.number}` }).click()
 ok('descer de volta: (2, 1, 3)', JSON.stringify(await until(async () => { const p = await pos(); return p[0] === 2 ? p : null })) === '[2,1,3]')
+{ // arraste no quadro: mouse leva o #1 ao topo, teclado devolve; o servidor grava a lista inteira
+  const h1 = runBox.getByRole('button', { name: `Arrastar o pedido #${D1.number} para mudar a ordem` })
+  await dragByMouse(desk, h1, runBox.getByRole('listitem', { name: `Parada 1: pedido #${D2.number}` }))
+  ok('arrastar no quadro com o mouse: nova ordem no servidor (1, 2, 3)', JSON.stringify(await until(async () => { const p = await pos(); return p[0] === 1 ? p : null })) === '[1,2,3]')
+  await runBox.getByRole('listitem', { name: `Parada 1: pedido #${D1.number}` }).waitFor({ timeout: 15000 })
+  await dragByKeys(desk, h1, ['ArrowDown', 'Space'])
+  ok('arrastar no quadro pelo teclado: de volta (2, 1, 3)', JSON.stringify(await until(async () => { const p = await pos(); return p[0] === 2 ? p : null })) === '[2,1,3]')
+  await runBox.getByRole('listitem', { name: `Parada 1: pedido #${D2.number}` }).waitFor({ timeout: 15000 })
+}
 await runBox.getByRole('button', { name: `Tirar o pedido #${D3.number} da saída` }).click()
 ok('tirar da saída: o pedido volta para "Prontos para sair"', await toast(desk, `Pedido #${D3.number} voltou para Prontos para sair`) && (await until(async () => (await delOf(D3.number)) === null ? true : null)) === true)
 await readyList.getByLabel(`#${D3.number}`).check()

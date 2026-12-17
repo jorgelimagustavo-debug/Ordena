@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 2026-12-15.
+Última atualização: 2026-12-17.
 
 Homologação: Supabase **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1, free) — separado do protótipo "Projeto 02".
 Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), conectado a `jorgelimagustavo-debug/Ordena` (deploy automático a cada push em `main`). Produção: https://ordenaapp.com.br (domínio próprio; `www` redireciona com 308 para o domínio sem www; https://ordena-eosin.vercel.app continua respondendo). Prévias protegidas por login Vercel.
@@ -1081,3 +1081,22 @@ Publicação da Camada 2 (base shadcn/ui), 17/12/2026:
 - Limpeza: inventário salvo em `qa-camada2-20261217.json` (fora do repositório); removidas, numa transação com travas (só lojas de teste com esses 4 slugs, nem morge nem `teste-basic-d2b941` na lista, nenhum membro externo, nenhuma conta QA em outra loja ou dona de outra loja), as 4 lojas (23 pedidos, 9 vínculos, 6 entregadores, 0 arquivos) e as 9 contas. `supabase/scripts/remove_qa_data.sql` **não** foi usado.
 - Retrato final idêntico ao inicial nos 27 campos comparados: políticas, índices, gatilhos, funções, colunas, RLS 52/52, 37 migrações, morge (loja, configurações, produtos, pedidos, membros, entregadores, arquivos, permissões), planos, direitos, 3 lojas, 4 contas, 0 contas de QA, 0 arquivos órfãos e `teste-basic-d2b941` inalterada. Verificação da morge repetida após a limpeza: sem alterações.
 - PostHog continua desligado em produção até a Política de Privacidade e `docs/LGPD.md` serem atualizadas e a chave `VITE_POSTHOG_KEY` ser cadastrada (só em Production).
+
+Evolução da engenharia de frontend, camada 3: arrastar para reordenar com dnd kit (17/12/2026, branch `feat/ui-layer-3-dnd-kit` a partir de `main` em `0cc6752`; **não publicado**; sem mudança em `supabase/`, migrações (37), RLS, planos, `morge` ou `teste-basic-d2b941`; PostHog continua desligado; webhooks/n8n intocados; Sonner, Motion e a base shadcn mantidos — em `dialog.tsx` só entrou a regra do Esc abaixo).
+- **Pacotes** (versão fixa, 0 vulnerabilidades): `@dnd-kit/core` 6.3.1, `@dnd-kit/sortable` 10.0.0, `@dnd-kit/utilities` 3.2.2.
+- **Levantamento** dos pontos com ordem ou movimentação no app:
+  - adotado: produtos dentro da categoria no Cardápio (RPC `reorder_products`, a mesma das setas), paradas de uma saída em montagem no Despacho (RPC `delivery_run_reorder`, ordem otimista) e revisão da saída no modal (estado local, gravado ao confirmar);
+  - deixado de fora: categorias (cartões grandes com produtos dentro; arrastar exigiria listas aninhadas e segurar o cartão rolando a página; as setas bastam), mover pedidos entre saídas (o menu atual é mais certeiro no toque), mesas e zonas (não têm reordenação hoje; seria funcionalidade nova).
+- **`SortableList`** (`src/components/ui/sortable.tsx`): só a alça arrasta (`touch-none` só nela, o resto da linha rola a tela), sensores de ponteiro (mouse, caneta e toque, a partir de 4 px) e de teclado (Espaço/Enter pega e solta, setas movem, Esc cancela), eixo vertical, instruções e anúncios em português numa região `aria-live` dentro da lista. Alça com `aria-roledescription="item arrastável"`, 32 × 44 px no toque. As setas "Mover … para cima/baixo" ficaram (alternativa de um passo; testes as usam). `data-testid`, papéis e textos existentes preservados.
+- **Esc num diálogo**: com a alça pega, o `DialogContent` não fecha o modal no Esc (só o arraste é cancelado). A checagem fica em `drag-role.ts`, sem dependências, para o pedaço `dialogs` não carregar o dnd kit.
+- **Celular (Cardápio)**: a primeira versão tirava 52 px do nome do produto no iPhone ("Cal ab…"); a alça passou a 32 px de largura e fica em cima da caixa de seleção abaixo de 640 px, e o nome voltou a aparecer inteiro.
+- **Bundle** (gzip nível 9, build de produção): principal 173,74 → 173,75 KB (**+0,01**); vitrine (`Storefront`) 13,15 → 13,14 KB; CSS 14,03 → 14,10 KB; `Menu` +0,13 KB, `Dispatch` +0,27 KB, `dialogs` +0,04 KB; novo pedaço `sortable` 15,34 KB, pedido só pelo Cardápio e pelo Despacho.
+- **Testes**:
+  - unitários: `sortable.test.ts` (reordenação, anúncios e instruções em português, alça ativa) — **416/416** (35 arquivos);
+  - Storybook: **116 histórias** (5 novas em `Kit de UI/Arrastar (dnd kit)`), `dnd-check` 38/38 (desktop e iPhone 13), varredura com 0 erros e 0 requisições externas, diálogos 70/70, 212/212 capturas iguais ao `main` (ver `docs/STORYBOOK.md`);
+  - `e2e-dispatch`: revisão no modal por teclado (Esc mantém o modal e a ordem, ↑ + Espaço reordena, anúncio "pedido #… ficou na posição 2 de 3") e por mouse; no quadro, mouse e teclado gravam a ordem no servidor — **132/132** (eram 125);
+  - `e2e-menu` (iPhone 13): alças com 44 px de altura e papel correto, toque real na alça grava a nova ordem no servidor, deslizar sobre o produto rola a tela sem reordenar, Esc cancela sem gravar, teclado grava, anúncio em português — **45/45**;
+  - Supabase local (CLI 3.6.0, 37 migrações), build apontando para ele, `staff-invite` com Deno: Playwright completo 42 aprovados, 6 pulados, **602/602**; `e2e-orders` **48/48**, `e2e-staff` **49/49**, `e2e-routes` **53/53**, `e2e-owner` com dados 38/39 (a mesma falha local de sempre, "barra de hoje no gráfico": a loja QA local não tem vendas; igual no `main`). O `e2e-menu` rodou por uma cópia apontando para o banco local (o script lê o `.env.local` de produção). Lojas e contas QA locais removidas.
+- **Checagens**: `typecheck`, `typecheck:stories`, `test:e2e:types` sem erros; lint 0 erros (39 avisos, igual ao `main`); `npm run build` e `build-storybook` concluídos.
+- Produção intocada: `main` continua em `0cc6752`.
+

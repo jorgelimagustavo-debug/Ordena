@@ -135,6 +135,26 @@ Decisões e regras:
 - **Clique fora.** O Radix passa a ouvir o clique fora logo depois de montar o diálogo; testes automáticos devem esperar o diálogo assentar (~300 ms) antes de clicar fora. Uma pessoa não consegue clicar tão rápido.
 - **Não adotados agora** (sem ganho claro), conferidos um a um: `DropdownMenu` — o `Menu` só aparece na referência viva, já tem setas, Home/End, Esc com foco de volta e clique fora, e o Radix traria o posicionamento flutuante (~10 KB) sem tela que use; `Select` e `Checkbox` — os nativos são os melhores no celular (roda do iOS, teclado do sistema) e já têm nome via `Field`; `Switch` e `Tabs` — não há interruptor nem abas no app (os filtros são botões com `aria-pressed`, semântica correta para alternância; `Tabs` exigiria painéis); `AlertDialog` — a confirmação já é `role="alertdialog"` sobre o `Dialog`, com foco inicial em Cancelar nas ações destrutivas; o `AlertDialog` do Radix bloquearia o clique fora, que hoje cancela (comportamento coberto pelos testes); `SegmentedControl` e tooltip (o app usa `title`). Componentes novos devem nascer em `src/components/ui/` sobre Radix + `cva`, como estes.
 
+### Arrastar para reordenar (dnd kit, camada 3 — 17/12/2026)
+
+`SortableList` (`src/components/ui/sortable.tsx`) sobre `@dnd-kit/core` 6.3.1, `@dnd-kit/sortable` 10.0.0 e `@dnd-kit/utilities` 3.2.2 (versões fixas, 0 vulnerabilidades). A tela passa a lista, a chave, o nome lido em voz alta e `onReorder(novaLista)`; cada linha recebe `drag.handle({ label })` para pôr a alça onde quiser. As setas "Mover … para cima/baixo" continuam ao lado: são a alternativa de um passo e o que os testes usam.
+
+| Onde | Grava | Por quê |
+|---|---|---|
+| Cardápio → produtos dentro da categoria | RPC `reorder_products` (mesma da seta), ordem otimista e recarga | Levar um item do fim ao topo era N toques na seta |
+| Despacho → paradas de uma saída em montagem | RPC `delivery_run_reorder`, ordem otimista até o servidor responder | Montar a rota na ordem das ruas |
+| Despacho → revisão da saída (modal) | Estado local, gravado ao confirmar | Idem, antes de criar a saída |
+
+**Avaliado e deixado de fora**: categorias (cartões grandes com os produtos dentro: arrastar exigiria listas aninhadas e rolar a página segurando o cartão; as setas resolvem), mover pedido entre saídas (o menu atual é mais certeiro no toque do que arrastar entre colunas) e mesas/zonas de entrega (não há reordenação hoje; seria funcionalidade nova).
+
+Regras:
+- **Só a alça arrasta** e só ela tem `touch-none`; tocar e deslizar no resto da linha rola a tela normalmente. Sensores: ponteiro (mouse, caneta e toque) a partir de 4 px e teclado. Movimento travado na vertical.
+- **Teclado**: Tab até a alça, Espaço/Enter pega, ↑/↓ move, Espaço/Enter solta, Esc cancela. Instruções e anúncios em português ("Você pegou Calabresa, na posição 3 de 3.", "Calabresa ficou na posição 1 de 3."), numa região `aria-live` dentro da própria lista, para funcionar também dentro de diálogos Radix (fundo inerte).
+- **Alça**: `button` com `aria-roledescription="item arrastável"` e nome "Arrastar X para mudar a ordem"; 32 × 32 px com mouse e 32 × 44 px no toque (a mesma regra de altura dos botões). No Cardápio, no celular, a alça fica em cima da caixa de seleção para não tirar largura do nome do produto.
+- **Esc num diálogo**: com a alça pega (`aria-pressed=true`), o `DialogContent` ignora o Esc (o dnd kit cancela o arraste e o modal continua aberto); a checagem fica em `drag-role.ts`, sem dependências, para o pedaço `dialogs` não carregar o dnd kit.
+- **Sem permissão** (`disabled`): a alça aparece desativada ou nem aparece; erro ao gravar volta à ordem do servidor com aviso.
+- **Bundle**: o dnd kit fica no pedaço `sortable` (15,3 KB gzip), pedido só pelo Cardápio e pelo Despacho; bundle principal e vitrine sem mudança.
+
 ### Tema noturno (Fase H: home pública e descoberta de lojas)
 É usado **apenas** na home (`/`) e na descoberta de lojas. O cardápio de cada loja (`/:slug`), o checkout, o acompanhamento e os painéis continuam claros.
 

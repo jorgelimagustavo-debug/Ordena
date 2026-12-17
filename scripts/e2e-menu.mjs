@@ -157,7 +157,48 @@ ok('depois de recarregar a página, a ordem continua', pizzaOrder.join(',') === 
 { const sf = await storefront()
   ok('loja pública: categorias na nova ordem (vazias somem)', sf.categories.map((c) => c.name).join(',') === 'Doces,Pizzas', sf.categories.map((c) => c.name).join(','))
   ok('loja pública: pizzas na nova ordem, destaque primeiro', sf.products.filter((p) => p.category_id === cid.Pizzas).map((p) => p.name).join(',') === 'Margherita,Portuguesa,Calabresa') }
+// alças medidas antes do print de página inteira: no Chromium ele desfaz a emulação de toque (pointer: coarse) do iPhone
+{ const hs = page.getByRole('button', { name: /^Arrastar .* para mudar a ordem$/ })
+  const sizes = await hs.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)))
+  ok('alças de arraste com 44 px de altura no toque (regra dos botões) e papel "item arrastável"', sizes.length >= 3 && sizes.every((h) => h >= 44)
+    && await page.getByRole('button', { name: 'Arrastar Margherita para mudar a ordem' }).getAttribute('aria-roledescription') === 'item arrastável', sizes.join(',')) }
 await shot('04-reordenado', true)
+
+console.log('# Arrastar (dnd kit): toque, teclado e rolagem')
+{
+  const order = async () => must(await sb.from('products').select('name').eq('category_id', cid.Pizzas).order('sort_order'), 'ordem').map((x) => x.name).join(',')
+  const handle = (n) => page.getByRole('button', { name: `Arrastar ${n} para mudar a ordem` })
+  const row = (n) => page.locator('li', { has: page.getByLabel(`Selecionar ${n}`, { exact: true }) })
+  // toque de verdade (eventos de toque do Chromium): segura na alça da Margherita e leva até a Portuguesa
+  const cdp = await ctx.newCDPSession(page)
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  await row('Portuguesa').scrollIntoViewIfNeeded()
+  const h = await handle('Margherita').boundingBox(); const t = await row('Portuguesa').boundingBox()
+  const [x0, y0, y1] = [h.x + h.width / 2, h.y + h.height / 2, t.y + t.height / 2]
+  await touch('touchStart', x0, y0)
+  for (let i = 1; i <= 12; i++) { await touch('touchMove', x0, y0 + (y1 - y0) * i / 12); await page.waitForTimeout(16) }
+  await page.waitForTimeout(150); await touch('touchEnd', x0, y1)
+  ok('toque na alça: Margherita vai para o topo (servidor)', await waitServer(async () => (await order()) === 'Margherita,Portuguesa,Calabresa'), await order())
+  // deslizar o dedo fora da alça rola a tela e não arrasta
+  await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(200)
+  const nameBox = await row('Calabresa').locator('p').first().boundingBox()
+  const before = await page.evaluate(() => window.scrollY)
+  await touch('touchStart', nameBox.x + 20, nameBox.y + 5)
+  for (let i = 1; i <= 8; i++) { await touch('touchMove', nameBox.x + 20, nameBox.y + 5 - i * 25); await page.waitForTimeout(16) }
+  await touch('touchEnd', nameBox.x + 20, nameBox.y - 195); await page.waitForTimeout(500)
+  const after = await page.evaluate(() => window.scrollY)
+  ok('deslizar sobre o produto rola a tela (sem arrastar)', after > before && (await order()) === 'Margherita,Portuguesa,Calabresa', `${before} → ${after} · ${await order()}`)
+  // teclado: Espaço pega, ↑ move, Espaço solta; Esc cancela
+  await handle('Calabresa').focus(); await page.keyboard.press('Space'); await page.waitForTimeout(150)
+  await page.keyboard.press('ArrowUp'); await page.waitForTimeout(250); await page.keyboard.press('Escape'); await page.waitForTimeout(300)
+  ok('teclado: Esc cancela sem gravar', (await order()) === 'Margherita,Portuguesa,Calabresa')
+  await handle('Calabresa').focus(); await page.keyboard.press('Space'); await page.waitForTimeout(150)
+  await page.keyboard.press('ArrowUp'); await page.waitForTimeout(250); await page.keyboard.press('ArrowUp'); await page.waitForTimeout(250); await page.keyboard.press('Space')
+  ok('teclado: Calabresa para o topo (servidor)', await waitServer(async () => (await order()) === 'Calabresa,Margherita,Portuguesa'), await order())
+  ok('anúncio em português ao soltar', (await page.locator('[role="status"][aria-live]').allInnerTexts()).join(' ').includes('Calabresa ficou na posição 1 de 3'))
+  ok('a ordem aparece na tela', (await row('Calabresa').evaluate((li) => [...li.parentElement.children].indexOf(li))) === 0)
+  await shot('04b-arrastado', true)
+}
 
 console.log('# Tamanhos (grupo pronto) e validação de adicionais')
 await page.getByRole('button', { name: 'Editar Calabresa' }).click()

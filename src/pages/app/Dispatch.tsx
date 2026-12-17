@@ -22,6 +22,7 @@ import {
   Table, Textarea, useToast,
 } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
+import { SortableList } from '@/components/ui/sortable'
 import { RUN_SELECT, toRun, type RunRow } from '@/components/DeliveryRuns'
 
 interface Courier { id: string; name: string; is_active: boolean; tenant_user_id: string | null }
@@ -160,11 +161,23 @@ function DispatchInner() {
   }
 
   async function move(r: Run, idx: number, dir: -1 | 1) {
-    const ids = r.stops.map((s) => s.order.id)
+    const ids = stopsOf(r).map((s) => s.order.id)
     const j = idx + dir
     if (j < 0 || j >= ids.length) return
     ;[ids[idx], ids[j]] = [ids[j], ids[idx]]
-    await act(`${r.id}:move`, () => supabase.rpc('delivery_run_reorder', { p_run: r.id, p_orders: ids }))
+    await reorderRun(r, ids)
+  }
+  // Ordem nova das paradas (arraste ou setas): aparece na hora e o servidor grava a lista inteira;
+  // depois da gravação vale de novo o que o servidor devolveu (se falhar, volta a ordem anterior).
+  const [runOrder, setRunOrder] = useState<Record<string, string[]>>({})
+  const stopsOf = (r: Run) => {
+    const o = runOrder[r.id]
+    return o ? [...r.stops].sort((a, b) => o.indexOf(a.order.id) - o.indexOf(b.order.id)) : r.stops
+  }
+  async function reorderRun(r: Run, ids: string[]) {
+    setRunOrder((m) => ({ ...m, [r.id]: ids }))
+    try { await act(`${r.id}:move`, () => supabase.rpc('delivery_run_reorder', { p_run: r.id, p_orders: ids })) }
+    finally { setRunOrder((m) => { const next = { ...m }; delete next[r.id]; return next }) }
   }
 
   async function removeStop(r: Run, s: RunStop) {
@@ -397,10 +410,13 @@ function DispatchInner() {
                   </header>
                   <p className="mt-1 text-xs text-stone-500">Montada às {hhmm(r.created_at)}{r.created_by ? ` por ${memberName(r.created_by)}` : ''} · a cobrar <span className="tabular">{money(tot.collect)}</span>
                     {tot.change > 0 ? <> · troco a levar <span className="tabular">{money(tot.change)}</span></> : null}</p>
-                  <ol className="mt-3 divide-y divide-stone-100">
-                    {r.stops.map((x, i) => (
-                      <li key={x.delivery_id} aria-label={`Parada ${x.position}: pedido #${x.order.number}`} className="flex flex-wrap items-center gap-2 py-2 text-sm">
-                        <span className="grid size-7 place-items-center rounded-full bg-stone-100 text-xs font-bold tabular">{x.position}</span>
+                  <SortableList as="ol" className="mt-3 divide-y divide-stone-100" items={stopsOf(r)} getId={(x) => x.delivery_id}
+                    itemName={(x) => `pedido #${x.order.number}`} disabled={!canManage || !!busy}
+                    onReorder={(next) => reorderRun(r, next.map((x) => x.order.id))}
+                    itemProps={(x, i) => ({ 'aria-label': `Parada ${runOrder[r.id] ? i + 1 : x.position}: pedido #${x.order.number}`, className: 'flex flex-wrap items-center gap-2 py-2 text-sm' })}>
+                    {(x, i, drag) => (<>
+                        {canManage && r.stops.length > 1 && drag.handle({ label: `Arrastar o pedido #${x.order.number} para mudar a ordem` })}
+                        <span className="grid size-7 place-items-center rounded-full bg-stone-100 text-xs font-bold tabular">{runOrder[r.id] ? i + 1 : x.position}</span>
                         <span className="min-w-36 flex-1"><span className="font-semibold tabular">#{x.order.number}</span> · {x.order.customer_name}
                           <span className="block text-xs text-stone-500">{stopAddress(x.order.address)}</span></span>
                         <Badge tone={x.checked ? 'green' : 'stone'}>{x.checked ? 'Conferido' : 'A conferir'}</Badge>
@@ -411,9 +427,8 @@ function DispatchInner() {
                             <IconButton label={`Tirar o pedido #${x.order.number} da saída`} icon={X} disabled={!!busy} onClick={() => removeStop(r, x)} />
                           </span>
                         )}
-                      </li>
-                    ))}
-                  </ol>
+                    </>)}
+                  </SortableList>
                   <footer className="mt-3 flex flex-wrap gap-2 border-t border-stone-100 pt-3">
                     {canManage && <Button disabled={!all || blocked(`${r.id}:dispatch`)} loading={busy === `${r.id}:dispatch`} onClick={() => storeDispatch(r)}
                       title={all ? undefined : 'O entregador precisa conferir todos os pacotes antes'}><CheckCircle2 className="size-4" aria-hidden />Despachar pela loja</Button>}
@@ -539,9 +554,12 @@ function DispatchInner() {
           {reviewOpen && <Alert tone="info">{courierName(review.courier)} já tem a {reviewOpen.run.code} em montagem ({plural(reviewOpen.run.stops.length, 'parada', 'paradas')}): os pedidos entram no fim dela.</Alert>}
           {reviewBlocked && <Alert tone="warning">{courierName(review.courier)} está com uma saída na rua. Pela configuração da loja, a próxima só é montada quando ela terminar.</Alert>}
           {reviewTotal > maxStops && <Alert tone="warning">Uma saída tem no máximo {maxStops} paradas (configuração da loja). Tire {reviewTotal - maxStops} da seleção.</Alert>}
-          <ol className="divide-y divide-stone-100 rounded-card border border-line" aria-label="Ordem das paradas">
-            {reviewOrders.map((o, i) => (
-              <li key={o.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+          <SortableList as="ol" className="divide-y divide-stone-100 rounded-card border border-line" label="Ordem das paradas"
+            items={reviewOrders} getId={(o) => o.id} itemName={(o) => `pedido #${o.number}`}
+            onReorder={(next) => setReview({ ...review, ids: next.map((o) => o.id) })}
+            itemProps={() => ({ className: 'flex flex-wrap items-center gap-2 px-3 py-2 text-sm' })}>
+            {(o, i, drag) => (<>
+                {reviewOrders.length > 1 && drag.handle({ label: `Arrastar o pedido #${o.number} para mudar a ordem` })}
                 <span className="grid size-7 place-items-center rounded-full bg-stone-100 text-xs font-bold tabular">{(reviewOpen?.run.stops.length ?? 0) + i + 1}</span>
                 <span className="min-w-36 flex-1"><span className="font-semibold tabular">#{o.number}</span> · {o.customer_name}
                   <span className="block text-xs text-stone-500">{stopAddress(o.address)}</span></span>
@@ -552,9 +570,8 @@ function DispatchInner() {
                   <IconButton label={`Descer o pedido #${o.number}`} icon={ArrowDown} disabled={i === reviewOrders.length - 1} onClick={() => setReview({ ...review, ids: swapAt(review.ids, i, i + 1) })} />
                   <IconButton label={`Tirar o pedido #${o.number} da revisão`} icon={X} onClick={() => setReview({ ...review, ids: review.ids.filter((x) => x !== o.id) })} />
                 </span>
-              </li>
-            ))}
-          </ol>
+            </>)}
+          </SortableList>
           {(() => {
             const tot = runTotals(reviewOrders.map((o, i) => ({ delivery_id: o.id, position: i + 1, status: 'assigned', checked: false, code: dispatchCode(o.number), order: o })))
             return <p className="text-sm">{plural(tot.stops, 'parada', 'paradas')} · a cobrar <span className="tabular font-semibold">{money(tot.collect)}</span>

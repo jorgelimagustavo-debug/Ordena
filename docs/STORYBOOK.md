@@ -90,7 +90,7 @@ export const Bloqueado: Story = {
 |---|---|
 | Introdução | visão geral e cobertura do pedido |
 | Fundamentos | a página interna `/app/<loja>/design-system`, sem alterações (cores, tipografia, raios, sombras, tokens noturnos) |
-| Kit de UI | Botões, Campos (Input, Textarea, Select, Checkbox, barra de pesquisa), Superfícies (Card, Badge, Stat, PageHeader, Table, paginação, ícones), Carregamento/vazio/erro (inclui `LoadError` com recarga em andamento e tempo limite, `StaleDataAlert` e o padrão de erro por seção das telas operacionais), Diálogos (Modal, Drawer, confirmAction), Menus e seleção (Menu, SegmentedControl), Avisos e notificações (Alert, toast) |
+| Kit de UI | Botões, Campos (Input, Textarea, Select, Checkbox, barra de pesquisa), Superfícies (Card, Badge, Stat, PageHeader, Table, paginação, ícones), Carregamento/vazio/erro (inclui `LoadError` com recarga em andamento e tempo limite, `StaleDataAlert` e o padrão de erro por seção das telas operacionais), Diálogos (Modal, Drawer, confirmAction), Arrastar (dnd kit: produtos da categoria, sem permissão, erro ao gravar, paradas da saída, revisão no modal), Menus e seleção (Menu, SegmentedControl), Avisos e notificações (Alert, toast) |
 | Estados obrigatórios | carregando, vazio, erro, sucesso e desativado × claro, escuro e noturno (3 visões completas + 15 individuais) |
 | Planos e permissões | liberado, carregando, bloqueado pelo plano, assinatura inativa, sem permissão, sem acesso à assinatura, limites (abaixo de 80%, ≥ 80%, 100%, ilimitado), ações P0402/P0403 com o modal real (abre sozinho), cada bloqueio nos 3 temas |
 | Navegação | `PanelShell` do estabelecimento e do MASTER, desktop e celular |
@@ -141,3 +141,11 @@ próximas etapas, sem mudar comportamento.
 - Comparação de pixels `main` × branch, todas as histórias que já existiam, em 1280 px e 390 px: **212/212 capturas idênticas** (inclusive os campos, que mudaram de estrutura).
 - Varredura das 111 histórias no Chromium: 0 erros, 0 avisos no console e 0 requisições externas.
 - Diálogos (comportamento + axe) **70/70** no branch (no `main`, 50/52: faltavam as 2 checagens de "fundo isolado"); histórias novas de estados e de erro de campo **32/32** (desktop e iPhone; axe sem violações; Esc devolve o foco a "Nova mesa").
+
+## Validação da camada 3: arrastar com dnd kit (17/12/2026)
+- 5 histórias novas em `Kit de UI/Arrastar (dnd kit)`: `Produtos da categoria`, `Sem permissão` (alças e setas desativadas), `Erro ao gravar` (volta à ordem anterior com aviso de erro), `Paradas da saída` e `Revisão no modal` ("Revisar saída (3)" abre o modal com a lista): **116 histórias**. Dados de exemplo só no Storybook; a ordem atual aparece em `data-testid="ordem"`.
+- O que conferir: arrastar pela alça (⋮⋮) com o mouse; no modo celular, tocar e arrastar a alça move o item, e deslizar no resto da linha rola a tela; pelo teclado, Tab até a alça, Espaço pega, ↑/↓ move, Espaço solta e Esc cancela (no modal, Esc com o item pego cancela o arraste e o modal continua aberto); o anúncio em português aparece para o leitor de tela; as setas continuam funcionando.
+- No Chromium (desktop e iPhone 13), `dnd-check` **38/38**: mouse, toque real (eventos de toque do Chromium), teclado, Esc, anúncio, setas, axe sem violações, sem permissão, erro revertendo, paradas e modal; 0 erros no console e 0 requisições externas.
+- Varredura das 116 histórias: 0 erros, 0 avisos e 0 requisições externas. Diálogos 70/70. Comparação de pixels com o `main` nas histórias que já existiam: **212/212 capturas idênticas**.
+- Achado durante os testes: no Chromium, o print de página inteira do Playwright desfaz a emulação de toque (`pointer: coarse`) do iPhone; medidas de alvo de toque devem ser feitas antes desse print.
+

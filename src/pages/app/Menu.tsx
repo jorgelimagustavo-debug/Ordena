@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { SortableList } from '@/components/ui/sortable'
 import { ArrowDown, ArrowUp, FileSpreadsheet, ImagePlus, Loader2, Pencil, Plus, Ruler, Trash2, X } from 'lucide-react'
 import { publicAssetUrl, supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
@@ -121,7 +122,11 @@ function MenuInner() {
   }
   async function moveProduct(categoryId: string | null, items: Product[], index: number, dir: -1 | 1) {
     const next = moveItem(items, index, dir)
-    if (!next || reordering) return
+    if (next) await reorderProducts(categoryId, next)
+  }
+  // Arraste (dnd kit) e setas chegam aqui: uma gravação só, com a lista inteira na ordem nova.
+  async function reorderProducts(categoryId: string | null, next: Product[]) {
+    if (reordering) return
     setReordering(true)
     const pos = new Map(next.map((p, i) => [p.id, (i + 1) * 10]))
     prods.setData((cur) => (cur ?? []).map((p) => (pos.has(p.id) ? { ...p, sort_order: pos.get(p.id)! } : p))
@@ -218,7 +223,7 @@ function MenuInner() {
       <PreparingNote published={readiness?.published ?? null} />
       {canEdit && !!prods.data?.length && (
         <p className="text-sm text-stone-600">Marque produtos para mudar vários de uma vez. <span className="text-stone-500">Desativar tira da loja
-          sem apagar; as setas mudam a ordem.{canSoldOut && ' "Esgotou" bloqueia o item só até o fim do dia.'}</span></p>
+          sem apagar; arraste pela alça ou use as setas para mudar a ordem.{canSoldOut && ' "Esgotou" bloqueia o item só até o fim do dia.'}</span></p>
       )}
       {[...realCats, { id: null, name: 'Sem categoria', description: null, sort_order: 999, is_active: true } as unknown as Category].map((c) => {
         const items = byCat(c.id)
@@ -238,11 +243,15 @@ function MenuInner() {
               <Button variant="ghost" aria-label={`Editar categoria ${c.name}`} onClick={() => setCat(c)}><Pencil className="size-4" /></Button>
               {t.can('products.delete') && <Button variant="ghost" aria-label={`Excluir categoria ${c.name}`} onClick={() => delCat(c)}><Trash2 className="size-4" /></Button>}</>}>
             {!items.length ? <p className="text-sm text-stone-500">Nenhum produto nesta categoria.</p> : (
-              <ul className="divide-y divide-stone-100">
-                {items.map((p, i) => (
-                  <li key={p.id} className={`-mx-2 flex items-center gap-2 rounded-control px-2 py-2.5 sm:gap-3 ${sel.has(p.id) ? 'bg-warning-50' : ''}`}>
-                    {canEdit && <input type="checkbox" className="size-5 shrink-0 accent-stone-900" checked={sel.has(p.id)}
-                      aria-label={`Selecionar ${p.name}`} onChange={(e) => toggle([p.id], e.target.checked)} />}
+              <SortableList className="divide-y divide-stone-100" items={items} getId={(p) => p.id} itemName={(p) => p.name}
+                disabled={!canEdit || reordering} onReorder={(next) => reorderProducts(c.id, next)}
+                itemProps={(p) => ({ className: `-mx-2 flex items-center gap-2 rounded-control px-2 py-2.5 sm:gap-3 ${sel.has(p.id) ? 'bg-warning-50' : ''}` })}>
+                {(p, i, drag) => (<>
+                    {/* no celular a alça fica em cima da caixa de seleção: a linha não perde largura para o nome do produto */}
+                    {canEdit && <span className="-ml-1 flex shrink-0 flex-col items-center sm:flex-row sm:gap-3">
+                      {items.length > 1 && drag.handle({ label: `Arrastar ${p.name} para mudar a ordem` })}
+                      <input type="checkbox" className="size-5 shrink-0 accent-stone-900" checked={sel.has(p.id)}
+                        aria-label={`Selecionar ${p.name}`} onChange={(e) => toggle([p.id], e.target.checked)} /></span>}
                     {p.image_path ? <img src={publicAssetUrl(p.image_path)!} alt="" className={`hidden size-12 shrink-0 rounded-control object-cover min-[400px]:block ${p.is_active ? '' : 'opacity-50 grayscale'}`} />
                       : <div className="hidden size-12 shrink-0 rounded-control bg-stone-100 min-[400px]:block" />}
                     <div className="min-w-0 flex-1"><p className={`line-clamp-2 break-words font-medium leading-snug ${p.is_active ? 'text-ink' : 'text-stone-500'}`}>{p.name}</p>
@@ -258,9 +267,8 @@ function MenuInner() {
                         onClick={() => moveProduct(c.id, items, i, 1)}><ArrowDown className="size-4" /></button></span>}
                     {canEdit && <Button variant="ghost" className="shrink-0 px-2" aria-label={`Editar ${p.name}`} onClick={() => openProduct(p)}><Pencil className="size-4" /></Button>}
                     {t.can('products.delete') && <Button variant="ghost" className="shrink-0 px-2" aria-label={`Excluir ${p.name}`} onClick={() => delProduct(p)}><Trash2 className="size-4" /></Button>}
-                  </li>
-                ))}
-              </ul>
+                </>)}
+              </SortableList>
             )}
           </Card>
         )
