@@ -18,6 +18,7 @@ import { loadSeen, markSeen, playAlert, REPEAT_MS, setSoundEnabled, soundEnabled
 import { m } from 'motion/react'
 import { rise } from '@/lib/motion'
 import { trackEvent } from '@/lib/analytics'
+import { signalBridge } from '@/lib/n8nBridge'
 
 interface Order { id: string; number: number; customer_name: string; customer_phone: string; fulfillment: string; address: Record<string, string> | null; zone_id: string | null
   subtotal: number; discount: number; delivery_fee: number; total: number; payment_method: string; payment_status: string; change_for: number | null
@@ -167,6 +168,7 @@ function OrdersInner() {
     })
     if (started && ok !== undefined) {
       if (!t.tenant.is_test) trackEvent('order_status_changed', { tenant_id: tid, from: o.status, to })
+      signalBridge({ type: 'order.status_changed', order_id: o.id }, t.tenant)
       if (frame && groups) {
         const printedOk = await printOrder({ ...o, status: to }, { frame, groups, silent: true })
         if (printedOk) toast('Pedido confirmado. Comanda enviada para impressão.')

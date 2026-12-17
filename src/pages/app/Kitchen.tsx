@@ -7,6 +7,7 @@ import { FULFILLMENT, ORDER_STATUS } from '@/lib/format'
 import { orderAge, type Urgency } from '@/lib/orderQueue'
 import { Badge, Button, cn, Empty, PageHeader, SkeletonList } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
+import { signalBridge } from '@/lib/n8nBridge'
 
 interface KOrder { id: string; number: number; status: string; fulfillment: string; notes: string | null; created_at: string
   customer_first_name: string; table_label?: string | null; items: { name: string; quantity: number; addons: { name: string }[]; notes: string | null }[] }
@@ -44,7 +45,9 @@ function KitchenInner() {
 
   const canUpdate = t.hasPermission('kitchen.update') || t.hasPermission('orders.edit')
   const move = async (o: KOrder, status: 'preparing' | 'ready') => {
-    await run(() => supabase.rpc('update_order_status', { p_order: o.id, p_status: status })); reload()
+    const ok = await run(() => supabase.rpc('update_order_status', { p_order: o.id, p_status: status }))
+    if (ok !== undefined) signalBridge({ type: 'order.status_changed', order_id: o.id }, t.tenant)
+    reload()
   }
   const orders = data ?? []
 

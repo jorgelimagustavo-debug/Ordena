@@ -9,6 +9,7 @@ import { parseEngineError } from '@/lib/errors'
 import { dateTime } from '@/lib/format'
 import { notify } from '@/lib/notify'
 import { trackEvent } from '@/lib/analytics'
+import { signalBridge } from '@/lib/n8nBridge'
 import { defaultRoleId, inviteErrorText, isValidEmail, pickerRoles, type AccessKind, type TeamRole } from '@/lib/team'
 import { Alert, Badge, Button, Card, cn, confirmAction, Empty, Field, Input, LoadError, Modal, PageHeader, PageSkeleton, Select, StaleDataAlert, Table, useToast } from '@/components/ui'
 import { FeatureGate, LimitMeter, LockedFeature, useAction } from '@/components/gates'
@@ -87,6 +88,7 @@ function Inner() {
     if (!res) return
     setAdded(res); setInvite(null)
     if (!t.tenant.is_test) trackEvent('team_member_added', { result: res.kind, role: res.baseRole, tenant_id: tid })
+    if (res.memberId) signalBridge({ type: 'staff.access_created', member_id: res.memberId }, t.tenant)
     members.reload(); t.reload()
   }
 

@@ -15,6 +15,7 @@ import { Button, buttonClass, cn, Field, Input, Modal, Select, Textarea } from '
 import { Logo, PoweredBy } from '@/components/Logo'
 import { LegalLinks } from '@/components/LegalLinks'
 import { trackEvent } from '@/lib/analytics'
+import { signalBridge } from '@/lib/n8nBridge'
 
 type AddonGroup = SfGroup
 type Product = SfProduct
@@ -718,6 +719,8 @@ function Checkout({ store, cart, setCart, onClose }: { store: Store; cart: CartL
       ? whatsappUrl(r.whatsapp_number, r.whatsapp_message) : null
     setCart([])
     // análise de uso: só o tipo do pedido (nada do cliente, itens ou valores); lojas de teste ficam de fora
+    // ponte n8n (desligada por padrão): só o token vai para a Edge Function, que monta o evento no servidor
+    signalBridge({ type: 'order.created', token: r.public_token }, store.tenant)
     if (!store.tenant.is_test) trackEvent('order_created', { tenant_id: store.tenant.id, fulfillment, payment_method: payment, items: items.length, coupon: !!appliedCoupon })
     // Guarda só neste navegador o atalho para o acompanhamento ("Pedidos neste aparelho"); nada vai para o servidor.
     addDeviceOrder({ token: r.public_token, number: r.number, store_slug: store.tenant.slug, store_name: store.tenant.name,

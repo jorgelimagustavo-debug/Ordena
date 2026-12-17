@@ -50,3 +50,4 @@ cada estabelecimento é o controlador dos dados de quem pede na sua loja.
 - **SMTP:** a política cita a Resend; o envio ainda está no Titan com erro 535. Migrar para a Resend (ou ajustar o texto).
 - **Consentimento de marketing no checkout** (caixa opcional, desmarcada) — recomendado; exige mudar `place_order`.
 - Menor: `add_member` revela a gerentes se um e-mail já tem conta.
+- **Automações (n8n), antes de ligar a ponte** (`docs/N8N.md`): citar o n8n (e onde ele roda) como operador na Política de Privacidade. A ponte envia só ids internos, slug da loja, tipo de entrega, forma de pagamento, contagem de itens, status, papel e datas: nenhum dado de cliente, de funcionário, valor ou token.
