@@ -40,6 +40,7 @@ const Inventory = lazy(() => import('@/pages/app/Inventory'))
 const Customers = lazy(() => import('@/pages/app/Customers'))
 const Crm = lazy(() => import('@/pages/app/crm'))
 const Financial = lazy(() => import('@/pages/app/Financial'))
+const Payables = lazy(() => import('@/pages/app/Payables'))
 const Reports = lazy(() => import('@/pages/app/Reports'))
 const ShiftSummary = lazy(() => import('@/pages/app/ShiftSummary'))
 const Insight = lazy(() => import('@/pages/app/Insight'))
@@ -165,6 +166,7 @@ export default function App() {
                   <Route path="clientes" element={<Customers />} />
                   <Route path="crm/*" element={<Crm />} />
                   <Route path="financeiro" element={<Financial />} />
+                  <Route path="contas-a-pagar" element={<Payables />} />
                   <Route path="relatorios" element={<Reports />} />
                   <Route path="analises" element={<Analytics />} />
                   <Route path="equipe" element={<Team />} />

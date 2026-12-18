@@ -4,7 +4,9 @@ import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { money } from '@/lib/format'
-import { Badge, ButtonLink, Card, LoadError, PageHeader, PageSkeleton, Stat } from '@/components/ui'
+import { Alert, Badge, ButtonLink, Card, LoadError, PageHeader, PageSkeleton, Stat } from '@/components/ui'
+import { usePayablesReminders } from '@/lib/payablesReminders'
+import { reminderText } from '@/lib/payables'
 import { LimitMeter } from '@/components/gates'
 import { NAV } from '@/components/AppShell'
 import { PreparingBanner } from '@/components/PreparingBanner'
@@ -40,6 +42,7 @@ export default function Dashboard() {
       <PageHeader title="Início" subtitle={<span className="inline-flex items-center gap-2">Loja {data.is_open ? <Badge tone="green">aberta</Badge> : <Badge tone="red">fechada</Badge>}</span>}
         actions={t.can('orders.view') && <ButtonLink variant="secondary" to={`/app/${t.tenant.slug}/resumo`}><ClipboardCheck className="size-4" aria-hidden />Resumo do dia e fechamento</ButtonLink>} />
       <PreparingBanner />
+      <PayablesBanner />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Pedidos hoje" value={data.today_orders} />
         <Stat label="Vendas hoje" value={money(data.today_sales)} hint="Pedidos não cancelados" />
@@ -70,6 +73,22 @@ export default function Dashboard() {
         </Card>
       </div>
     </div>
+  )
+}
+
+/** Lembrete do Contas a pagar no Início (contas que vencem hoje e atrasadas, inclusive pagamentos da equipe). */
+function PayablesBanner() {
+  const t = useTenant()
+  const { reminders: r } = usePayablesReminders()
+  const text = reminderText(r)
+  if (!r || !text) return null
+  const total = Number(r.today_amount) + Number(r.overdue_amount)
+  const team = r.payroll_today + r.payroll_overdue
+  return (
+    <Alert tone="warning" title="Contas a pagar"
+      action={<ButtonLink variant="secondary" to={`/app/${t.tenant.slug}/contas-a-pagar`}>Ver contas a pagar</ButtonLink>}>
+      {text}, somando {money(total)}.{team > 0 && ` Inclui ${team} ${team === 1 ? 'pagamento' : 'pagamentos'} da equipe.`}
+    </Alert>
   )
 }
 

@@ -2,11 +2,13 @@ import type { ComponentType } from 'react'
 import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { BarChart3, Bike, Boxes, ChefHat, ClipboardList, CreditCard, FlaskConical, Gift, HeartHandshake,
   LayoutDashboard, LogOut, MessageCircle, Package, Percent, Settings, ShieldCheck, Store, Tag, Rocket, TrendingUp, Users,
-  Wallet, ClipboardCheck, UtensilsCrossed, Route, Radar } from 'lucide-react'
+  Wallet, ClipboardCheck, UtensilsCrossed, Route, Radar, CalendarClock } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { useTenant } from '@/lib/tenant'
 import { PanelShell } from './PanelShell'
 import { Logo, LogoMark } from '@/components/Logo'
+import { PayablesReminderProvider, usePayablesReminders } from '@/lib/payablesReminders'
+import { pendingTotal, reminderText } from '@/lib/payables'
 
 export type NavGroup = 'Operação' | 'Cardápio' | 'Vendas & Clientes' | 'Financeiro & Relatórios' | 'Loja & Equipe'
 interface NavItem { to: string; label: string; icon: ComponentType<{ className?: string }>; perm: string; feature?: string; group?: NavGroup }
@@ -31,6 +33,7 @@ export const NAV: NavItem[] = [
   { to: 'crm', label: 'CONNECT CRM', icon: HeartHandshake, perm: 'crm.view', feature: 'crm', group: 'Vendas & Clientes' },
   { to: 'divulgacao', label: 'WhatsApp e divulgação', icon: MessageCircle, perm: 'settings.view', group: 'Vendas & Clientes' },
   { to: 'financeiro', label: 'Financeiro', icon: Wallet, perm: 'financial.view', feature: 'financial_management', group: 'Financeiro & Relatórios' },
+  { to: 'contas-a-pagar', label: 'Contas a pagar', icon: CalendarClock, perm: 'payables.view', feature: 'financial_management', group: 'Financeiro & Relatórios' },
   { to: 'relatorios', label: 'Relatórios', icon: BarChart3, perm: 'reports.view', group: 'Financeiro & Relatórios' },
   { to: 'analises', label: 'Análises', icon: TrendingUp, perm: 'analytics.view', feature: 'advanced_analytics', group: 'Financeiro & Relatórios' },
   { to: 'configurar', label: 'Configurar loja', icon: Rocket, perm: 'settings.edit', group: 'Loja & Equipe' },
@@ -42,13 +45,19 @@ export const NAV: NavItem[] = [
 const SHORTCUTS = ['', 'pedidos', 'cardapio', 'resumo', 'cozinha', 'minhas-entregas', 'mesas']
 
 export function AppShell() {
+  return <PayablesReminderProvider><Shell /></PayablesReminderProvider>
+}
+
+function Shell() {
   const t = useTenant()
+  const { reminders } = usePayablesReminders()
   const { ctx, session, signOut } = useAuth()
   const nav = useNavigate()
   const base = `/app/${t.tenant.slug}`
   // item aparece se o perfil tem a permissão; se o plano não libera, aparece com cadeado
   const items = NAV.filter((i) => t.hasPermission(i.perm)).map((i) => ({ ...i, to: i.to ? `${base}/${i.to}` : base, end: i.to === '',
-    locked: !!i.feature && !t.hasFeature(i.feature), key: i.to }))
+    locked: !!i.feature && !t.hasFeature(i.feature), key: i.to,
+    ...(i.to === 'contas-a-pagar' && pendingTotal(reminders) > 0 ? { badge: pendingTotal(reminders), badgeLabel: reminderText(reminders) } : {}) }))
   const groups = [{ items: items.filter((i) => !i.group) }, ...NAV_GROUPS.map((g) => ({ label: g, items: items.filter((i) => i.group === g) }))]
   const shortcuts = SHORTCUTS.map((k) => items.find((i) => i.key === k && !i.locked)).filter((i) => !!i)
   const role = `${t.tenant.role_name}${t.tenant.is_test ? ' · ambiente de teste' : ''}`

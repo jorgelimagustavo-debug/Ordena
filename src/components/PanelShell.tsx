@@ -12,7 +12,9 @@ import { Lock, Menu as MenuIcon, PanelLeftOpen } from 'lucide-react'
 import { cn, Drawer } from './ui'
 
 type Icon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
-export interface ShellItem { to: string; label: string; icon: Icon; end?: boolean; locked?: boolean }
+export interface ShellItem { to: string; label: string; icon: Icon; end?: boolean; locked?: boolean
+  /** número de pendências ao lado do item (ex.: contas a pagar de hoje e atrasadas); `badgeLabel` é o texto para leitores de tela */
+  badge?: number; badgeLabel?: string }
 export interface ShellGroup { label?: string; items: ShellItem[] }
 export interface ShellAction { label: string; icon: Icon; to?: string; href?: string; onClick?: () => void }
 
@@ -42,7 +44,7 @@ function NavList({ p, responsive, onNavigate }: { p: Props; responsive: boolean;
   const c = toneCls[p.tone ?? 'light']
   // no trilho (tablet) o texto some da tela, mas continua sendo o nome do link
   const label = responsive ? 'md:max-lg:sr-only' : ''
-  const itemCls = (active: boolean) => cn('flex items-center gap-2.5 rounded-control px-3 text-sm',
+  const itemCls = (active: boolean) => cn('relative flex items-center gap-2.5 rounded-control px-3 text-sm',
     responsive ? 'min-h-11 md:max-lg:justify-center md:max-lg:px-0 lg:min-h-9' : 'min-h-11', active ? c.active : c.item)
   const groups = p.groups.filter((g) => g.items.length)
   // a lista é longa: a página atual sempre aparece na barra lateral/gaveta (sem rolar a página)
@@ -68,6 +70,11 @@ function NavList({ p, responsive, onNavigate }: { p: Props; responsive: boolean;
                     <NavLink end={i.end} to={i.to} onClick={onNavigate} title={responsive ? i.label : undefined} className={({ isActive }) => itemCls(isActive)}>
                       <i.icon className="size-4 shrink-0" aria-hidden />
                       <span className={cn('flex-1', label)}>{i.label}</span>
+                      {!!i.badge && !i.locked && (
+                        <span className={cn('min-w-5 rounded-full bg-danger-600 px-1.5 text-center text-[11px] font-semibold leading-5 text-white tabular', responsive && 'md:max-lg:absolute md:max-lg:right-1 md:max-lg:top-0.5 md:max-lg:min-w-4 md:max-lg:px-1 md:max-lg:text-[10px] md:max-lg:leading-4')}>
+                          <span aria-hidden>{i.badge > 99 ? '99+' : i.badge}</span><span className="sr-only">{i.badgeLabel ?? `${i.badge} pendências`}</span>
+                        </span>
+                      )}
                       {i.locked && <Lock className={cn('size-3.5 opacity-60', responsive && 'md:max-lg:hidden')} aria-label="Recurso de outro plano" />}
                     </NavLink>
                   </li>

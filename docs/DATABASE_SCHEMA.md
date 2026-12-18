@@ -81,6 +81,23 @@ Migrations em `supabase/migrations` (aplicar em ordem). Testes em `supabase/test
   - privadas: `crm_phone`, `crm_phone_key`, `crm_period_stats`, `crm_valid_tiers`.
 - RLS: ativa nas duas tabelas novas desde a criação. Leitura com `crm.view`; escrita com `crm.campaigns` e `crm.settings`.
 
+## Contas a pagar (migração 0040, aditiva, local — ainda não aplicada em produção)
+- `payroll_payees`:
+  - colunas: `tenant_user_id` ou `courier_id` (no máximo um; únicos por loja), `name` (2 a 80), `job_title` (`courier`/`cook`/`attendant`/`manager`/`waiter`), `notes`, `is_active`;
+  - FKs compostas com `set null`.
+- `payable_rules`:
+  - colunas: `kind` (`expense`/`payroll`, com `payee_id` só em `payroll`), `category`, `description`, `supplier`, `amount`, `frequency` (`once`/`weekly`/`biweekly`/`monthly`/`yearly`), `day_of_month` (só mensal), `start_date`, `end_date`, `payment_method`, `notes`, `is_active`;
+  - `created_on`: dia em que a regra foi criada, no fuso da loja.
+- `payables`:
+  - colunas: uma linha por vencimento, `unique (rule_id, competence)`; `due_date`, `amount`, `is_adjusted`, `status` (`pending`/`paid`/`cancelled`), `paid_at`/`paid_by`, `payment_method`;
+  - `financial_transaction_id` aponta a despesa criada na baixa.
+- Permissões novas (recurso `financial_management`): `payables.view`, `payables.manage`, `payables.confirm`.
+- RPCs:
+  - `payables_overview`, `payables_reminders`, `payables_save_rule`, `payables_save_payee`, `payables_update_bill`, `payables_pay`, `payables_reopen`, `payables_cancel`;
+  - privadas: `tenant_today`, `payables_dates`, `payables_generate`, `payables_generate_all`, `payables_drop_future`, `payee_display_name`.
+- Tarefa pg_cron `ordena_payables_generate`, diária às 03:17 UTC, só quando o pg_cron existe.
+- RLS: ativa nas três tabelas desde a criação. Só leitura, com `payables.view`; escrita só pelas funções. Detalhes em `docs/ACCOUNTS_PAYABLE.md`.
+
 ## Programa de pontos (migração 0039, aditiva, em produção)
 - `loyalty_settings` (uma linha por loja): `enabled` (padrão false), `points_per_real` numeric(8,2) de 0 a 100, `min_order_value`, `enabled_at`, `updated_by`. Auditoria por gatilho.
 - `loyalty_rewards`:

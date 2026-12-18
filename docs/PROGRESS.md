@@ -1389,3 +1389,24 @@ Publicação dos e-mails, 18/12/2026:
 - **Retrato final.** Os 31 campos ficaram idênticos (`post-emails-final.json`): morge, `teste-basic-d2b941`, planos, preços, versões e direitos. PostHog e n8n desligados; ORDENA Insight liberado em todos os planos.
 - **Falta (proprietário):** Sender name "Ordena" e os 6 templates no painel do Supabase Auth, depois o teste real por "Recuperar senha" (guia em `docs/EMAILS.md`).
 
+
+## Contas a pagar (branch `feat/accounts-payable`), 18/12/2026 — local, não publicado
+- **O que mudou.** Tela nova **Financeiro & Relatórios › Contas a pagar** para todos os planos (BASIC, PRO e MASTER), pelo recurso `financial_management`, que já está nos três. Detalhes em `docs/ACCOUNTS_PAYABLE.md`.
+  - **Despesas recorrentes:** luz, água, aluguel, internet, gás, telefone, fornecedor, impostos, manutenção e outros, com repetição única, semanal, quinzenal, mensal ou anual. O banco gera os vencimentos dos próximos 60 dias, um por regra e competência (índice único), então nada se repete.
+  - **Equipe por cargo:** Entregador, Cozinheiro(a), Atendente, Gerente e Garçom. Garçom é só cargo de pagamento, sem papel de acesso novo.
+    - Quem recebe vem do membro ou do entregador já cadastrado, sem duplicar; só quem não tem cadastro entra pelo nome.
+    - Não guardamos documento nem dados bancários.
+  - **Baixa:** cria uma despesa confirmada em `financial_transactions`. **Reabrir** cancela essa despesa, sem apagar. Também é possível ajustar o valor do mês e cancelar uma conta.
+  - **Lembretes só no app:** número no menu, aviso no Início (com os pagamentos da equipe) e um aviso por dia, todos no fuso da loja. Sem e-mail ou WhatsApp; o n8n continua desligado.
+- **Banco.** Migração `0040` aditiva: 3 tabelas com RLS desde a criação (só leitura), 8 funções públicas e 6 privadas, 3 permissões `payables.*` (separadas de `financial.*`) e a tarefa diária `ordena_payables_generate` no pg_cron.
+  - Permissões dadas ao modelo do gerente e ao papel "gerente" das lojas existentes, menos a morge e as lojas `is_test` (como `teste-basic-d2b941`).
+  - `payables_reminders` é `stable` e vai por GET: navegar pelo painel não grava nada.
+- **Sem mudança** em planos, preços, versões, direitos, dependências, morge, `teste-basic-d2b941` ou funções e políticas existentes. O ORDENA Insight continua liberado em todos os planos; PostHog e n8n continuam desligados.
+- **Testes locais.**
+  - `test:db` ALL OK (1115 asserções, 87 novas); vitest 507/507 (13 novos); `tsc` limpo; ESLint com os mesmos 39 avisos.
+  - E2E novo `e2e-payables` 43/43 (rodado 3 vezes). Capturas em `ordena-backups/capturas-contas-a-pagar/`.
+- **Bateria completa (local, sem regressão).** Playwright 602/602; orders 48/48, dispatch 132/132, staff 49/49, routes 53/53; owner 38/39 (a falha conhecida "barra de hoje no gráfico"); nav 180/180, ui 70/70, menu 45/45; CRM 82/82.
+  - **Ajuste da primeira rodada:** a 1ª versão dos lembretes gerava contas a cada tela (POST), o que quebrou as checagens "nenhuma escrita" em 24 testes do Playwright e 7 do nav/ui. A geração saiu dos lembretes e ficou ao salvar a regra, ao abrir a tela e na rotina diária.
+  - A seção "Próximos vencimentos" passou a mostrar 60 dias, porque a próxima conta mensal pode cair em 31 dias. O resumo continua mostrando "Próximos 30 dias".
+- **Limpeza.** Lojas e contas de QA locais removidas (0 restantes).
+- **Antes de publicar:** aplicar a 0040 em produção (aditiva) e conferir que a morge e a `teste-basic-d2b941` ficam com 0 permissões `payables.*` e o gerente da morgr com 3.

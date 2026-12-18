@@ -61,6 +61,14 @@ estoque e cupom (com bloqueio de linha) no servidor.
   - exclusão pelo perfil com `erase_customer`.
 - **Pendência:** a autorização de marketing ainda é marcada pela equipe; não há opt-in na vitrine.
 
+## Contas a pagar
+- **Acesso:** recurso `financial_management` (todos os planos) e permissão `payables.*`, conferidos no banco por `private.require_can`. As funções são `security definer` com `search_path` vazio e sem acesso para `anon`.
+- **Sem escrita direta:** as 3 tabelas só têm política de leitura. A baixa e a reabertura gravam em `financial_transactions` pela função, com o autor (`created_by`/`paid_by`).
+- **Isolamento:** FKs compostas `(tenant_id, id)`. Regra, pessoa ou conta de outra loja é recusada (PT404/42501), o que está coberto no `test:db` e no E2E.
+- **Dados pessoais:** só o nome de quem recebe. Quando há vínculo, o nome vem do cadastro da equipe. Sem CPF, documento ou dados bancários.
+- **Baixa dupla:** a conta é travada (`for update`) antes de conferir a situação, e uma conta já paga é recusada.
+- **Auditoria:** `audit_row` em regras, pessoas e contas.
+
 ## Programa de pontos
 - **Acesso:** só com o recurso `crm` (PRO e MASTER) e a permissão da ação (`loyalty.*`), conferidos no banco por `private.require_can`. As funções são `security definer` com `search_path` vazio e sem acesso para `anon`.
 - **Sem escrita direta:** as tabelas só têm política de leitura. `authenticated` não tem INSERT, UPDATE nem DELETE; o E2E confirma que gravar direto no livro-razão é recusado.
