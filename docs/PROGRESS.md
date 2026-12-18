@@ -1138,3 +1138,74 @@ Publicação da Camada 4 (ponte n8n, desligada) e da limpeza do analytics, 18/12
 - Retrato final idêntico ao inicial nos 27 campos (37 migrações, RLS 52/52, morge, planos, direitos, 3 lojas, 4 contas, 0 contas de QA, 0 arquivos órfãos, `teste-basic-d2b941` inalterada).
 - PostHog e ponte n8n continuam desligados em produção. Antes de ligar qualquer um: Política de Privacidade e `docs/LGPD.md`.
 
+
+Publicação da Política de Privacidade e da LGPD para PostHog e n8n, 18/12/2026:
+- Branch `docs/lgpd-posthog-n8n`, commit `9dd8a34`, aprovado pelo proprietário. O texto inclui o prazo de 12 meses.
+- Arquivos alterados: `src/pages/Legal.tsx` (seções 2, 3, 4, 5, 6 e 8; Privacidade atualizada em 18/12, Termos em 8/12) e `docs/LGPD.md` (seção 5).
+- `main` (e `fase-h-wip`) avançaram por fast-forward de `fc83a8c` para `9dd8a34`. Deploy de produção `dpl_3eT8ufKMyAuqAGSEN65GRraQxyfL` READY.
+- A página publicada foi conferida e a varredura do bundle ficou limpa.
+- PostHog e a ponte n8n continuam **desligados**: sem `VITE_POSTHOG_KEY`, sem `VITE_N8N_BRIDGE`, sem `N8N_WEBHOOK_URL` e sem `N8N_WEBHOOK_SECRET`.
+
+ORDENA Insight (Radar da operação), 18/12/2026:
+- **Branch e escopo.** Branch `feat/ordena-insight`, a partir de `main` em `9dd8a34`. **Não publicado.**
+  - Sem tabela, migração, RPC, Edge Function, IA ou dependência nova.
+  - `supabase/` intocado: 37 migrações, RLS 52/52. Planos, `morge` (mantida expirada) e `teste-basic-d2b941` intocados.
+  - PostHog e n8n continuam desligados.
+  - Guia: `docs/INSIGHT.md`.
+- **O que faz.**
+  - Tela **ORDENA Insight** (`/app/:slug/insight`, menu Operação, exige `dashboard.view`), com:
+    - indicadores: pedidos atrasados, indisponíveis agora, cadastro incompleto e faturamento de hoje;
+    - alertas do Radar em 3 níveis: prioridade alta, atenção e sugestão;
+    - lista de pedidos atrasados, com "Abrir" (`/pedidos?pedido=<id>`, que abre a janela do pedido);
+    - produtos com atenção: sem preço, sem descrição, sem foto, esgotado hoje, sem estoque ou desativado; "Editar" (`/cardapio?produto=<id>`) aparece só com `products.edit`;
+    - resumo de hoje: recebidos, concluídos, faturamento registrado e mais vendido (só com 3 pedidos válidos ou mais).
+  - No Início, um cartão compacto "ORDENA Radar" mostra só os 3 primeiros alertas, sem repetir os números do dia.
+- **Mesmas regras de antes.** Não há regra de negócio nova:
+  - atraso: `orderTiming`/`estimateFor` da fila de Pedidos;
+  - faturamento: `summarize()` do Resumo do dia, que confere com `dashboard_summary`;
+  - preço: o que a vitrine mostra;
+  - estoque: só com o recurso `inventory_management`, como no servidor.
+- **Segurança.**
+  - Consultas filtradas por `tenant_id` e protegidas pela RLS existente.
+  - O bloco de pedidos exige `orders.view` e o de produtos exige `products.view`, as duas com o recurso do plano (`t.can`).
+  - Tempo real só em `orders` da própria loja.
+  - Um link `?pedido=` com id de outra loja não abre nada.
+- **Atualização sem recarregar.**
+  - Pedidos: Realtime, com espera de 0,8 s.
+  - Relógio: a cada 30 s.
+  - Produtos: a cada 60 s e ao voltar para a aba.
+  - Botão "Atualizar".
+- **Mudanças em telas existentes, só para os links diretos.**
+  - Pedidos: `?pedido=` abre a janela do pedido.
+  - Cardápio: `?produto=` abre a edição.
+  - Nas duas telas, o parâmetro sai da URL depois. Nada mais foi alterado.
+- **Testes.**
+  - Unitários:
+    - `radar.test.ts`: 15 testes;
+    - total: **446/446** (37 arquivos).
+  - Checagens:
+    - `typecheck`, `typecheck:stories` e `test:e2e:types` sem erros;
+    - lint com 0 erros e 39 avisos, igual ao `main`: nenhum aviso novo, conferido arquivo por arquivo;
+    - `build` e `build-storybook` concluídos; nova história "Telas/ORDENA Radar".
+  - Bundle (gzip):
+    - principal: 179,93 → 180,25 KB;
+    - Início: 1,47 → 1,76 KB;
+    - novos pedaços: `Insight` (3,33 KB) e `useRadar` (4,81 KB), carregados só no painel.
+  - E2E novo, `scripts/e2e-insight.mjs`: **43/43** no Supabase local. Cobre:
+    - indicadores e alertas;
+    - produto completo fora da lista;
+    - resumo conferido com o servidor;
+    - "Editar" e "Abrir";
+    - tempo real sem recarregar;
+    - atrasados só em aberto;
+    - cartão do Início;
+    - permissões: o perfil "só pedidos" não vê produtos; a cozinha não vê o menu nem a tela;
+    - isolamento: outra loja não vê nada, inclusive pelo banco e por link direto;
+    - 0 erros de JavaScript.
+  - Bateria local completa, com o build apontando para o Supabase local:
+    - Playwright: 42 aprovados, 6 pulados, **602/602**;
+    - `e2e-orders` **48/48**, `e2e-dispatch` **132/132**, `e2e-staff` **49/49**, `e2e-routes` **53/53**, `e2e-nav` **180/180**, `e2e-ui` **70/70**, `e2e-menu` **45/45**;
+    - `e2e-owner` com dados: 38/39, a falha local de sempre ("barra de hoje no gráfico", porque a loja QA local não tem vendas);
+    - lojas e contas QA locais removidas (0 restantes).
+  - **Nota:** `e2e-nav`, `e2e-ui` e `e2e-menu` leem só o `.env.local`, que aponta para produção. Na primeira tentativa local, eles tentaram entrar em produção com contas QA locais. O login foi recusado e nada foi gravado. A rodada válida usou cópias temporárias apontadas para o Supabase local, apagadas em seguida.
+- **Produção intocada:** `main` continua em `9dd8a34`.

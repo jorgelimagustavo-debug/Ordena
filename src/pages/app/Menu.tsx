@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { SortableList } from '@/components/ui/sortable'
 import { ArrowDown, ArrowUp, FileSpreadsheet, ImagePlus, Loader2, Pencil, Plus, Ruler, Trash2, X } from 'lucide-react'
 import { publicAssetUrl, supabase } from '@/lib/supabase'
@@ -161,6 +161,21 @@ function MenuInner() {
     } else setGroupsState('ready')
   }
   function closeProduct() { formSeq.current++; setProd(null); setUploading(false) }
+  // ?produto=<id> (link do ORDENA Insight): abre a edição do produto, só para quem pode editar
+  const [params, setParams] = useSearchParams()
+  const linked = params.get('produto')
+  useEffect(() => {
+    if (!linked || !prods.data) return
+    const hit = prods.data.find((p) => p.id === linked)
+    let alive = true
+    void Promise.resolve().then(() => {
+      if (!alive) return
+      if (hit && canEdit) void openProduct(hit)
+      setParams((p) => { p.delete('produto'); return p }, { replace: true })
+    })
+    return () => { alive = false }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- abre uma vez quando a lista chega
+  }, [linked, prods.data === null])
   async function saveProduct() {
     if (!prod?.name) return
     if (groupsState !== 'ready') return toast('Aguarde: os adicionais deste produto ainda não foram carregados.', 'error')

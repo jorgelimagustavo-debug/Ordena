@@ -42,6 +42,7 @@ const Crm = lazy(() => import('@/pages/app/Crm'))
 const Financial = lazy(() => import('@/pages/app/Financial'))
 const Reports = lazy(() => import('@/pages/app/Reports'))
 const ShiftSummary = lazy(() => import('@/pages/app/ShiftSummary'))
+const Insight = lazy(() => import('@/pages/app/Insight'))
 const Analytics = lazy(() => import('@/pages/app/Analytics'))
 const Team = lazy(() => import('@/pages/app/Team'))
 const SettingsPage = lazy(() => import('@/pages/app/Settings'))
@@ -149,6 +150,7 @@ export default function App() {
                   <Route index element={<Dashboard />} />
                   <Route path="pedidos" element={<Orders />} />
                   <Route path="resumo" element={<ShiftSummary />} />
+                  <Route path="insight" element={<Insight />} />
                   <Route path="cozinha" element={<Kitchen />} />
                   <Route path="mesas" element={<Tables />} />
                   <Route path="entregas" element={<Deliveries />} />

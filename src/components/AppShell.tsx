@@ -2,7 +2,7 @@ import type { ComponentType } from 'react'
 import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { BarChart3, Bike, Boxes, ChefHat, ClipboardList, CreditCard, FlaskConical, Gift, HeartHandshake,
   LayoutDashboard, LogOut, MessageCircle, Package, Percent, Settings, ShieldCheck, Store, Tag, Rocket, TrendingUp, Users,
-  Wallet, ClipboardCheck, UtensilsCrossed, Route } from 'lucide-react'
+  Wallet, ClipboardCheck, UtensilsCrossed, Route, Radar } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { useTenant } from '@/lib/tenant'
 import { PanelShell } from './PanelShell'
@@ -17,6 +17,7 @@ export const NAV: NavItem[] = [
   { to: 'pedidos', label: 'Pedidos', icon: ClipboardList, perm: 'orders.view', feature: 'order_management', group: 'Operação' },
   { to: 'mesas', label: 'Mesas', icon: UtensilsCrossed, perm: 'tables.view', feature: 'order_management', group: 'Operação' },
   { to: 'resumo', label: 'Resumo do dia', icon: ClipboardCheck, perm: 'orders.view', feature: 'order_management', group: 'Operação' },
+  { to: 'insight', label: 'ORDENA Insight', icon: Radar, perm: 'dashboard.view', group: 'Operação' },
   { to: 'cozinha', label: 'Cozinha', icon: ChefHat, perm: 'kitchen.view', feature: 'order_management', group: 'Operação' },
   { to: 'despacho', label: 'Central de Despacho', icon: Route, perm: 'deliveries.view', feature: 'delivery_management', group: 'Operação' },
   { to: 'entregas', label: 'Entregas', icon: Bike, perm: 'deliveries.view', feature: 'delivery_management', group: 'Operação' },

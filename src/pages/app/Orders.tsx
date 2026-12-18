@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
@@ -66,6 +67,21 @@ function OrdersInner() {
   const see = (ids: string[]) => { if (ids.length) setSeen(markSeen(tid, ids)) }
   const open = (o: Order) => { setSnap(o); setSelId(o.id); see([o.id]) }
   const close = () => { setSelId(null); setSnap(null) }
+  // ?pedido=<id> (link do ORDENA Insight): abre a janela do pedido. Fora da aba atual, busca só ele
+  // (a RLS e o filtro da loja valem do mesmo jeito); id desconhecido é ignorado.
+  const [params, setParams] = useSearchParams()
+  const linked = params.get('pedido')
+  useEffect(() => {
+    if (!linked || !data) return
+    const clear = () => setParams((p) => { p.delete('pedido'); return p }, { replace: true })
+    const hit = data.find((o) => o.id === linked)
+    let alive = true
+    const found: PromiseLike<{ data: unknown }> = hit ? Promise.resolve({ data: hit })
+      : supabase.from('orders').select('*, order_items(id, name, quantity, total, addons, notes)').eq('tenant_id', tid).eq('id', linked).maybeSingle()
+    void Promise.resolve(found).then(({ data: one }) => { if (!alive) return; if (one) open(one as Order); clear() })
+    return () => { alive = false }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- abre uma vez quando a lista chega
+  }, [linked, data === null])
   const can = (p: string) => t.hasPermission(p)
 
   // pendentes (qualquer aba): base do alerta de pedido novo

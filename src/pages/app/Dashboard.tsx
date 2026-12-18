@@ -8,6 +8,9 @@ import { Badge, ButtonLink, Card, LoadError, PageHeader, PageSkeleton, Stat } fr
 import { LimitMeter } from '@/components/gates'
 import { NAV } from '@/components/AppShell'
 import { PreparingBanner } from '@/components/PreparingBanner'
+import { AlertList } from '@/components/Radar'
+import { useRadar } from '@/lib/useRadar'
+import { Radar as RadarIcon } from 'lucide-react'
 
 interface Summary { today_orders: number; today_sales: number; today_received: number; pending_orders: number; in_progress: number
   is_open: boolean; last_7_days: { day: string; orders: number; sales: number }[] }
@@ -43,6 +46,7 @@ export default function Dashboard() {
         <Stat label="Recebido hoje" value={money(data.today_received)} hint="Pagamentos confirmados" />
         <Stat label="Aguardando confirmação" value={data.pending_orders} hint={`${data.in_progress} em andamento`} />
       </div>
+      <RadarCard />
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Vendas nos últimos 7 dias" className="lg:col-span-2">
           {data.last_7_days.every((d) => Number(d.sales) === 0) && <p className="mb-2 text-sm text-stone-500">Ainda não há vendas nesse período. Assim que os pedidos chegarem, o gráfico se preenche sozinho.</p>}
@@ -68,3 +72,20 @@ export default function Dashboard() {
     </div>
   )
 }
+
+/** ORDENA Radar no Início: só os alertas (os números do dia já estão nos cartões acima); detalhes no ORDENA Insight. */
+function RadarCard() {
+  const t = useTenant()
+  const r = useRadar({ day: false })
+  if (!r.canOrders && !r.canProducts) return null
+  const base = `/app/${t.tenant.slug}`
+  return (
+    <Card title={<span className="inline-flex items-center gap-2"><RadarIcon className="size-4 text-brand-600" aria-hidden />ORDENA Radar</span>}
+      actions={<Link to={`${base}/insight`} className="text-sm underline">Abrir o ORDENA Insight</Link>}>
+      {r.loading && !r.stamp ? <p className="text-sm text-stone-500">Conferindo pedidos e cardápio…</p>
+        : r.error && !r.stamp ? <p className="text-sm text-stone-600">Não foi possível carregar o Radar agora. <button type="button" className="underline" onClick={() => void r.reload()}>Tentar de novo</button></p>
+        : <AlertList alerts={r.alerts} base={base} limit={3} />}
+    </Card>
+  )
+}
+
