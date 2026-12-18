@@ -20,6 +20,7 @@ Menu **Vendas & Clientes › CONNECT CRM** (`/app/:slug/crm`). No BASIC, o item 
 | Campanhas | `crm/campanhas` | Nome, descrição, público, mensagem com variáveis, pré-visualização, cupom e status. Destinatários com envio manual e resultados. |
 | Aniversariantes | `crm/aniversariantes` | Hoje, próximos 7 dias ou mês; mensagem, cupom de aniversário e "Registrar contato". |
 | Clientes VIP | `crm/vip` | Categorias configuráveis (Bronze, Prata, Ouro e VIP no padrão) com contagem e valor. |
+| Pontos | `crm/pontos` | Programa de pontos: regra, prêmios e indicadores. Saldo e resgate ficam no perfil. Ver `LOYALTY_POINTS.md`. |
 | Relatórios | `crm/relatorios` | Indicadores do período com comparação, evolução de 12 meses (novos, compradores e receita) e base por segmento. |
 | Configurações | `crm/configuracoes` | Critérios de classificação e categorias VIP. |
 
@@ -138,5 +139,6 @@ O CRM usa a tabela `coupons` e a validação do checkout (`price_order`) sem nen
 - **Consentimento:** é registrado pela equipe; a vitrine ainda não pede. Próximo passo: opt-in no checkout.
 - **Cupom:** não fica preso ao cliente (ver Cupons).
 - **Duplicados:** são apontados, mas não há fusão automática.
+- **Pontos:** a seção nova (migração 0039) está descrita em `LOYALTY_POINTS.md`. O E2E do CRM passou a contar 10 seções na navegação.
 - **Volume:** o conjunto de dados vai até 10 mil clientes por loja (a tela avisa se passar disso).
 - **Envio:** manual, sem API oficial do WhatsApp.

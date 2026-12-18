@@ -46,6 +46,26 @@ export const Input = (p: ComponentProps<'input'>) => <input {...useFieldControl(
 export const Textarea = (p: ComponentProps<'textarea'>) => <textarea rows={3} {...useFieldControl(p)} className={cn(inputCls, p.className)} />
 export const Select = (p: ComponentProps<'select'>) => <select {...useFieldControl(p)} className={cn(inputCls, p.className)} />
 
+/** Chave liga/desliga (role="switch"): rótulo e descrição clicáveis, acessível por teclado. */
+export function Switch({ label, description, checked, onChange, disabled }:
+  { label: ReactNode; description?: ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  const id = useId()
+  return (
+    <div className={cn('flex items-start justify-between gap-4', disabled && 'opacity-60')}>
+      <div className="min-w-0">
+        <label htmlFor={id} className="text-sm font-medium text-ink">{label}</label>
+        {description && <p id={id + '-d'} className="mt-0.5 text-sm text-stone-500">{description}</p>}
+      </div>
+      <button id={id} type="button" role="switch" aria-checked={checked} aria-describedby={description ? id + '-d' : undefined} disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={cn('relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-150 disabled:cursor-not-allowed',
+          checked ? 'border-ink bg-ink' : 'border-stone-300 bg-stone-200')}>
+        <span aria-hidden className={cn('inline-block size-5 rounded-full bg-white shadow transition-transform duration-150', checked ? 'translate-x-6' : 'translate-x-1')} />
+      </button>
+    </div>
+  )
+}
+
 export function Checkbox({ label, checked, onChange, disabled }: { label: ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <label className={cn('flex min-h-8 items-center gap-2 text-sm pointer-coarse:min-h-11', disabled && 'opacity-60')}>

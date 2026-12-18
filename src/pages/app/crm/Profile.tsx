@@ -14,6 +14,7 @@ import { useCrm } from './context'
 import { ContactButton, Insufficient, SegmentBadges } from './parts'
 import { CustomerEditor, toEdit } from './Customers'
 import { GrantCoupon } from './Coupons'
+import { LoyaltyProfileCard } from './LoyaltyProfile'
 
 interface Profile {
   customer: { id: string; notes: string | null; created_at: string; marketing_consent: boolean }
@@ -117,6 +118,7 @@ export default function Profile() {
             </div>
           )}
         </Card>
+        <LoyaltyProfileCard c={c} onChanged={refresh} />
         <Card title="Cupons">
           {!d.coupons_granted.length && !d.orders?.some((o) => o.coupon_code) ? <p className="text-sm text-stone-500">Nenhum cupom atribuído ou usado.</p> : (
             <ul className="space-y-1.5 text-sm" data-testid="crm-profile-coupons">

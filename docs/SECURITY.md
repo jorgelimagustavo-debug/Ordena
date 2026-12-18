@@ -60,3 +60,12 @@ estoque e cupom (com bloqueio de linha) no servidor.
   - mensagens de marketing só para quem autorizou (`marketing_consent`), e o texto das conversas não é guardado;
   - exclusão pelo perfil com `erase_customer`.
 - **Pendência:** a autorização de marketing ainda é marcada pela equipe; não há opt-in na vitrine.
+
+## Programa de pontos
+- **Acesso:** só com o recurso `crm` (PRO e MASTER) e a permissão da ação (`loyalty.*`), conferidos no banco por `private.require_can`. As funções são `security definer` com `search_path` vazio e sem acesso para `anon`.
+- **Sem escrita direta:** as tabelas só têm política de leitura. `authenticated` não tem INSERT, UPDATE nem DELETE; o E2E confirma que gravar direto no livro-razão é recusado.
+- **Saldo:** o resgate trava o cliente antes de conferir o saldo, o que impede gastar o mesmo saldo duas vezes. O ajuste não deixa o saldo negativo.
+- **Cupom:** uso único, com validade e pedido mínimo do prêmio. Desfazer o resgate desativa o cupom, e não é possível desfazer depois que ele foi usado.
+- **Isolamento:** FKs compostas `(tenant_id, id)`. O E2E chama as funções com ids de outra loja e confirma a recusa.
+- **Auditoria:** a regra e os prêmios têm `audit_row`. Cada lançamento guarda o autor.
+- **Pendência:** o código do cupom não fica preso ao cliente.

@@ -66,7 +66,7 @@ Migrations em `supabase/migrations` (aplicar em ordem). Testes em `supabase/test
   - gatilho `orders_run_recheck`.
   Ver `DESPACHO_EM_LOTE.md`.
 
-## CONNECT CRM (migração 0038, aditiva; só local até aprovação)
+## CONNECT CRM (migração 0038, aditiva, em produção)
 - `customers.birth_date` (opcional, ≥ 1900-01-01).
 - `crm_campaigns`:
   - colunas: `name`, `description`, `audience` (11 públicos), `audience_params` jsonb, `message` (até 1000), `coupon_id` (FK composta, `set null`), `status` (`draft`/`active`/`finished`/`archived`), `created_by`;
@@ -80,3 +80,19 @@ Migrations em `supabase/migrations` (aplicar em ordem). Testes em `supabase/test
   - `crm_dataset`, `crm_period`, `crm_customer_profile`, `crm_product_buyers`, `crm_campaign_results`, `crm_save_customer`, `crm_log_export`;
   - privadas: `crm_phone`, `crm_phone_key`, `crm_period_stats`, `crm_valid_tiers`.
 - RLS: ativa nas duas tabelas novas desde a criação. Leitura com `crm.view`; escrita com `crm.campaigns` e `crm.settings`.
+
+## Programa de pontos (migração 0039, aditiva; só local até aprovação)
+- `loyalty_settings` (uma linha por loja): `enabled` (padrão false), `points_per_real` numeric(8,2) de 0 a 100, `min_order_value`, `enabled_at`, `updated_by`. Auditoria por gatilho.
+- `loyalty_rewards`:
+  - colunas: `name` (2 a 60), `description` (até 200), `cost_points` (1 a 1.000.000), `kind` (`fixed`/`percent`/`free_delivery`/`gift`), `value`, `min_order_value`, `valid_days` (1 a 365), `is_active`, `sort_order`;
+  - auditoria por gatilho.
+- `loyalty_ledger`:
+  - colunas: `kind` (`earn`/`reverse`/`redeem`/`refund`/`adjust`), `points` (≠ 0, sinal conferido pelo tipo), `order_id`, `reward_id`, `coupon_id`, `redemption_id`, `reward_name`, `note`, `created_by`;
+  - FKs compostas `(tenant_id, …)`: cliente em cascata, demais `set null`;
+  - índices únicos parciais: um `earn` e um `reverse` por pedido, um `refund` por resgate.
+- Gatilho `orders_loyalty` (AFTER UPDATE OF status em `orders`): credita ao virar `delivered` e estorna ao sair.
+- Permissões novas (recurso `crm`): `loyalty.view`, `loyalty.redeem`, `loyalty.manage`, `loyalty.adjust`.
+- RPCs:
+  - `loyalty_overview`, `loyalty_save_settings`, `loyalty_save_reward`, `loyalty_customer`, `loyalty_redeem`, `loyalty_cancel_redemption`, `loyalty_adjust`;
+  - privadas: `loyalty_points_for`, `loyalty_balance`, `loyalty_on_order_status`.
+- RLS: ativa nas três tabelas desde a criação. Só leitura, com `loyalty.view`; escrita só pelas funções.

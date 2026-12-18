@@ -14,11 +14,12 @@ import Campaigns, { CampaignDetail, NewCampaign } from './Campaigns'
 import Birthdays from './Birthdays'
 import Reports from './Reports'
 import Settings from './Settings'
+import Loyalty from './Loyalty'
 
 const SECTIONS = [
   { to: '', label: 'Visão geral', end: true }, { to: 'clientes', label: 'Clientes' }, { to: 'segmentos', label: 'Segmentos' },
   { to: 'recuperacao', label: 'Recuperação' }, { to: 'campanhas', label: 'Campanhas' }, { to: 'aniversariantes', label: 'Aniversariantes' },
-  { to: 'vip', label: 'Clientes VIP' }, { to: 'relatorios', label: 'Relatórios' }, { to: 'configuracoes', label: 'Configurações' },
+  { to: 'vip', label: 'Clientes VIP' }, { to: 'pontos', label: 'Pontos' }, { to: 'relatorios', label: 'Relatórios' }, { to: 'configuracoes', label: 'Configurações' },
 ]
 
 export default function ConnectCrm() {
@@ -68,6 +69,7 @@ function Body() {
         <Route path="campanhas/:id" element={<CampaignDetail />} />
         <Route path="aniversariantes" element={<Birthdays />} />
         <Route path="vip" element={<Vip />} />
+        <Route path="pontos" element={<Loyalty />} />
         <Route path="relatorios" element={<Reports />} />
         <Route path="configuracoes" element={<Settings />} />
         <Route path="*" element={<Alert tone="warning">Seção não encontrada.</Alert>} />

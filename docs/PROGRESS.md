@@ -1330,3 +1330,17 @@ Publicação do Som de novo pedido, 18/12/2026:
   - planos, preços, versões e direitos;
   - 3 lojas, 4 contas, 0 contas de QA.
 - **Mantido.** PostHog e a ponte n8n continuam desligados, sem chaves novas. O ORDENA Insight continua liberado em todos os planos.
+
+## Programa de pontos (branch `feat/loyalty-points`), 18/12/2026 — local, não publicado
+- **O que mudou.** O CONNECT CRM ganhou a seção **Pontos**, o card de pontos no perfil do cliente e um card em Configurações. Detalhes em `docs/LOYALTY_POINTS.md`.
+  - Pedido entregue rende pontos (regra da loja: pontos por R$ 1 e pedido mínimo), sem duplicar, com estorno se deixar de ser entregue.
+  - Resgate por cupom de uso único `PTS-` (desconto em R$, em % ou entrega grátis) ou brinde no balcão. Desfazer resgate e ajuste manual com motivo.
+  - Só PRO e MASTER, pelo recurso `crm`. Começa desligado em cada loja.
+- **Banco.** Migração `0039` aditiva: 3 tabelas com RLS desde a criação (só leitura), gatilho em `orders`, 7 funções públicas e 4 permissões `loyalty.*`.
+  - Permissões dadas ao modelo do gerente e ao papel "gerente" das lojas existentes, menos a morge e as lojas `is_test` (como `teste-basic-d2b941`).
+  - **Desvio do plano:** o atendente não recebeu `loyalty.view`/`loyalty.redeem`, porque não tem `crm.view` e não chega ao CRM.
+- **Sem mudança** em planos, preços, versões, direitos, dependências, morge ou funções e políticas existentes. PostHog e n8n continuam desligados.
+- **Testes locais.**
+  - `test:db` ALL OK (1028 asserções, 80 novas); vitest 489/489 (10 novos); `tsc` limpo; ESLint com os mesmos 39 avisos.
+  - E2E novo `e2e-loyalty` 35/35. E2E do CRM 82/82 (agora conta 10 seções).
+- **Limites da v1:** sem vitrine, sem crédito retroativo, pontos não expiram, cupom não fica preso ao cliente.
