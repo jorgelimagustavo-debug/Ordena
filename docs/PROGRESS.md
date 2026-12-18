@@ -1371,3 +1371,13 @@ Publicação do Programa de pontos, 18/12/2026:
 - **Retrato final.** morge (expirada), `teste-basic-d2b941`, planos, preços, versões e direitos idênticos; 3 lojas, 4 contas, 0 contas de QA. Salvo em `post-pontos-final.json`.
 - **Mantido.** PostHog e a ponte n8n continuam desligados, sem chaves novas. O ORDENA Insight continua liberado em todos os planos.
 
+## E-mails em português com a logo (branch `feat/emails-ptbr`), 18/12/2026 — local, não publicado
+- **Levantamento.** Os e-mails vêm só do Supabase Auth: confirmação de cadastro, convite da equipe (`staff-invite`) e redefinição de senha, mais link de acesso, troca de e-mail e reautenticação, que o app não usa hoje. Não havia template no repositório; os textos e o nome do remetente ficam no painel. Nenhuma grafia "Odena"/"Rezend" no código: o nome antigo está no **Sender name** do SMTP, no painel.
+- **O que mudou.** Detalhes e guia do painel em `docs/EMAILS.md`.
+  - 6 templates em português do Brasil, assinatura "Equipe Ordena", gerados de `src/lib/emailTemplates.ts` em `supabase/templates/` e ligados ao Supabase local no `config.toml`.
+  - Logo oficial em PNG: `public/email/ordena-logo-email.png` (320×71, exibida em 160×35, com `alt`), publicada em `https://ordenaapp.com.br/email/ordena-logo-email.png`.
+  - Remetente "Ordena" e templates de produção: passo do proprietário no painel, conforme o guia.
+- **Sem mudança** em banco, migrações, planos, preços, morge, `teste-basic-d2b941` ou código do app.
+- **Testes locais.** vitest 494/494 (5 novos), `tsc` limpo, ESLint com os mesmos 39 avisos, build com a logo em `dist/email/`, `test:db` ALL OK. E2E novo `e2e-emails` 55/55 (os 6 e-mails disparados pelo Auth local e lidos no Mailpit), com as contas de teste apagadas.
+- **Pendente:** depois de publicar e colar os templates, fazer o teste real de entrega (o SMTP já registrou erro 535 no Titan).
+
