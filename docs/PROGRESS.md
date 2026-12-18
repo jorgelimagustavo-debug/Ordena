@@ -1310,3 +1310,23 @@ Publicação do CONNECT CRM, 18/12/2026:
   - owner 38/39 (a falha conhecida "barra de hoje no gráfico").
   - nav 180/180, ui 70/70, menu 45/45.
 - **Limpeza.** Lojas e contas de QA locais removidas (0 restantes).
+
+Publicação do Som de novo pedido, 18/12/2026:
+- **Pré-checagem.**
+  - Retrato do banco em 31 campos: 38 migrações (última `20261218030134`), RLS 54/54, 117 políticas.
+  - Backup em `pre-som-e56dbea.bundle` e `pre-som-baseline.json` (fora do repositório).
+  - Vercel só com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
+  - Nenhum arquivo de `supabase/` mudou entre `e56dbea` e `bf707f9`.
+- **Publicação.** `main` e `fase-h-wip` avançaram por fast-forward de `e56dbea` para `bf707f9`. Deploy `dpl_DPns1KNsR4xAmuBpXYqBaNy3WxrM` READY, servindo www.ordenaapp.com.br.
+- **Checagem em produção, só leitura.** Nenhum dado gravado, nenhuma loja ou conta de QA criada.
+  - Bundle: 104 arquivos, com o pedaço `OrderSound` presente (o bloco é carregado por Pedidos e Configurações).
+    - 0 ocorrências de SHA, mensagem do commit, repositório, `VITE_VERCEL`, `N8N_*`, `n8n-bridge`, `phc_` e `service_role`.
+    - `posthog` só no carregador sob demanda; `sb_secret` só na checagem de prefixo do supabase-js; `n8nBridge` com 32 bytes, sem efeito.
+  - Navegador (7 páginas, computador e celular): só `ordenaapp.com.br` e o Supabase do projeto, 0 erros de JavaScript.
+    - `/app/morge/pedidos` e `/app/morge/configuracoes` sem login vão para `/entrar` sem nenhuma consulta ao banco.
+    - As 2 "chamadas da ponte" são o download do arquivo estático `n8nBridge` de 32 bytes, que não faz nada.
+- **Retrato final.** Os 31 campos ficaram idênticos aos de antes:
+  - morge (expirada) e `teste-basic-d2b941`;
+  - planos, preços, versões e direitos;
+  - 3 lojas, 4 contas, 0 contas de QA.
+- **Mantido.** PostHog e a ponte n8n continuam desligados, sem chaves novas. O ORDENA Insight continua liberado em todos os planos.
