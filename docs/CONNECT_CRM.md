@@ -95,7 +95,7 @@ O CRM usa a tabela `coupons` e a validação do checkout (`price_order`) sem nen
 - **Permissões que já existiam:**
   - `customers.view/create/edit` controlam ver, cadastrar e editar clientes;
   - `coupons.manage` controla criar cupons.
-- **Gerentes:** as quatro novas foram incluídas no modelo do gerente e nos papéis "gerente" das lojas existentes, menos a morge.
+- **Gerentes:** as quatro novas foram incluídas no modelo do gerente (lojas novas) e nos papéis "gerente" das lojas reais existentes, menos a morge. Lojas de teste (`is_test`) não são alteradas.
 - **Proprietário:** tem todas.
 - **Atendente:** continua sem acesso ao CRM.
 

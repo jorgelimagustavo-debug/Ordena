@@ -120,7 +120,8 @@ insert into public.role_templates(base_role, permission_key) values
   ('manager', 'crm.history'), ('manager', 'crm.campaigns'), ('manager', 'crm.settings'), ('manager', 'crm.export')
 on conflict do nothing;
 
--- Lojas existentes: o papel de sistema "gerente" recebe as mesmas 4 (só inclusões). A loja morge fica de fora.
+-- Lojas existentes: o papel de sistema "gerente" recebe as mesmas 4 (só inclusões). A loja morge e as lojas de
+-- teste (is_test) ficam de fora; lojas novas recebem pelo modelo do gerente.
 insert into public.role_permissions(role_id, tenant_id, permission_key)
 select r.id, r.tenant_id, rt.permission_key
   from public.roles r
@@ -128,7 +129,7 @@ select r.id, r.tenant_id, rt.permission_key
   join public.role_templates rt on rt.base_role = r.base_role
    and rt.permission_key in ('crm.history', 'crm.campaigns', 'crm.settings', 'crm.export')
  where r.is_system and r.key = 'manager' and r.base_role = 'manager'
-   and t.id <> '2ea6de69-6406-473a-b9bf-fef3956b01e7' and t.slug <> 'morge'
+   and t.id <> '2ea6de69-6406-473a-b9bf-fef3956b01e7' and t.slug <> 'morge' and not t.is_test
 on conflict do nothing;
 
 -- 6. RLS --------------------------------------------------------------------------------------
