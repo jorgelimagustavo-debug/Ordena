@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
@@ -15,7 +15,8 @@ import { dispatchLink } from '@/lib/dispatchCode'
 import { addressLine, changeToBring, estimateFor, hasNotes, itemsSummary, nextActions, orderTiming, primaryAction, queueTitle, sortQueue, unseenPending,
   type NextAction, type OrderTiming, type Urgency } from '@/lib/orderQueue'
 import { PauseBanner, PauseButton, useStorePause } from '@/components/StorePause'
-import { loadSeen, markSeen, playAlert, REPEAT_MS, setSoundEnabled, soundEnabled, soundUnlocked, unlockSound } from '@/lib/newOrderAlert'
+import { alertTick, loadSeen, markSeen, newTabId, soundUnlocked, unlockSound, type AnnounceLog } from '@/lib/newOrderAlert'
+import { OrderSoundFields, useSoundPrefs } from '@/components/OrderSound'
 import { m } from 'motion/react'
 import { rise } from '@/lib/motion'
 import { trackEvent } from '@/lib/analytics'
@@ -118,7 +119,9 @@ function OrdersInner() {
   // Alerta insistente: pedido novo (pendente e ainda não aberto neste aparelho) repete o aviso até ser aberto.
   const unseen = useMemo(() => unseenPending(pendingRows ?? [], new Set(seen)), [pendingRows, seen])
   const pause = useStorePause()
-  const [soundOn, setSoundOn] = useState(soundEnabled)
+  const prefs = useSoundPrefs()
+  const soundOn = prefs.repeat !== 'off'
+  const [soundOpen, setSoundOpen] = useState(false)
   const [unlocked, setUnlocked] = useState(soundUnlocked)
   useEffect(() => {
     // o navegador só libera som após um gesto: o primeiro clique/toque/tecla na página já libera
@@ -127,17 +130,21 @@ function OrdersInner() {
     window.addEventListener('pointerdown', go); window.addEventListener('keydown', go)
     return () => { window.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go) }
   }, [])
+  // Aviso sonoro sem duplicar: cada pedido novo toca conforme a repetição escolhida (ver alertTick/decideAlert).
+  // Recargas do tempo real, pedido que sai da lista e outras abas não tocam de novo.
+  const [tab_] = useState(newTabId)
+  const localLog = useRef<{ log: AnnounceLog }>({ log: {} })
   const unseenKey = unseen.join(',')
+  const pendingReady = pendingRows !== null
   useEffect(() => {
-    if (!unseen.length || !soundOn) return
-    playAlert()
-    const i = setInterval(playAlert, REPEAT_MS)
+    if (!pendingReady || !soundOn || !unseen.length) return
+    const tick = () => { alertTick({ tenantId: tid, tab: tab_, unseen, prefs, now: Date.now(), local: localLog.current }) }
+    tick()
+    const i = setInterval(tick, 1000)
     return () => clearInterval(i)
-    // toca de novo na hora quando chega outro pedido novo (a lista muda)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unseenKey, soundOn, unlocked])
+  }, [unseenKey, pendingReady, soundOn, prefs.tone, prefs.repeat, unlocked, tid, tab_])
   // pedidos que saíram de "pendente" (confirmados em outro aparelho, cancelados) não contam mais; nada a gravar
-  const toggleSound = () => { const v = !soundOn; setSoundEnabled(v); setSoundOn(v); if (v) void unlockSound().then(setUnlocked) }
 
   useEffect(() => {
     if (pendingCount !== null || unseen.length) document.title = queueTitle(pendingCount ?? 0, unseen.length)
@@ -216,9 +223,9 @@ function OrdersInner() {
         : 'Atualiza em tempo real'}
         actions={<>
           <PauseButton state={pause} />
-          <Button variant="secondary" className="px-2.5" onClick={toggleSound} aria-pressed={soundOn}
-            aria-label={soundOn ? 'Som do alerta de pedido novo: ligado' : 'Som do alerta de pedido novo: desligado'}
-            title={soundOn ? 'Som do alerta ligado neste aparelho (toque para desligar)' : 'Som do alerta desligado neste aparelho (toque para ligar)'}>
+          <Button variant="secondary" className="px-2.5" onClick={() => setSoundOpen(true)} aria-haspopup="dialog"
+            aria-label={soundOn ? 'Som de novo pedido: ligado' : 'Som de novo pedido: desligado'}
+            title={soundOn ? 'Som de novo pedido ligado neste aparelho (toque para ajustar)' : 'Som de novo pedido desligado neste aparelho (toque para ajustar)'}>
             {soundOn ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}</Button>
           <div className="inline-flex rounded-control border border-stone-300 bg-white p-1 text-sm" role="group" aria-label="Lista de pedidos">
             {(['open', 'done'] as const).map((k) => <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k}
@@ -227,12 +234,18 @@ function OrdersInner() {
           {t.can('orders.create') && <Button onClick={() => setManual(true)}>Novo pedido</Button>}
         </>} />
       <PauseBanner state={pause} />
+      <Modal open={soundOpen} onClose={() => setSoundOpen(false)} title="Som de novo pedido">
+        <p className="mb-3 text-sm text-stone-600">Toca um alarme no painel quando entra pedido novo, com o painel aberto.</p>
+        <OrderSoundFields onUnlocked={setUnlocked} />
+      </Modal>
       {unseen.length > 0 && (
         <div role="status" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-warning-200 bg-warning-50 px-3 py-2.5 text-sm text-warning-950">
           <BellRing className="size-5 shrink-0 text-warning-700 motion-safe:animate-pulse" aria-hidden />
           <span className="min-w-0 flex-1 basis-48 font-medium">{unseen.length === 1 ? '1 pedido novo ainda não aberto' : `${unseen.length} pedidos novos ainda não abertos`}
             <span className="block text-xs font-normal text-warning-900">{!soundOn ? 'Som do alerta desligado neste aparelho.'
-              : unlocked ? 'O aviso sonoro repete até você abrir o pedido.' : 'O navegador bloqueou o som: toque em "Ativar som".'}</span></span>
+              : !unlocked ? 'O navegador bloqueou o som: toque em "Ativar som".'
+              : prefs.repeat === 'until' ? 'O aviso sonoro repete até você abrir o pedido.'
+              : prefs.repeat === '1' ? 'O aviso sonoro toca 1 vez por pedido novo.' : `O aviso sonoro toca ${prefs.repeat} vezes por pedido novo.`}</span></span>
           <span className="flex flex-wrap gap-2">
             {soundOn && !unlocked && <Button variant="secondary" className="px-3 py-1.5" onClick={() => void unlockSound().then(setUnlocked)}><Volume2 className="size-4" aria-hidden />Ativar som</Button>}
             {tab === 'open'

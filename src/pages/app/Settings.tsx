@@ -8,6 +8,7 @@ import { Button, Card, Checkbox, Field, Input, LoadError, PageHeader, PageSkelet
 import { FeatureGate, useAction } from '@/components/gates'
 import { uploadImage } from './Menu'
 import { SEGMENTS, type Segment } from '@/lib/welcome'
+import { OrderSoundCard } from '@/components/OrderSound'
 import { preparePrintFrame, printHtml, usePrintSettings } from '@/lib/printing'
 import { PAPERS, testPageHtml, type Paper, type PrintSettings } from '@/lib/ticket'
 import { isValidBrWhatsapp, whatsappDigits, whatsappUrl, type WhatsappMode } from '@/lib/whatsapp'
@@ -177,6 +178,8 @@ function Inner() {
         <PrintCard tenantId={tid} storeName={t.tenant.name} canEdit={canEdit} />
         {t.hasFeature('delivery_management') && <DispatchCard tenantId={tid} canEdit={canEdit} />}
       </fieldset>
+      {/* preferência deste aparelho: fora do bloqueio de edição da loja (não grava nada no banco) */}
+      <div className="mt-5"><OrderSoundCard /></div>
     </div>
   )
 }

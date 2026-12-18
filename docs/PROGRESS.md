@@ -1287,3 +1287,26 @@ Publicação do CONNECT CRM, 18/12/2026:
   - planos, preços, versões e direitos (`crm`: BASIC desligado, PRO e MASTER ligados);
   - 3 lojas, 4 contas, 0 contas de QA, 0 campanhas e 0 critérios gravados.
 - **ORDENA Insight** continua liberado em todos os planos. PostHog e a ponte n8n continuam desligados.
+
+## Som de novo pedido (branch `feat/new-order-sound`), 18/12/2026 — local, não publicado
+- **O que mudou.** A fila de Pedidos ganhou a janela "Som de novo pedido", aberta pelo botão de alto-falante. O mesmo bloco aparece em Configurações. Detalhes em `docs/NEW_ORDER_SOUND.md`.
+  - **Toque:** Suave, Cozinha, Duplo (padrão) ou Urgente, gerados pelo navegador, sem arquivo.
+  - **Ao receber pedido:** Desligado, 1x, 2x, 3x ou Repetir até aceitar (padrão).
+  - **"Testar som":** toca o toque escolhido e libera o som do navegador.
+  - **Preferência:** fica salva por aparelho.
+- **Sem toque duplicado.**
+  - Cada pedido é anunciado conforme a repetição escolhida.
+  - Eventos repetidos do tempo real, pedido saindo da lista, recarga da página e outras abas não tocam de novo.
+  - Uma trava curta no localStorage garante que só uma aba toque.
+- **Compatibilidade.**
+  - O evento `ordena:alert-sound` continua sendo emitido, inclusive com `played:false` quando o som está bloqueado.
+  - A preferência antiga `ordena:alerta-som = off` vira "Desligado" e a chave é removida.
+- **Fora do escopo.** A Cozinha continua sem som. Nenhuma mudança em `supabase/`, banco, planos, preços, dependências ou morge.
+- **Testes locais.**
+  - vitest 479/479 (16 novos no alerta), `tsc` limpo e ESLint com os mesmos 39 avisos.
+  - E2E novo `e2e-sound` 26/26, rodado em duas lojas novas.
+  - Playwright 602/602.
+  - orders 48/48 (inclui o aviso sonoro de antes), dispatch 132/132, staff 49/49, routes 53/53.
+  - owner 38/39 (a falha conhecida "barra de hoje no gráfico").
+  - nav 180/180, ui 70/70, menu 45/45.
+- **Limpeza.** Lojas e contas de QA locais removidas (0 restantes).
