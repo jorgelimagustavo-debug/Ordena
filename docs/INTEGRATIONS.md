@@ -40,3 +40,8 @@ A abertura é registrada (`mark_whatsapp_opened`), não o envio — não fingimo
 ## Despacho em Lote: mapas e avisos
 - **Mapas:** só links para apps externos a partir do endereço digitado (hoje Google Maps; Waze e "Copiar endereço" planejados). Sem GPS, rastreamento, geocodificação ou cálculo de distância; nenhuma chave de API de mapas.
 - **Avisos ao cliente:** o despacho muda o pedido para "Saiu para entrega" e a página de acompanhamento atualiza sozinha. O aviso pelo WhatsApp é manual (`wa.me`, botão "Avisar"); **nada é enviado automaticamente** e o envio não é simulado. Registro de aviso aberto e envio pela API oficial (`whatsapp_mode = cloud_api`, não validado) ficam para etapas futuras.
+
+## CONNECT CRM e WhatsApp
+- **Envio manual:** campanhas, recuperação e aniversariantes abrem o `wa.me` com o texto preenchido. O CRM registra "mensagem aberta no WhatsApp" na linha do tempo do cliente, não o envio nem o conteúdo da conversa.
+- **Sem disparo em massa:** não há automação nem integração não oficial.
+- **Preparado para a API oficial:** a campanha guarda público, mensagem e status. O envio pela WhatsApp Business Platform (templates aprovados, registro por destinatário) pode ser acrescentado sem refazer o módulo. Nada disso está ativo nem foi validado.

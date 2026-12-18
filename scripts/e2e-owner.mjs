@@ -33,7 +33,7 @@ fs.mkdirSync(OUT, { recursive: true })
 const SCREENS = [
   ['', 'Início'], ['cardapio', 'Cardápio', 'Seu cardápio está vazio'], ['combos', 'Combos', 'Nenhum combo cadastrado', 'combos'],
   ['estoque', 'Estoque', 'Nenhum produto com estoque controlado', 'inventory_management'], ['promocoes', 'Promoções', 'Nenhuma promoção', 'promotions'],
-  ['cupons', 'Cupons', 'Nenhum cupom', 'coupons'], ['clientes', 'Clientes', 'Nenhum cliente ainda', 'customer_management'], ['crm', 'CRM', null, 'crm'],
+  ['cupons', 'Cupons', 'Nenhum cupom', 'coupons'], ['clientes', 'Clientes', 'Nenhum cliente ainda', 'customer_management'], ['crm', 'CONNECT CRM', null, 'crm'],
   ['divulgacao', 'WhatsApp e divulgação'], ['financeiro', 'Financeiro', 'Nenhum lançamento no período', 'financial_management'],
   ['relatorios', 'Relatórios'], ['analises', 'Análises avançadas', null, 'advanced_analytics'], ['entregas', 'Entregas', 'Nenhuma entrega pendente', 'delivery_management'],
   ['equipe', 'Equipe'], ['configuracoes', 'Configurações'], ['assinatura', 'Plano e assinatura'],

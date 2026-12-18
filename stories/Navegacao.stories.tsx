@@ -21,7 +21,7 @@ const ITENS = {
   entregas: { to: `${base}/entregas`, label: 'Entregas', icon: Bike },
   cardapio: { to: `${base}/cardapio`, label: 'Cardápio', icon: Package },
   clientes: { to: `${base}/clientes`, label: 'Clientes', icon: Users },
-  crm: { to: `${base}/crm`, label: 'CRM', icon: HeartHandshake, locked: true },
+  crm: { to: `${base}/crm`, label: 'CONNECT CRM', icon: HeartHandshake, locked: true },
   relatorios: { to: `${base}/relatorios`, label: 'Relatórios', icon: BarChart3 },
   configuracoes: { to: `${base}/configuracoes`, label: 'Configurações', icon: Settings },
   assinatura: { to: `${base}/assinatura`, label: 'Plano e assinatura', icon: CreditCard },
@@ -61,7 +61,7 @@ const meta = { title: 'Navegação', parameters: { theme: 'claro', layout: 'full
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** Claro: painel do estabelecimento. "CRM" aparece com cadeado (locked) por não estar no plano de exemplo. */
+/** Claro: painel do estabelecimento. "CONNECT CRM" aparece com cadeado (locked) por não estar no plano de exemplo. */
 export const PainelClaro: Story = { name: 'Painel do estabelecimento (claro)', parameters: { route: `${base}/pedidos` }, render: () => <PainelEstabelecimento /> }
 export const PainelClaroIphone13: Story = { ...PainelClaro, name: 'Painel (claro) — iPhone 13', globals: { viewport: { value: 'iphone13' } } }
 export const PainelClaroIphoneSE: Story = { ...PainelClaro, name: 'Painel (claro) — iPhone SE', globals: { viewport: { value: 'iphonese' } } }

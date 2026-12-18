@@ -16,14 +16,14 @@ function Bars({ rows, value, fmt, label }: { rows: { month: string }[]; value: (
   const vals = rows.map((r) => value(r as never))
   const max = Math.max(...vals, 0)
   return (
-    <figure aria-label={label}>
+    <figure aria-label={label} className="min-w-0">
       <figcaption className="mb-2 text-xs font-medium text-stone-600">{label}</figcaption>
       <div className="flex h-36 items-end gap-1">
         {rows.map((r, i) => (
           <div key={r.month} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${monthLabel(r.month)}: ${fmt(vals[i])}`}>
-            <span className="tabular text-[10px] text-stone-500">{vals[i] ? fmt(vals[i]) : ''}</span>
+            <span className="tabular hidden text-[10px] text-stone-500 sm:block">{vals[i] ? fmt(vals[i]) : ''}</span>
             <div className="w-full rounded-t bg-brand-500" style={{ height: max ? `${Math.max(2, (vals[i] / max) * 100)}%` : '2px', opacity: vals[i] ? 1 : 0.25 }} />
-            <span className="text-[10px] text-stone-500">{monthLabel(r.month)}</span>
+            <span className="max-w-full truncate text-[10px] text-stone-500"><span className="sm:hidden">{monthLabel(r.month).slice(0, 1)}</span><span className="max-sm:hidden">{monthLabel(r.month)}</span></span>
           </div>
         ))}
       </div>

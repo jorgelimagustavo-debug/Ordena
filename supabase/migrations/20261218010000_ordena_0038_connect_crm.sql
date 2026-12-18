@@ -440,12 +440,12 @@ begin
     return jsonb_build_object('status', 'created', 'id', v_id);
   end if;
 
-  if v_old.name is distinct from btrim(p_name) then v_changes := v_changes || 'nome'; end if;
-  if v_old.phone is distinct from v_phone then v_changes := v_changes || 'telefone'; end if;
-  if v_old.email is distinct from nullif(btrim(p_email), '') then v_changes := v_changes || 'e-mail'; end if;
-  if v_old.birth_date is distinct from p_birth_date then v_changes := v_changes || 'data de nascimento'; end if;
-  if v_old.notes is distinct from nullif(btrim(p_notes), '') then v_changes := v_changes || 'observações'; end if;
-  if v_old.tags is distinct from v_tags then v_changes := v_changes || 'etiquetas'; end if;
+  if v_old.name is distinct from btrim(p_name) then v_changes := array_append(v_changes, 'nome'); end if;
+  if v_old.phone is distinct from v_phone then v_changes := array_append(v_changes, 'telefone'); end if;
+  if v_old.email is distinct from nullif(btrim(p_email), '') then v_changes := array_append(v_changes, 'e-mail'); end if;
+  if v_old.birth_date is distinct from p_birth_date then v_changes := array_append(v_changes, 'data de nascimento'); end if;
+  if v_old.notes is distinct from nullif(btrim(p_notes), '') then v_changes := array_append(v_changes, 'observações'); end if;
+  if v_old.tags is distinct from v_tags then v_changes := array_append(v_changes, 'etiquetas'); end if;
   update public.customers set name = btrim(p_name), phone = v_phone, email = nullif(btrim(p_email), ''), birth_date = p_birth_date,
          notes = nullif(btrim(p_notes), ''), tags = v_tags, marketing_consent = coalesce(p_consent, false)
    where id = p_customer;

@@ -52,3 +52,18 @@ Referência completa (especificação, situação atual e plano): [`DESPACHO_EM_
 
 - **Limitações da 1ª versão:** sem GPS, rastreamento, rota otimizada, previsão de chegada, mapa próprio ou envio automático de WhatsApp sem a API oficial validada.
 - **Evoluções futuras (fora do escopo):** rastreamento, distância, otimização de rotas, previsão de chegada, mapa próprio, multiparadas no app de mapas, WhatsApp pela API oficial.
+
+## CONNECT CRM (branch `feat/connect-crm`, ainda não publicado)
+Módulo de relacionamento dentro do painel da loja, liberado só nos planos **PRO e MASTER** (recurso `crm`, que já existia; nenhum plano ou preço mudou). Detalhes em [`CONNECT_CRM.md`](CONNECT_CRM.md).
+
+| Parte | Estado |
+|---|---|
+| Migração 0038 (aditiva): `crm_campaigns`, `crm_settings`, `customers.birth_date`, colunas em `customer_interactions`, 4 permissões e funções `crm_*` | Aplicada e testada só no Supabase local; produção aguarda aprovação |
+| 9 seções: Visão geral, Clientes, Segmentos, Recuperação, Campanhas, Aniversariantes, Clientes VIP, Relatórios, Configurações (mais o perfil do cliente) | Pronto no branch |
+| Testes: unitários (`crm.test.ts`) e E2E `e2e-crm.mjs` (local) | Passando |
+
+- **Próximos passos:**
+  - opt-in de marketing no checkout da vitrine;
+  - fusão de clientes duplicados;
+  - cupom exclusivo por cliente (exige mudar a validação do checkout, com aprovação);
+  - envio pela WhatsApp Business Platform oficial depois de validado.

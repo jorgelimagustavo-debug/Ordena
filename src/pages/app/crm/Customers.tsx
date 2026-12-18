@@ -1,6 +1,6 @@
 // Central de clientes: busca, filtros, duplicados, cadastro e edição (crm_save_customer).
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Users } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
@@ -57,6 +57,7 @@ export const toEdit = (c: CrmCustomer, notes: string | null = null): EditCustome
 export default function Customers() {
   const crm = useCrm()
   const t = useTenant()
+  const nav = useNavigate()
   const [params, setParams] = useSearchParams()
   const [q, setQ] = useState('')
   const seg = (params.get('segmento') as Segment | null) ?? ''
@@ -99,7 +100,8 @@ export default function Customers() {
       {!crm.customers.length ? <Empty icon={Users} title="Nenhum cliente ainda">Os clientes entram sozinhos a cada pedido feito pela loja; você também pode cadastrar.</Empty>
         : !list.length ? <Card><p className="text-sm text-stone-600">Nenhum cliente com esses filtros.</p></Card>
         : <CustomerTable list={list} />}
-      {edit && <CustomerEditor value={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); void crm.reload() }} />}
+      {edit && <CustomerEditor value={edit} onClose={() => setEdit(null)} onSaved={(id) => { const isNew = !edit.id; setEdit(null); void crm.reload()
+        if (isNew) nav(`/app/${t.tenant.slug}/crm/clientes/${id}`) }} />}
     </div>
   )
 }

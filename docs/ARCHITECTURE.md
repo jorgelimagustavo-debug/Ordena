@@ -49,3 +49,17 @@ Detalhes e plano em [`DESPACHO_EM_LOTE.md`](DESPACHO_EM_LOTE.md).
 - **Código do talão:** número do pedido + dígito Luhn, calculado igual no banco (`private.dispatch_code`) e no app (`src/lib/dispatchCode.ts`). QR gerado pelo próprio app (`src/lib/qr.ts`, sem dependência), levando só `/app/<loja>/minhas-entregas?conferir=<código>`.
 - **Sem GPS:** a ordem das paradas é a da loja; navegação por link do app de mapas a partir do endereço digitado.
 - **Planejado (etapas 3–7):** Central de Despacho como página própria, eventos do lote, ocorrências por parada, histórico; nenhuma dependência nova sem aprovação.
+
+## CONNECT CRM
+Detalhes em [`CONNECT_CRM.md`](CONNECT_CRM.md).
+- **Rota e navegação:** `pages/app/crm/` é uma rota com subrotas (`crm/*`) e uma só leitura de dados, `CrmProvider` com a RPC `crm_dataset`, compartilhada pelas 9 seções.
+- **Bloqueio:** `FeatureGate feature="crm"` mais `crm.view` e `customers.view`. No banco, cada função checa de novo recurso, permissão e loja.
+- **Onde roda cada regra:**
+  - classificação (segmentos, VIP, aniversários) no navegador, em `src/lib/crm.ts` (pura e testada), com os critérios da loja (`crm_settings`);
+  - agregados por período no SQL (`crm_period`), para não trazer pedidos ao navegador.
+- **Integrações sem duplicar regra:**
+  - clientes nascem do `place_order`, como antes;
+  - cupons usam a tabela e a validação existentes;
+  - a exclusão usa `erase_customer`;
+  - WhatsApp só por `wa.me`, com registro do contato.
+- **Peso:** um pedaço próprio carregado sob demanda (~83 KB, ~24 KB gzip); a página antiga `pages/app/Crm.tsx` foi removida.

@@ -47,3 +47,16 @@ estoque e cupom (com bloqueio de linha) no servidor.
 - O código e o QR do talão não levam dados pessoais (só a loja e `número-dígito`). Não são mecanismo de segurança: o banco só aceita códigos da saída em montagem do próprio entregador. O QR **não** confirma entrega.
 - Confirmação da saída tudo ou nada, com bloqueio de linha (clique repetido não duplica).
 - Pendências conhecidas: sem trilha de auditoria própria do lote (planejada: eventos do lote); recusas "não encontrado" (P0002) chegam como HTTP 500 pela API (padrão antigo; a tela valida antes; funções novas devem responder 4xx).
+
+## CONNECT CRM
+- **Acesso ao módulo:**
+  - só com o recurso `crm` (PRO e MASTER) e a permissão da ação, conferidos no banco por `private.require_can`;
+  - as funções `crm_*` são `security definer` com `search_path` vazio e sem acesso para `anon`.
+- **Isolamento:** chaves compostas `(tenant_id, id)` em campanhas, cupons e interações impedem apontar registros de outra loja. O E2E chama cada RPC com ids de outra loja e confirma a recusa.
+- **Histórico de compras:** só com `crm.history`; sem ela, o perfil não traz pedidos nem produtos.
+- **Exportação:** com `crm.export`, registrada em `audit_logs` só com tipo e quantidade de linhas; o CSV neutraliza fórmulas (`=`, `+`, `-`, `@`).
+- **Auditoria:** campanhas e critérios têm o gatilho `audit_row`.
+- **LGPD:**
+  - mensagens de marketing só para quem autorizou (`marketing_consent`), e o texto das conversas não é guardado;
+  - exclusão pelo perfil com `erase_customer`.
+- **Pendência:** a autorização de marketing ainda é marcada pela equipe; não há opt-in na vitrine.

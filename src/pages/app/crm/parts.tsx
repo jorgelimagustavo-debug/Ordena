@@ -49,8 +49,8 @@ export function ContactButton({ c, message, kind = 'whatsapp', campaignId, coupo
 export function PeriodFilter({ value, onChange, custom, onCustom }: { value: PeriodPreset; onChange: (p: PeriodPreset) => void
   custom: { from: string; to: string }; onCustom: (c: { from: string; to: string }) => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <SegmentedControl label="Período" value={value} onChange={onChange} options={(Object.keys(PERIODS) as PeriodPreset[]).map((p) => ({ value: p, label: PERIODS[p] }))} />
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+      <SegmentedControl className="max-w-full overflow-x-auto" label="Período" value={value} onChange={onChange} options={(Object.keys(PERIODS) as PeriodPreset[]).map((p) => ({ value: p, label: PERIODS[p] }))} />
       {value === 'custom' && <span className="flex items-center gap-1 text-sm">
         <Input type="date" aria-label="De" value={custom.from} onChange={(e) => onCustom({ ...custom, from: e.target.value })} className="w-40" />
         até <Input type="date" aria-label="Até" value={custom.to} onChange={(e) => onCustom({ ...custom, to: e.target.value })} className="w-40" /></span>}

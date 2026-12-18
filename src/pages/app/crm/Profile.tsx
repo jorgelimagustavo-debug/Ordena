@@ -2,12 +2,12 @@
 // campanhas, observações e linha do tempo.
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Gift, MessageCircle, Pencil, StickyNote, Ticket } from 'lucide-react'
+import { ArrowLeft, Gift, MessageCircle, Pencil, StickyNote, Ticket, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { useAction } from '@/components/gates'
-import { Badge, Button, Card, Empty, Input, LoadError, PageSkeleton, Select, Stat } from '@/components/ui'
+import { Badge, Button, Card, confirmAction, Empty, Input, LoadError, PageSkeleton, Select, Stat } from '@/components/ui'
 import { date, dateTime, money, ORDER_STATUS } from '@/lib/format'
 import { formatPhone, messageVars, renderMessage } from '@/lib/crm'
 import { useCrm } from './context'
@@ -69,6 +69,10 @@ export default function Profile() {
           <ContactButton c={c} message={hello} marketing={false} label="Abrir conversa" note="Conversa aberta pelo perfil do cliente" onLogged={refresh} />
           {t.can('crm.edit') && t.can('coupons.manage') && <Button variant="secondary" onClick={() => setGranting(true)}><Ticket className="size-4" aria-hidden />Atribuir cupom</Button>}
           {t.can('customers.edit') && <Button variant="secondary" onClick={() => setEditing(true)}><Pencil className="size-4" aria-hidden />Editar</Button>}
+          {t.can('customers.delete') && <Button variant="ghost" onClick={async () => {
+            if (!await confirmAction({ title: `Excluir os dados de ${c.name}?`, message: 'Direito de exclusão (LGPD).\n\nO cadastro, endereços e histórico de contato serão apagados. Nos pedidos, nome, telefone, endereço e observações serão anonimizados; valores e itens ficam para a contabilidade. Não é possível desfazer.', confirmLabel: 'Excluir dados', tone: 'danger' })) return
+            if (await run(() => supabase.rpc('erase_customer', { p_customer: c.id }), 'Dados do cliente excluídos') !== undefined) { await crm.reload(); nav(`${base}/clientes`) }
+          }}><Trash2 className="size-4" aria-hidden />Excluir (LGPD)</Button>}
         </div>
       </div>
 

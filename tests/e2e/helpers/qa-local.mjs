@@ -9,7 +9,7 @@
 //   QA_DIR                             pasta FORA do repositório onde ficam os JSON {email,password} (permissão 600)
 //
 // Uso:
-//   node tests/e2e/helpers/qa-local.mjs provision <sufixo>   → cria qa.dsh.o<sufixo>@ordena.test e a loja qa-dsh-o<sufixo> (plano pro, is_test)
+//   node tests/e2e/helpers/qa-local.mjs provision <sufixo>   → cria qa.dsh.o<sufixo>@ordena.test e a loja qa-dsh-o<sufixo> (plano pro, ou QA_PLAN=basic|master; is_test)
 //   node tests/e2e/helpers/qa-local.mjs cleanup              → apaga lojas qa-* e contas *@ordena.test do banco LOCAL
 import fs from 'node:fs'
 import path from 'node:path'
@@ -44,7 +44,9 @@ if (cmd === 'provision') {
   const uid = r.data.user?.id
   if (!uid || !/^[0-9a-f-]{36}$/.test(uid)) die('cadastro local sem id de usuário')
   const slug = `qa-dsh-${id}`
-  psql(`select private.provision_tenant('QA Local ${id.toUpperCase()}', '${slug}', '${uid}', 'pro', null, true)`)
+  const plan = process.env.QA_PLAN ?? 'pro'
+  if (!['basic', 'pro', 'master'].includes(plan)) die(`QA_PLAN inválido: ${plan}`)
+  psql(`select private.provision_tenant('QA Local ${id.toUpperCase()}', '${slug}', '${uid}', '${plan}', null, true)`)
   const file = path.join(dir, `qa-dsh-${id}.json`)
   fs.writeFileSync(file, JSON.stringify({ email, password }), { mode: 0o600 })
   console.log(`QA_SLUG=${slug}`)

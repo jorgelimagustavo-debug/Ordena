@@ -224,7 +224,7 @@ export function CampaignDetail() {
         </div>}
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5" data-testid="crm-campaign-results">
-        <Stat label="Contatados" value={r ? r.contacted : '—'} hint={r ? `${r.contacts} mensagens abertas` : undefined} />
+        <Stat label="Contatados" value={r ? r.contacted : '—'} hint={r ? `${r.contacts} ${r.contacts === 1 ? "mensagem aberta" : "mensagens abertas"}` : undefined} />
         <Stat label="Compraram (30 dias)" value={r ? r.buyers : '—'} hint={r && r.contacted ? `${Math.round((r.buyers / r.contacted) * 100)}% dos contatados` : undefined} />
         <Stat label="Pedidos" value={r ? r.orders : '—'} />
         <Stat label="Receita" value={r ? money(r.revenue) : '—'} />

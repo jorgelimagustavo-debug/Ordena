@@ -76,3 +76,14 @@ QA_USERS_FILE=/caminho/fora-do-repo/qa-users.json npm run test:e2e:ops
 3. Migrações: só aditivas, aplicadas antes do código que as usa, com rollback testado localmente e hashes de funções, políticas e gatilhos existentes conferidos.
 4. Em produção: bateria completa e prévia de links; depois backup e remoção das contas/lojas de QA (0 restante) e morge-check (hashes da morge, planos e permissões).
 5. Despacho em Lote: as próximas etapas (0037 em diante) seguem este roteiro, uma por vez, cada uma com aprovação antes do `main`. Ver `DESPACHO_EM_LOTE.md`.
+
+## 6. CONNECT CRM (quando aprovado)
+1. Retrato do banco e backup `git bundle`, como nas etapas anteriores.
+2. Aplicar a migração 0038 em produção. Ela é aditiva: a morge fica fora das permissões novas, e planos e direitos não mudam.
+3. Fazer o fast-forward do `main`; a Vercel publica.
+4. Em produção, só checagens de leitura (bundle, navegador, retrato final), salvo autorização para testes com dados.
+5. A validação funcional fica no `e2e-crm.mjs`, que só roda contra o Supabase local:
+   ```bash
+   ENV_FILE=local.env LOCAL_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres BASE_URL=http://127.0.0.1:3000 QA_OWNER_FILE=… QA_OTHER_FILE=… QA_OTHER_SLUG=… QA_BASIC_FILE=… QA_BASIC_SLUG=… QA_ATTENDANT_FILE=… QA_LIMITED_FILE=… node scripts/e2e-crm.mjs <slug-qa> <pasta>
+   ```
+6. Lojas de QA locais: `QA_PLAN=basic` em `tests/e2e/helpers/qa-local.mjs provision` cria uma loja BASIC.

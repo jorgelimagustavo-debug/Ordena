@@ -1231,3 +1231,35 @@ Publicação do ORDENA Insight, 18/12/2026:
   - A validação funcional com dados (E2E 43/43 e bateria completa) foi feita no Supabase local, antes da publicação. Em produção, por decisão do proprietário, não foram usadas lojas de teste.
 - **Retrato final** idêntico ao inicial nos 27 campos: 37 migrações, RLS 52/52, morge (continua expirada), planos, direitos, 3 lojas, 4 contas, 0 contas de QA, 0 arquivos órfãos e `teste-basic-d2b941` inalterada.
 - PostHog e a ponte n8n continuam desligados.
+
+CONNECT CRM, 18/12/2026 (branch `feat/connect-crm`, **não publicado**):
+- **Escopo:** módulo nativo de relacionamento, só nos planos PRO e MASTER. Usa o recurso `crm`, que já existia com BASIC desligado. Nenhum plano, preço ou direito mudou. Detalhes em `CONNECT_CRM.md`.
+- **Banco:** migração 0038, aditiva, aplicada **só no Supabase local**.
+  - Tabelas `crm_campaigns` e `crm_settings` com RLS.
+  - Coluna `customers.birth_date`; colunas e tipos novos em `customer_interactions`.
+  - Permissões `crm.history`, `crm.campaigns`, `crm.settings` e `crm.export` (gerentes recebem as quatro, menos a morge).
+  - 7 RPCs `crm_*` e 4 funções privadas.
+  - Nenhum objeto existente mudou.
+- **Telas:** 9 seções e o perfil do cliente, em `src/pages/app/crm/`. A antiga `pages/app/Crm.tsx` foi removida; o menu passou a se chamar "CONNECT CRM".
+- **Regras:** em `src/lib/crm.ts`:
+  - telefone normalizado (DDI e DDD) e duplicado parecido (com ou sem o 9);
+  - os sete segmentos e as categorias VIP;
+  - aniversários (29/02 cai em 28/02);
+  - variáveis de mensagem, públicos, períodos no fuso da loja e CSV seguro.
+- **Integrações reaproveitadas:** clientes do `place_order`, cupons e validação do checkout, `erase_customer` (exclusão LGPD no perfil), `audit_logs` e `wa.me` manual.
+- **Correção durante os testes:** `crm_save_customer` falhava ao registrar os campos alterados (concatenar texto em `text[]`). Trocado por `array_append`; o E2E cobre o caso.
+- **Validação local:**
+  - typecheck, `typecheck:stories` e `test:e2e:types` limpos;
+  - lint com 39 avisos (igual ao `main`);
+  - vitest 463/463;
+  - `test:db` ALL OK (948 asserções, com a 0038 aplicada do zero);
+  - build ok (pedaço `crm` com 84 KB, 24 KB gzip).
+- **E2E `e2e-crm.mjs`:** 82/82 contra o Supabase local, com pedidos reais via `place_order` e datas de pedidos de QA recuadas no banco local.
+- **Bateria local sem regressão:**
+  - Playwright 602/602;
+  - orders 48/48, dispatch 132/132, staff 49/49, routes 53/53;
+  - owner 38/39 (a falha conhecida "barra de hoje no gráfico", igual ao `main`);
+  - nav 180/180, ui 70/70, menu 45/45 (cópias temporárias apontadas para o local, apagadas depois).
+  - `e2e-owner` passou a procurar o título "CONNECT CRM".
+- **Limpeza:** lojas e contas de QA locais removidas (0 restantes).
+- **Produção intocada:** `main` continua em `c44aa00`, com 37 migrações. A 0038 e a publicação aguardam aprovação.

@@ -65,3 +65,18 @@ Migrations em `supabase/migrations` (aplicar em ordem). Testes em `supabase/test
   - RPCs `store_dispatch_run`, `delivery_run_set_courier`, `courier_report_occurrence`, `resolve_run_stop` (`retry`/`return`/`cancel`), `log_run_notice`, `delivery_runs_summary`, `get/set_dispatch_settings`;
   - gatilho `orders_run_recheck`.
   Ver `DESPACHO_EM_LOTE.md`.
+
+## CONNECT CRM (migração 0038, aditiva; só local até aprovação)
+- `customers.birth_date` (opcional, ≥ 1900-01-01).
+- `crm_campaigns`:
+  - colunas: `name`, `description`, `audience` (11 públicos), `audience_params` jsonb, `message` (até 1000), `coupon_id` (FK composta, `set null`), `status` (`draft`/`active`/`finished`/`archived`), `created_by`;
+  - auditoria por gatilho.
+- `crm_settings` (uma linha por loja):
+  - colunas: `inactive_days`, `new_days`, `recovery_windows[]`, `frequent_min_orders`, `frequent_max_gap_days`, `at_risk_factor`, `high_ticket_min`, `vip_tiers` jsonb (validado por `private.crm_valid_tiers`), `updated_by`;
+  - auditoria por gatilho.
+- `customer_interactions`: + `campaign_id`, `coupon_id` (FKs compostas `set null`); tipos + `coupon`, `birthday`, `profile`.
+- Permissões novas (recurso `crm`): `crm.history`, `crm.campaigns`, `crm.settings`, `crm.export`.
+- RPCs:
+  - `crm_dataset`, `crm_period`, `crm_customer_profile`, `crm_product_buyers`, `crm_campaign_results`, `crm_save_customer`, `crm_log_export`;
+  - privadas: `crm_phone`, `crm_phone_key`, `crm_period_stats`, `crm_valid_tiers`.
+- RLS: ativa nas duas tabelas novas desde a criação. Leitura com `crm.view`; escrita com `crm.campaigns` e `crm.settings`.
