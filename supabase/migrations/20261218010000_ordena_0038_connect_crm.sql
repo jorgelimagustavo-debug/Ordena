@@ -9,7 +9,7 @@
 --     (os tipos antigos continuam válidos);
 --   * tabelas novas crm_settings (critérios por loja) e crm_campaigns (campanhas), com RLS desde a criação;
 --   * 4 permissões novas do recurso crm (histórico, campanhas, critérios, exportação); papéis de sistema
---     "gerente" das lojas existentes recebem as 4 (só inclusões; a loja morge fica de fora);
+--     "gerente" das lojas reais existentes recebem as 4 (só inclusões; a morge e as lojas de teste ficam de fora);
 --   * funções novas (crm_*), todas com checagem de recurso + permissão e isolamento por loja.
 -- Nada é apagado nem reescrito; nenhuma função, política ou gatilho existente muda; pedidos e cupons
 -- seguem as mesmas regras (o CRM não interfere no preço nem na validação do cupom).
