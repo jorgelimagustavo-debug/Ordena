@@ -22,7 +22,7 @@ cada estabelecimento é o controlador dos dados de quem pede na sua loja.
 - `anon` executa só 6 RPCs `SECURITY DEFINER` (vitrine, cotação, pedido, acompanhamento, wa.me aberto, slug livre), nenhuma devolve dados de clientes.
 - Pedidos, clientes, endereços e CRM exigem a permissão correspondente **no mesmo estabelecimento**; testes de banco cobrem acesso entre lojas, entregador, cozinha, atendente e admin da plataforma (que não lê pedidos/clientes de lojas reais).
 - `tenant_order_counters` sem política = negar tudo (intencional). Alertas de `SECURITY DEFINER` do advisor são por design: cada função chama `private.require_can`.
-- Sem analytics, rastreadores ou cookies; sessão no `localStorage`; nenhum `console.log` no frontend; chaves administrativas só nas Edge Functions.
+- Sem rastreadores de publicidade nem cookies; análise de uso (PostHog) e automações (n8n) existem no código, mas ficam **desligadas por padrão** (seção 5); sessão no `localStorage`; nenhum `console.log` no frontend; chaves administrativas só nas Edge Functions.
 
 ## 3. Ajustes aplicados
 1. **Exclusão real a pedido do titular** — antes, excluir o cliente no CRM deixava nome/telefone/endereço nos pedidos.
@@ -50,4 +50,44 @@ cada estabelecimento é o controlador dos dados de quem pede na sua loja.
 - **SMTP:** a política cita a Resend; o envio ainda está no Titan com erro 535. Migrar para a Resend (ou ajustar o texto).
 - **Consentimento de marketing no checkout** (caixa opcional, desmarcada) — recomendado; exige mudar `place_order`.
 - Menor: `add_member` revela a gerentes se um e-mail já tem conta.
-- **Automações (n8n), antes de ligar a ponte** (`docs/N8N.md`): citar o n8n (e onde ele roda) como operador na Política de Privacidade. A ponte envia só ids internos, slug da loja, tipo de entrega, forma de pagamento, contagem de itens, status, papel e datas: nenhum dado de cliente, de funcionário, valor ou token.
+- **Antes de ligar PostHog ou n8n** (seção 5): confirmar o prazo de 12 meses proposto na política, a região do PostHog (EUA ou UE) e onde a instância do n8n roda; publicar a política atualizada antes de cadastrar as chaves.
+
+## 5. Análise de uso (PostHog) e automações (n8n) — 18/12/2026
+
+Política de Privacidade atualizada (seções 2, 3, 4, 5, 6 e 8 de `src/pages/public/Legal.tsx`) para permitir a ativação futura das duas integrações. **As duas continuam desligadas por padrão**; nenhuma chave está configurada.
+
+### Ativação (opt-in da operação)
+| Integração | Liga com | Sem isso |
+|---|---|---|
+| PostHog | `VITE_POSTHOG_KEY` (opcional `VITE_POSTHOG_HOST`) no build | o pacote nem é baixado; zero requisição |
+| n8n | `VITE_N8N_BRIDGE=on` no build **e** segredos `N8N_WEBHOOK_URL`/`N8N_WEBHOOK_SECRET` na Edge Function `n8n-bridge` implantada | o app não chama nada; a função responde 204 sem ler o banco |
+
+Nunca funcionam em testes unitários, Storybook ou navegador automatizado (`navigator.webdriver`). A ponte n8n também nunca dispara para lojas de teste (`is_test` ou slug `qa-`/`teste-`).
+
+### PostHog — análise de uso do produto
+- **Finalidade:** entender quais telas e funções são usadas para melhorar o produto. Sem publicidade e sem perfil comercial.
+- **Base legal:** legítimo interesse (art. 7º, IX), com minimização, transparência e oposição (art. 18, § 2º): opção "Não rastrear" do navegador (`respect_dnt`), limpar os dados do site ou pedido por e-mail.
+- **Minimização** (`src/lib/analytics.ts`, `src/lib/posthog-loader.ts`):
+  - sem autocapture, gravação de sessão, mapas de calor, pesquisas, experimentos ou scripts extras; textos e atributos mascarados; `ip: false`; `save_referrer: false`;
+  - rotas normalizadas (`normalizeRoute`): a loja vira `:loja`, o token do acompanhamento vira `:token`, ids viram `:id`; query e `#` caem; referência só com a origem;
+  - perfil só para quem entra no painel, pelo id interno da conta (UUID), nunca e-mail ou nome; visitante da vitrine fica anônimo (`person_profiles: 'identified_only'`);
+  - filtro final (`scrubEvent`, `before_send`) remove chaves com e-mail, telefone, WhatsApp, senha, hash, CPF/CNPJ, endereço, cliente, título, textos de elementos, UTMs e afins.
+- **Lista fechada de propriedades** (`sanitizeProps`; qualquer outra chave é descartada; textos curtos, sem espaço e sem "@"): `route`, `area`, `kind`, `ok`, `result`, `role`, `tenant_id`, `fulfillment`, `payment_method`, `items`, `coupon`, `from`, `to`, `platform`, `memberships`.
+- **Eventos:** `$pageview` (rota normalizada), `content_copied`, `team_member_added`, `order_created`, `order_status_changed`.
+- **Armazenamento:** identificador aleatório no `localStorage` (sem cookies).
+- **Operador e transferência:** PostHog, servidores nos EUA (padrão) ou na UE, conforme `VITE_POSTHOG_HOST`; art. 33 da LGPD.
+- **Retenção proposta:** até 12 meses (configurar no projeto PostHog ao ativar).
+
+### n8n — automações operacionais por webhook
+- **Finalidade:** avisos operacionais à própria loja (pedido novo, pedido parado, convite da equipe, resumo diário). Detalhes em `docs/N8N.md`.
+- **Base legal:** execução de contrato (art. 7º, V). O conteúdo não identifica clientes nem pessoas da equipe.
+- **Segurança:** envio só pela Edge Function (servidor), nunca pelo navegador; o servidor confere quem chamou e relê o fato no banco; assinatura HMAC-SHA256 (`X-Ordena-Signature`); prazo curto, sem repetir; falha nunca impede o pedido; URL e segredo só como segredos da função.
+- **Lista fechada de campos** (`buildEvent` em `supabase/functions/_shared/n8n.ts`, coberta por `src/lib/n8n.test.ts`):
+  - envelope: `id`, `type`, `version`, `occurred_at`;
+  - `order.created`: `tenant.id`, `tenant.slug`, `order.id`, `fulfillment`, `payment_method`, `items_count`, `created_at`;
+  - `order.status_changed`: `tenant.id`, `tenant.slug`, `order.id`, `from`, `to`, `changed_at`;
+  - `staff.access_created`: `tenant.id`, `tenant.slug`, `role`, `kind` (`invite`/`existing_account`), `created_at`.
+- **Nunca sai:** nome, telefone, e-mail ou endereço de clientes ou da equipe; valores, itens e observações; senhas; links de convite; tokens (inclusive `#access_token`); `public_token`/código de acompanhamento; ids de pessoas.
+- **Retenção:** o ORDENA não guarda o conteúdo enviado (log só com tipo e resultado); no destino, o mesmo limite de 12 meses.
+- **Pendente ao ativar:** informar na política o local da instância do n8n, se for de um fornecedor.
+

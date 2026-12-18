@@ -4,9 +4,10 @@ import { Link } from 'react-router-dom'
 import { Logo } from '@/components/Logo'
 import { LegalLinks, SUPPORT_EMAIL } from '@/components/LegalLinks'
 
-const UPDATED = '8 de dezembro de 2026'
+const TERMS_UPDATED = '8 de dezembro de 2026'
+const PRIVACY_UPDATED = '18 de dezembro de 2026'
 
-function LegalLayout({ title, children }: { title: string; children: ReactNode }) {
+function LegalLayout({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
   useEffect(() => {
     const prev = document.title
     document.title = `${title} · ORDENA`
@@ -27,7 +28,7 @@ function LegalLayout({ title, children }: { title: string; children: ReactNode }
       <main className="mx-auto max-w-3xl px-5 py-10">
         <article className="legal space-y-4 text-[15px] leading-relaxed text-stone-700">
           <h1 className="text-2xl font-semibold text-ink">{title}</h1>
-          <p className="text-sm text-stone-500">Última atualização: {UPDATED}</p>
+          <p className="text-sm text-stone-500">Última atualização: {updated}</p>
           {children}
         </article>
       </main>
@@ -52,7 +53,7 @@ function LegalFooter({ className = '' }: { className?: string }) {
 
 export function Privacy() {
   return (
-    <LegalLayout title="Política de Privacidade">
+    <LegalLayout title="Política de Privacidade" updated={PRIVACY_UPDATED}>
       <p>
         Esta política explica, de forma direta, quais dados pessoais o <strong>ORDENA</strong> trata, para quê, com quem
         compartilha e como você exerce seus direitos previstos na Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018).
@@ -65,7 +66,7 @@ export function Privacy() {
           <li><a className="underline" href="#dados">Quais dados coletamos</a></li>
           <li><a className="underline" href="#finalidades">Para que usamos e com qual base legal</a></li>
           <li><a className="underline" href="#operadores">Com quem compartilhamos</a></li>
-          <li><a className="underline" href="#armazenamento">Armazenamento no navegador e cookies</a></li>
+          <li><a className="underline" href="#armazenamento">Armazenamento no navegador, cookies e integrações opcionais</a></li>
           <li><a className="underline" href="#retencao">Por quanto tempo guardamos</a></li>
           <li><a className="underline" href="#direitos">Seus direitos e como pedir exclusão ou correção</a></li>
           <li><a className="underline" href="#seguranca">Segurança</a></li>
@@ -87,6 +88,7 @@ export function Privacy() {
       <p><strong>Pedidos na vitrine (clientes finais):</strong> nome, WhatsApp, endereço de entrega (quando houver entrega), forma de pagamento, itens e observações. Não pedimos CPF, e-mail nem data de nascimento para fazer um pedido.</p>
       <p><strong>Cadastro de clientes da loja (CRM):</strong> o estabelecimento pode registrar histórico de pedidos, anotações e se o cliente autorizou contato de marketing — essa autorização fica desmarcada por padrão.</p>
       <p><strong>Assinatura do ORDENA:</strong> plano contratado e situação do pagamento. Os dados de cartão são digitados e tratados diretamente pelo Mercado Pago; o ORDENA não recebe nem guarda número de cartão.</p>
+      <p><strong>Dados de uso do produto (só quando a análise de uso estiver ativa — veja a seção 5):</strong> as telas visitadas, com o endereço reduzido a um modelo (sem o nome da loja, o código do pedido, parâmetros ou identificadores), e alguns eventos (pedido feito, situação do pedido avançada, pessoa adicionada à equipe, conteúdo copiado) com uma lista fechada de informações técnicas: tipo de entrega, forma de pagamento, quantidade de itens, situação de/para, cargo e o identificador interno da loja. Para quem usa o painel, os eventos são ligados ao identificador interno da conta, nunca ao nome ou e-mail. Não são coletados nome, telefone, e-mail ou endereço, valores, itens, observações nem o que você digita, e pedimos à ferramenta que descarte o endereço IP.</p>
       <p><strong>Registros técnicos e de segurança:</strong> registros de acesso mantidos pelos nossos provedores de infraestrutura (como endereço IP, data e hora) e um histórico de ações administrativas no painel (auditoria).</p>
 
       <H2 id="finalidades">3. Para que usamos e com qual base legal</H2>
@@ -95,6 +97,8 @@ export function Privacy() {
         <li><strong>Enviar e-mails necessários</strong> — confirmação de cadastro, redefinição de senha e avisos sobre a conta (execução de contrato).</li>
         <li><strong>Cobrar a assinatura</strong> e manter registros fiscais e contábeis (cumprimento de obrigação legal, art. 7º, II, e execução de contrato).</li>
         <li><strong>Segurança e prevenção a fraudes</strong>, incluindo trilha de auditoria (legítimo interesse, art. 7º, IX, e guarda de registros exigida pelo Marco Civil da Internet).</li>
+        <li><strong>Melhorar o produto</strong> com estatísticas de uso (quais telas e funções são usadas e onde há dificuldade), somente quando a análise de uso estiver ativa (legítimo interesse, art. 7º, IX, com os dados minimizados descritos na seção 2, sem perfil de publicidade e com direito de oposição — veja a seção 5).</li>
+        <li><strong>Automações operacionais da loja</strong>, como avisar o estabelecimento sobre um pedido novo, um pedido parado ou um convite da equipe, somente quando a integração estiver ativa (execução de contrato, art. 7º, V). Esses avisos não contêm dados pessoais de clientes nem da equipe.</li>
         <li><strong>Comunicação de marketing de um estabelecimento</strong> com seus clientes, somente com consentimento do cliente (art. 7º, I), que pode ser retirado a qualquer momento.</li>
       </UL>
       <p>Não vendemos dados pessoais, não usamos seus dados para publicidade de terceiros e não fazemos decisões automatizadas que afetem você.</p>
@@ -107,15 +111,32 @@ export function Privacy() {
         <li><strong>Resend</strong> — envio dos e-mails transacionais (confirmação de cadastro, redefinição de senha e avisos). Recebe o endereço de e-mail do destinatário e o conteúdo da mensagem; pode processar dados fora do Brasil.</li>
         <li><strong>Mercado Pago</strong> — pagamento da assinatura do ORDENA pelos estabelecimentos. Guardamos apenas o mínimo do pagamento (identificador, valor e situação).</li>
         <li><strong>WhatsApp (Meta)</strong> — quando um cliente toca em “Enviar pelo WhatsApp”, o resumo do pedido é aberto no aplicativo dele e enviado por ele ao estabelecimento. O ORDENA não envia nada ao WhatsApp por conta própria; o uso do WhatsApp segue a política da Meta.</li>
+        <li><strong>PostHog</strong> (opcional, desligado por padrão) — análise de uso do produto. Recebe apenas os dados de uso descritos na seção 2. Os servidores ficam nos Estados Unidos ou na União Europeia, conforme a região configurada (transferência internacional com base no art. 33 da LGPD e em cláusulas contratuais do fornecedor).</li>
+        <li><strong>n8n</strong> (opcional, desligado por padrão) — automações operacionais por <em>webhooks</em>. Quando ativado, os avisos partem dos servidores do ORDENA, nunca do seu navegador, assinados digitalmente (HMAC-SHA256) para que o destino confirme a origem, e levam só o mínimo: identificador interno do evento e do pedido, identificação da loja, tipo de entrega, forma de pagamento, quantidade de itens, situação (de/para), cargo e data e hora. Nunca são enviados nome, telefone, e-mail ou endereço de clientes ou da equipe, valores, observações, senhas, links de convite, tokens de acesso (inclusive o <code>#access_token</code>) ou o código de acompanhamento do pedido.</li>
       </UL>
       <p>Também podemos compartilhar dados quando houver ordem judicial ou obrigação legal.</p>
 
-      <H2 id="armazenamento">5. Armazenamento no navegador e cookies</H2>
+      <H2 id="armazenamento">5. Armazenamento no navegador, cookies e integrações opcionais</H2>
       <p>
-        O ORDENA <strong>não usa cookies de rastreamento, de publicidade nem ferramentas de análise de terceiros</strong>.
-        Usamos apenas o armazenamento local do seu navegador para: manter você conectado ao painel; lembrar seu nome e
+        O ORDENA <strong>não usa cookies de publicidade nem de rastreamento entre sites</strong>.
+        Usamos o armazenamento local do seu navegador para: manter você conectado ao painel; lembrar seu nome e
         WhatsApp na vitrine, para não precisar digitá-los a cada pedido; e controlar o intervalo entre reenvios de e-mail.
         Você pode apagar esses dados limpando os dados do site no seu navegador. A fonte do site é servida pelo próprio ORDENA, sem chamadas a serviços de terceiros.
+      </p>
+      <p>
+        <strong>Integrações opcionais, desligadas por padrão.</strong> A análise de uso (PostHog) e as automações (n8n) só
+        funcionam quando a operação do ORDENA as ativa na configuração do serviço; enquanto estiverem desligadas, nenhum dado é
+        enviado a elas e nada delas é carregado no seu navegador.
+      </p>
+      <p>
+        Quando a análise de uso estiver ativa, ela é carregada depois da página e guarda um identificador aleatório no
+        armazenamento local do navegador. Ela não grava a tela, não captura cliques, textos ou campos automaticamente, não faz
+        pesquisas nem carrega scripts extras, e respeita a opção “Não rastrear” (<em>Do Not Track</em>) do navegador. Você pode
+        se opor a esse uso ativando essa opção, limpando os dados do site ou escrevendo para <Mail />.
+      </p>
+      <p>
+        As automações rodam só nos nossos servidores e são acionadas por fatos da operação da loja (pedido feito, situação
+        avançada, acesso da equipe criado), nunca de lojas de teste. O endereço e a chave secreta das automações ficam apenas nos servidores e nunca no site.
       </p>
 
       <H2 id="retencao">6. Por quanto tempo guardamos</H2>
@@ -123,6 +144,8 @@ export function Privacy() {
         <li>Dados da conta e da loja: enquanto a conta estiver ativa. Mudar de plano ou cancelar a assinatura não apaga os dados da loja.</li>
         <li>Pedidos: pelo tempo necessário para a operação do estabelecimento e para obrigações fiscais e contábeis. Quando um cliente pede a exclusão, os pedidos são <em>anonimizados</em> (nome, telefone, endereço e observações são removidos; valores e itens permanecem).</li>
         <li>Registros de acesso: no mínimo 6 meses, como exige o Marco Civil da Internet.</li>
+        <li>Dados de uso do produto (quando a análise estiver ativa): até 12 meses; depois são excluídos ou mantidos apenas em números agregados, sem identificação.</li>
+        <li>Avisos de automação (quando ativa): o ORDENA não guarda cópia do conteúdo enviado; o registro técnico guarda só o tipo do evento e o resultado da entrega. No destino, os avisos seguem o mesmo limite de 12 meses.</li>
         <li>Depois desses prazos, os dados são excluídos ou anonimizados, salvo obrigação legal de guarda.</li>
       </UL>
 
@@ -145,6 +168,7 @@ export function Privacy() {
         <li>Dentro de cada loja, o acesso a pedidos, clientes e financeiro depende das permissões dadas a cada pessoa da equipe; entregadores veem só as entregas atribuídas a eles.</li>
         <li>O link de acompanhamento de pedido usa um código aleatório e mostra apenas número, situação e valor — nunca nome, telefone ou endereço.</li>
         <li>Senhas são guardadas apenas de forma cifrada; chaves administrativas nunca ficam no site.</li>
+        <li>As integrações opcionais recebem só uma lista fechada de campos, filtrada antes do envio. Os avisos de automação saem apenas dos nossos servidores, assinados digitalmente e com prazo curto, sem nunca impedir o registro de um pedido.</li>
       </UL>
       <p>Se ocorrer um incidente de segurança que possa causar risco relevante, avisaremos os afetados e a ANPD, conforme a lei.</p>
 
@@ -157,7 +181,7 @@ export function Privacy() {
 
 export function Terms() {
   return (
-    <LegalLayout title="Termos de Uso">
+    <LegalLayout title="Termos de Uso" updated={TERMS_UPDATED}>
       <p>Estes termos regem o uso do <strong>ORDENA</strong>, plataforma de cardápio digital, pedidos, entregas e gestão para restaurantes e deliveries. Ao criar uma conta ou fazer um pedido por uma loja que usa o ORDENA, você concorda com eles e com a <Link to="/privacidade" className="underline">Política de Privacidade</Link>.</p>
 
       <H2>1. O serviço</H2>
