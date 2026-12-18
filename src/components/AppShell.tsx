@@ -28,7 +28,7 @@ export const NAV: NavItem[] = [
   { to: 'promocoes', label: 'Promoções', icon: Percent, perm: 'products.view', feature: 'promotions', group: 'Vendas & Clientes' },
   { to: 'cupons', label: 'Cupons', icon: Tag, perm: 'coupons.view', feature: 'coupons', group: 'Vendas & Clientes' },
   { to: 'clientes', label: 'Clientes', icon: Users, perm: 'customers.view', feature: 'customer_management', group: 'Vendas & Clientes' },
-  { to: 'crm', label: 'CRM', icon: HeartHandshake, perm: 'crm.view', feature: 'crm', group: 'Vendas & Clientes' },
+  { to: 'crm', label: 'CONNECT CRM', icon: HeartHandshake, perm: 'crm.view', feature: 'crm', group: 'Vendas & Clientes' },
   { to: 'divulgacao', label: 'WhatsApp e divulgação', icon: MessageCircle, perm: 'settings.view', group: 'Vendas & Clientes' },
   { to: 'financeiro', label: 'Financeiro', icon: Wallet, perm: 'financial.view', feature: 'financial_management', group: 'Financeiro & Relatórios' },
   { to: 'relatorios', label: 'Relatórios', icon: BarChart3, perm: 'reports.view', group: 'Financeiro & Relatórios' },
