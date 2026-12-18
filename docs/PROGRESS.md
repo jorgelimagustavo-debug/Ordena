@@ -1371,7 +1371,7 @@ Publicação do Programa de pontos, 18/12/2026:
 - **Retrato final.** morge (expirada), `teste-basic-d2b941`, planos, preços, versões e direitos idênticos; 3 lojas, 4 contas, 0 contas de QA. Salvo em `post-pontos-final.json`.
 - **Mantido.** PostHog e a ponte n8n continuam desligados, sem chaves novas. O ORDENA Insight continua liberado em todos os planos.
 
-## E-mails em português com a logo (branch `feat/emails-ptbr`), 18/12/2026 — local, não publicado
+## E-mails em português com a logo (branch `feat/emails-ptbr`), 18/12/2026 — publicado (falta o passo do painel)
 - **Levantamento.** Os e-mails vêm só do Supabase Auth: confirmação de cadastro, convite da equipe (`staff-invite`) e redefinição de senha, mais link de acesso, troca de e-mail e reautenticação, que o app não usa hoje. Não havia template no repositório; os textos e o nome do remetente ficam no painel. Nenhuma grafia "Odena"/"Rezend" no código: o nome antigo está no **Sender name** do SMTP, no painel.
 - **O que mudou.** Detalhes e guia do painel em `docs/EMAILS.md`.
   - 6 templates em português do Brasil, assinatura "Equipe Ordena", gerados de `src/lib/emailTemplates.ts` em `supabase/templates/` e ligados ao Supabase local no `config.toml`.
@@ -1380,4 +1380,12 @@ Publicação do Programa de pontos, 18/12/2026:
 - **Sem mudança** em banco, migrações, planos, preços, morge, `teste-basic-d2b941` ou código do app.
 - **Testes locais.** vitest 494/494 (5 novos), `tsc` limpo, ESLint com os mesmos 39 avisos, build com a logo em `dist/email/`, `test:db` ALL OK. E2E novo `e2e-emails` 55/55 (os 6 e-mails disparados pelo Auth local e lidos no Mailpit), com as contas de teste apagadas.
 - **Pendente:** depois de publicar e colar os templates, fazer o teste real de entrega (o SMTP já registrou erro 535 no Titan).
+
+Publicação dos e-mails, 18/12/2026:
+- **Pré-checagem.** Retrato do banco em 31 campos idêntico ao final da publicação dos pontos (39 migrações, RLS 57/57, 120 políticas). Backup em `pre-emails-f220db9.bundle` e `pre-emails-baseline.json`. Vercel só com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`. Nenhum arquivo de migração, função ou teste do banco mudou.
+- **Publicação.** `main` e `fase-h-wip` avançaram por fast-forward de `f220db9` para `39de24f`. Deploy `dpl_23iyVykVEdeemvU3UjJpTKmECZbb` READY, servindo www.ordenaapp.com.br.
+- **Logo.** `https://ordenaapp.com.br/email/ordena-logo-email.png` responde 200 `image/png` (5807 bytes, idêntica ao arquivo do repositório). Antes do deploy o mesmo endereço respondia 200 com a página do app (`text/html`), por isso a checagem confere o tipo e os bytes.
+- **Checagem em produção, só leitura.** Bundle com 107 arquivos e a mesma varredura das publicações anteriores (0 SHA, repositório, `N8N_*`, `phc_`, `service_role`; `n8nBridge` com 32 bytes). Os templates não entram no app. Navegador (6 páginas, computador e celular): só `ordenaapp.com.br` e o Supabase do projeto, 0 erros de JavaScript.
+- **Retrato final.** Os 31 campos ficaram idênticos (`post-emails-final.json`): morge, `teste-basic-d2b941`, planos, preços, versões e direitos. PostHog e n8n desligados; ORDENA Insight liberado em todos os planos.
+- **Falta (proprietário):** Sender name "Ordena" e os 6 templates no painel do Supabase Auth, depois o teste real por "Recuperar senha" (guia em `docs/EMAILS.md`).
 
