@@ -1209,3 +1209,25 @@ ORDENA Insight (Radar da operação), 18/12/2026:
     - lojas e contas QA locais removidas (0 restantes).
   - **Nota:** `e2e-nav`, `e2e-ui` e `e2e-menu` leem só o `.env.local`, que aponta para produção. Na primeira tentativa local, eles tentaram entrar em produção com contas QA locais. O login foi recusado e nada foi gravado. A rodada válida usou cópias temporárias apontadas para o Supabase local, apagadas em seguida.
 - **Produção intocada:** `main` continua em `9dd8a34`.
+
+Publicação do ORDENA Insight, 18/12/2026:
+- **Pré-checagem.**
+  - Retrato do banco salvo nos 27 campos: 37 migrações, RLS 52/52, morge e `teste-basic-d2b941` com os mesmos hashes da Camada 4.
+  - Backup em `pre-insight-9dd8a34.bundle` e `pre-insight-baseline.json` (fora do repositório).
+  - `supabase/` sem nenhuma diferença entre `9dd8a34` e `bc0d11b`.
+  - Vercel só com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`. Sem `VITE_POSTHOG_KEY`, sem `VITE_N8N_BRIDGE` e sem segredos `N8N_*`.
+- **Publicação.** `main` (e `fase-h-wip`) avançaram por fast-forward de `9dd8a34` para `bc0d11b`. Deploy de produção `dpl_C9SYae7hmbL8WvKwsDnXsY8C5aTD` READY, servindo ordenaapp.com.br.
+- **Checagem em produção, só leitura.** Nenhum dado de teste foi gravado; nenhuma loja ou conta de QA foi criada.
+  - Bundle publicado: 102 arquivos baixados seguindo todos os pedaços. Os pedaços `Insight`, `useRadar` e o novo `Dashboard` estão presentes.
+  - Varredura do bundle: 0 ocorrências de `VITE_VERCEL`, `VERCEL_GIT`, SHA ou mensagem do commit, nome do repositório, `N8N_*`, `X-Ordena-Signature`, `n8n-bridge`, `n8nBridgeSend`, `phc_` e `service_role`.
+    - `posthog` aparece só no carregador sob demanda, que só roda com chave.
+    - `sb_secret` aparece só na checagem de prefixo do supabase-js.
+    - O pedaço `n8nBridge` continua com 32 bytes (função vazia).
+  - Navegador (6 páginas, desktop e celular, incluindo `/app/morge/insight` sem login):
+    - requisições só para `ordenaapp.com.br` e o Supabase do projeto;
+    - 0 erros de JavaScript;
+    - 0 chamadas à ponte n8n: o único endereço com "n8n" é o download do pedaço vazio;
+    - sem login, `/app/…/insight` leva a `/entrar` sem nenhuma consulta ao banco.
+  - A validação funcional com dados (E2E 43/43 e bateria completa) foi feita no Supabase local, antes da publicação. Em produção, por decisão do proprietário, não foram usadas lojas de teste.
+- **Retrato final** idêntico ao inicial nos 27 campos: 37 migrações, RLS 52/52, morge (continua expirada), planos, direitos, 3 lojas, 4 contas, 0 contas de QA, 0 arquivos órfãos e `teste-basic-d2b941` inalterada.
+- PostHog e a ponte n8n continuam desligados.
