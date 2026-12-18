@@ -81,7 +81,7 @@ Migrations em `supabase/migrations` (aplicar em ordem). Testes em `supabase/test
   - privadas: `crm_phone`, `crm_phone_key`, `crm_period_stats`, `crm_valid_tiers`.
 - RLS: ativa nas duas tabelas novas desde a criação. Leitura com `crm.view`; escrita com `crm.campaigns` e `crm.settings`.
 
-## Programa de pontos (migração 0039, aditiva; só local até aprovação)
+## Programa de pontos (migração 0039, aditiva, em produção)
 - `loyalty_settings` (uma linha por loja): `enabled` (padrão false), `points_per_real` numeric(8,2) de 0 a 100, `min_order_value`, `enabled_at`, `updated_by`. Auditoria por gatilho.
 - `loyalty_rewards`:
   - colunas: `name` (2 a 60), `description` (até 200), `cost_points` (1 a 1.000.000), `kind` (`fixed`/`percent`/`free_delivery`/`gift`), `value`, `min_order_value`, `valid_days` (1 a 365), `is_active`, `sort_order`;

@@ -1331,7 +1331,7 @@ Publicação do Som de novo pedido, 18/12/2026:
   - 3 lojas, 4 contas, 0 contas de QA.
 - **Mantido.** PostHog e a ponte n8n continuam desligados, sem chaves novas. O ORDENA Insight continua liberado em todos os planos.
 
-## Programa de pontos (branch `feat/loyalty-points`), 18/12/2026 — local, não publicado
+## Programa de pontos (branch `feat/loyalty-points`), 18/12/2026 — publicado
 - **O que mudou.** O CONNECT CRM ganhou a seção **Pontos**, o card de pontos no perfil do cliente e um card em Configurações. Detalhes em `docs/LOYALTY_POINTS.md`.
   - Pedido entregue rende pontos (regra da loja: pontos por R$ 1 e pedido mínimo), sem duplicar, com estorno se deixar de ser entregue.
   - Resgate por cupom de uso único `PTS-` (desconto em R$, em % ou entrega grátis) ou brinde no balcão. Desfazer resgate e ajuste manual com motivo.
@@ -1350,3 +1350,24 @@ Publicação do Som de novo pedido, 18/12/2026:
   - "Salvar regra" mostra "Regra salva"; a chave continua mostrando "ligado"/"desligado".
   - No extrato do perfil, os pontos ficam sempre à direita, mesmo em linhas com código de cupom.
 - **Limpeza.** Lojas e contas de QA locais removidas (0 restantes).
+
+Publicação do Programa de pontos, 18/12/2026:
+- **Pré-checagem.**
+  - Retrato do banco em 31 campos idêntico ao final da publicação anterior: 38 migrações, RLS 54/54, 117 políticas.
+  - Backup em `pre-pontos-34d93ea.bundle` e `pre-pontos-baseline.json` (fora do repositório).
+  - Vercel só com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
+- **Banco.** Migração 0039 aplicada em produção, registrada como versão `20261218151444` (o arquivo local mantém o nome `20261219010000_…`, como na 0038).
+  - Agora são 39 migrações, RLS 57/57 e 120 políticas.
+  - Só entraram objetos novos: 3 tabelas, 3 políticas, 16 índices, 5 gatilhos e 10 funções. Sem eles, políticas, índices, gatilhos, funções e colunas têm o mesmo hash de antes.
+  - Permissões `loyalty.*`: 4 no gerente da morgr; 0 na morge e na `teste-basic-d2b941`. As permissões que já existiam na morgr ficaram iguais.
+  - Nenhuma linha gravada nas tabelas de pontos, nenhum cupom `PTS-`.
+- **Publicação.** `main` e `fase-h-wip` avançaram por fast-forward de `34d93ea` para `a2756e5`. Deploy `dpl_8fZLKVajZKAvyuCXFWVDa1Rn6BYh` READY, servindo www.ordenaapp.com.br.
+- **Checagem em produção, só leitura.** Nenhum dado gravado, nenhuma loja ou conta de QA criada.
+  - Bundle: 107 arquivos, com os pedaços `Loyalty` e `crm` chamando as funções novas.
+    - 0 ocorrências de SHA, mensagem do commit, repositório, `VITE_VERCEL`, `N8N_*`, `n8n-bridge`, `phc_` e `service_role`.
+    - `posthog` só no carregador sob demanda; `sb_secret` só na checagem de prefixo do supabase-js; `n8nBridge` com 32 bytes, sem efeito.
+  - Navegador (7 páginas, computador e celular): só `ordenaapp.com.br` e o Supabase do projeto, 0 erros de JavaScript. `/app/morge/crm/pontos` e `/app/morge/configuracoes` sem login vão para `/entrar`.
+  - API pública sem login: `loyalty_overview` e as 3 tabelas recusadas (401, permissão negada).
+- **Retrato final.** morge (expirada), `teste-basic-d2b941`, planos, preços, versões e direitos idênticos; 3 lojas, 4 contas, 0 contas de QA. Salvo em `post-pontos-final.json`.
+- **Mantido.** PostHog e a ponte n8n continuam desligados, sem chaves novas. O ORDENA Insight continua liberado em todos os planos.
+
