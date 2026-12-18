@@ -1262,4 +1262,28 @@ CONNECT CRM, 18/12/2026 (branch `feat/connect-crm`, **não publicado**):
   - nav 180/180, ui 70/70, menu 45/45 (cópias temporárias apontadas para o local, apagadas depois).
   - `e2e-owner` passou a procurar o título "CONNECT CRM".
 - **Limpeza:** lojas e contas de QA locais removidas (0 restantes).
-- **Produção intocada:** `main` continua em `c44aa00`, com 37 migrações. A 0038 e a publicação aguardam aprovação.
+- **Produção:** nesta etapa, intocada (`main` em `c44aa00`, 37 migrações). Ver a publicação abaixo.
+
+Publicação do CONNECT CRM, 18/12/2026:
+- **Ajuste antes de aplicar.** A primeira versão da 0038 daria as 4 permissões novas também ao papel "gerente" da `teste-basic-d2b941`. A migração passou a ignorar lojas de teste (`is_test`), além da morge: só a loja real `morgr` recebeu as permissões (58 → 62). `test:db` repetido: ALL OK.
+- **Pré-checagem.**
+  - Retrato do banco salvo em 31 campos: os 27 de antes, mais as permissões da `teste-basic`, planos e versões completos e as permissões da `morgr`. Valores: 37 migrações, RLS 52/52.
+  - Backup em `pre-crm-c44aa00.bundle` e `pre-crm-baseline.json` (fora do repositório).
+  - Vercel só com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
+- **Banco.** 0038 aplicada em produção (versão `20261218030134`).
+  - Agora: 38 migrações, RLS 54/54 (as duas tabelas novas com RLS) e 117 políticas (7 novas).
+  - Objetos antigos com os mesmos hashes de antes: 110 políticas, 93 gatilhos, 210 funções, 168 índices e 524 colunas.
+  - Nenhum dado de cliente ou interação foi alterado.
+  - Advisor de segurança: as RPCs `crm_*` aparecem só no aviso genérico de funções `security definer` liberadas para usuário logado (com checagem interna, como as demais); nenhuma liberada para `anon`.
+- **Publicação.** `main`, `fase-h-wip` e `feat/connect-crm` avançaram por fast-forward de `c44aa00` para `acf06e4`. Esse commit é o `f1edd1a` mais dois commits: o ajuste `is_test` e o comentário da migração. Deploy de produção `dpl_EQj9Eh2yfWVR4b5wgEDaXhBLUnND` READY, servindo ordenaapp.com.br.
+- **Checagem em produção, só leitura.** Nenhum dado de teste foi gravado; nenhuma loja ou conta de QA foi criada.
+  - Bundle: 103 arquivos, com o pedaço `crm` presente.
+    - 0 ocorrências de SHA, mensagem do commit, repositório, `VITE_VERCEL`, `N8N_*`, `n8n-bridge`, `phc_` e `service_role`.
+    - `posthog` só no carregador sob demanda; `sb_secret` só na checagem de prefixo do supabase-js; `n8nBridge` com 32 bytes.
+  - Navegador (8 páginas, desktop e celular): só `ordenaapp.com.br` e o Supabase do projeto, 0 erros de JavaScript. `/app/morge/crm` sem login vai para `/entrar` sem nenhuma consulta ao banco.
+- **Retrato final.** Mesmos hashes de antes em:
+  - morge (continua expirada, com as mesmas permissões);
+  - `teste-basic-d2b941` (loja e permissões);
+  - planos, preços, versões e direitos (`crm`: BASIC desligado, PRO e MASTER ligados);
+  - 3 lojas, 4 contas, 0 contas de QA, 0 campanhas e 0 critérios gravados.
+- **ORDENA Insight** continua liberado em todos os planos. PostHog e a ponte n8n continuam desligados.
