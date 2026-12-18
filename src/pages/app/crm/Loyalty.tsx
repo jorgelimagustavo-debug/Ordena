@@ -65,7 +65,8 @@ function ProgramCard({ ov, onSaved }: { ov: LoyaltyOverview; onSaved: () => void
     if (error) return
     setBusy(true)
     const r = await run(() => supabase.rpc('loyalty_save_settings', { p_tenant: t.tenant.tenant_id, p_enabled: nextEnabled, p_points_per_real: parseNum(rate),
-      p_min_order_value: parseNum(min || '0') }), nextEnabled ? 'Programa de pontos ligado' : 'Programa de pontos desligado')
+      p_min_order_value: parseNum(min || '0') }),
+      nextEnabled !== s.enabled ? (nextEnabled ? 'Programa de pontos ligado' : 'Programa de pontos desligado') : 'Regra salva')
     setBusy(false)
     if (r !== undefined) onSaved()
   }

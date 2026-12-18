@@ -85,7 +85,7 @@ ok('ligar pela chave grava no banco', (await owner.rpc('loyalty_overview', { p_t
 await card.getByTestId('loyalty-rate').fill('1,5'); await card.getByTestId('loyalty-min').fill('30')
 ok('regra em uma frase', flat(await card.getByTestId('loyalty-rule').innerText()).includes('rende 1,5 ponto (pedidos a partir de R$ 30,00)'))
 await card.getByRole('button', { name: 'Salvar regra' }).click()
-await page.getByText('Programa de pontos ligado').nth(1).waitFor({ timeout: 10000 }).catch(() => {})
+await page.getByText('Regra salva').waitFor({ timeout: 10000 })
 await page.waitForTimeout(800)
 const s1 = (await owner.rpc('loyalty_overview', { p_tenant: TID })).data.settings
 ok('taxa e mínimo salvos', Number(s1.points_per_real) === 1.5 && Number(s1.min_order_value) === 30, JSON.stringify(s1))
@@ -106,6 +106,7 @@ for (const [name, cost, kind, value] of [[R1, '100', 'fixed', '10'], [R2, '50', 
 }
 const list = flat(await page.getByTestId('loyalty-rewards').innerText())
 ok('prêmios listados com custo e benefício', list.includes(R1) && list.includes('R$ 10,00 de desconto') && list.includes('100 pontos') && list.includes(R2) && list.includes('Brinde no balcão'), list.slice(0, 300))
+await page.locator('[data-sonner-toast]').first().waitFor({ state: 'detached', timeout: 12000 }).catch(() => {})
 await page.screenshot({ path: `${OUT}/01-pontos.png`, fullPage: true })
 
 console.log('# Pedido entregue rende pontos uma vez')
@@ -138,6 +139,7 @@ await res.waitFor({ timeout: 10000 })
 const code = (await res.getByTestId('loyalty-coupon-code').innerText()).trim()
 ok('cupom PTS- gerado e saldo atualizado', /^PTS-[0-9A-F]{8}$/.test(code) && flat(await res.innerText()).includes('Saldo atual: 80 pontos'), code)
 ok('botão para enviar o cupom pelo WhatsApp', await res.getByRole('link', { name: /Enviar cupom pelo WhatsApp/ }).or(res.getByRole('button', { name: /Enviar cupom pelo WhatsApp/ })).count() > 0)
+await page.waitForTimeout(600)
 await page.screenshot({ path: `${OUT}/02-resgate.png` })
 await page.getByRole('dialog', { name: 'Resgate concluído' }).getByRole('button', { name: 'Fechar' }).last().click()
 const cp = must(await owner.from('coupons').select('max_uses, used_count, discount_type, discount_value, is_active').eq('tenant_id', TID).eq('code', code).single(), 'cupom')

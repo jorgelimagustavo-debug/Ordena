@@ -55,8 +55,8 @@ export function LoyaltyProfileCard({ c, onChanged }: { c: CrmCustomer; onChanged
                 const st = e.kind === 'redeem' ? redemptionState(e, now!) : null
                 const canUndo = e.kind === 'redeem' && t.can('loyalty.redeem') && (st === 'available' || st === 'gift' || st === 'expired' || st === 'inactive')
                 return (
-                  <li key={e.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
-                    <div className="min-w-0">
+                  <li key={e.id} className="flex items-center justify-between gap-3 py-2">
+                    <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-2"><Badge tone={ENTRY_LABEL[e.kind].tone}>{ENTRY_LABEL[e.kind].label}</Badge>
                         <span className="text-stone-700">{e.kind === 'earn' || e.kind === 'reverse' ? (e.order_number ? `Pedido #${e.order_number}` : 'Pedido removido')
                           : e.kind === 'adjust' ? e.note : e.reward_name ?? 'Prêmio'}</span>

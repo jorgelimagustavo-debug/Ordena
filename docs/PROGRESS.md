@@ -1344,3 +1344,9 @@ Publicação do Som de novo pedido, 18/12/2026:
   - `test:db` ALL OK (1028 asserções, 80 novas); vitest 489/489 (10 novos); `tsc` limpo; ESLint com os mesmos 39 avisos.
   - E2E novo `e2e-loyalty` 35/35. E2E do CRM 82/82 (agora conta 10 seções).
 - **Limites da v1:** sem vitrine, sem crédito retroativo, pontos não expiram, cupom não fica preso ao cliente.
+- **Bateria completa (local, sem regressão).** Playwright 602/602; orders 48/48, dispatch 132/132, staff 49/49, routes 53/53; owner 38/39 (a falha conhecida "barra de hoje no gráfico"); nav 180/180, ui 70/70, menu 45/45.
+- **Ajustes depois da primeira rodada.**
+  - A validade do cupom passou a terminar às 23:59:59 no fuso da loja (antes seria o fim do dia em UTC, 20:59 em Brasília). Nova asserção no `test:db`.
+  - "Salvar regra" mostra "Regra salva"; a chave continua mostrando "ligado"/"desligado".
+  - No extrato do perfil, os pontos ficam sempre à direita, mesmo em linhas com código de cupom.
+- **Limpeza.** Lojas e contas de QA locais removidas (0 restantes).
