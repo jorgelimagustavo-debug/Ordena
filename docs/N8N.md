@@ -1,6 +1,6 @@
 # Ponte de automações (n8n)
 
-Estado: pronta no branch `feat/layer-4-n8n-webhooks`, **desligada por padrão** e **não publicada**. Nenhuma URL ou segredo real do n8n está configurado.
+Estado: código publicado no `main` em 18/12/2026 (commit `1abb992`), **desligado**: sem `VITE_N8N_BRIDGE` na Vercel, Edge Function `n8n-bridge` não implantada no Supabase e nenhuma URL ou segredo real do n8n configurado.
 
 ## Arquitetura (o que fica onde)
 

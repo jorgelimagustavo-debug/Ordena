@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 2026-12-17.
+Última atualização: 2026-12-18.
 
 Homologação: Supabase **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1, free) — separado do protótipo "Projeto 02".
 Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), conectado a `jorgelimagustavo-debug/Ordena` (deploy automático a cada push em `main`). Produção: https://ordenaapp.com.br (domínio próprio; `www` redireciona com 308 para o domínio sem www; https://ordena-eosin.vercel.app continua respondendo). Prévias protegidas por login Vercel.
@@ -1125,3 +1125,16 @@ Evolução da engenharia, camada 4: ponte segura de webhooks para o n8n (17/12/2
 - **Bundle** (gzip nível 9): desligada — principal 173,75 → 173,73 KB, vitrine 13,14 → 13,17, Fila 9,37 → 9,40, Cozinha 2,05 → 2,09, Equipe 8,12 → 8,15, novo pedaço `n8nBridge` 0,05 KB (função vazia), sem código de envio. Ligada — mais o pedaço `n8nBridgeSend` 0,51 KB. Varredura dos dois builds (com `N8N_*`, `VITE_N8N_WEBHOOK_URL` e `VITE_VERCEL_*` falsos no ambiente): 0 ocorrências da URL, do segredo ou do cabeçalho de assinatura.
 - **Checagens**: `typecheck`, `typecheck:stories`, `test:e2e:types`, `deno check` (n8n-bridge, staff-invite) sem erros; lint 0 erros (39 avisos, igual ao `main`); `npm run build` e `build-storybook` concluídos.
 - Produção intocada: `main` continua em `6244ae6`. Antes de ligar: Política de Privacidade e `docs/LGPD.md` citando o n8n.
+
+Publicação da Camada 4 (ponte n8n, desligada) e da limpeza do analytics, 18/12/2026:
+- Pré-checagem: retrato do banco igual ao da Camada 3 nos 27 campos (37 migrações, RLS 52/52, morge e `teste-basic-d2b941` com os mesmos hashes); bundle de backup `pre-camada4-6244ae6.bundle` e retrato `pre-camada4-baseline.json` (fora do repositório); Vercel só com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (sem `VITE_POSTHOG_KEY` e sem `VITE_N8N_BRIDGE`).
+- `main` (e `fase-h-wip`) avançaram por fast-forward de `6244ae6` para `1abb992`. Deploy de produção `dpl_7hz8NEv3t6zPtFVJTsLGHcwMGhgb` READY. A Edge Function `n8n-bridge` **não** foi implantada e nenhum segredo `N8N_*` foi cadastrado.
+- Bundle publicado (98 arquivos baixados de ordenaapp.com.br, seguindo todos os pedaços): 0 ocorrências de `VITE_VERCEL`, `VERCEL_GIT`, SHA ou mensagem do commit, nome do repositório, `N8N_*`, `X-Ordena-Signature`, `webhook/`, `n8n-bridge`, `n8nBridgeSend`, `phc_`, `service_role`. O pedaço `n8nBridge` tem 32 bytes (`function e(e,t){}`). As únicas menções a `posthog` estão no carregador sob demanda (só roda com chave) e `sb_secret_` aparece só na checagem de prefixo do supabase-js. No navegador (5 páginas, desktop e celular): requisições só para `ordenaapp.com.br` e o Supabase do projeto, 0 erros, 0 chamadas à ponte (o único arquivo com "n8n" baixado é o próprio pedaço vazio).
+- Validação em produção só com 4 lojas temporárias `qa-dsh-ep8`/`op8`/`rp8`/`dp8` (plano pro, marcadas como teste) e 10 contas `@ordena.test`:
+  - bateria oficial: `e2e-ui` **70/70**, `e2e-nav` **180/180**, `e2e-orders` **48/48**, `e2e-staff` **49/49**, `e2e-owner` com dados **39/39**, `e2e-routes` **53/53**, `e2e-menu` **45/45**, `e2e-dispatch` **132/132** na segunda rodada (a primeira parou em "arrastar no quadro com o mouse", a mesma oscilação de tempo vista na Camada 3; a repetição passou inteira);
+  - Playwright: 36 aprovados, 10 pulados, 2 falharam, 522/525 verificações. As 2 falhas (`link-preview`) e o `morge-check` dependem da vitrine da morge, que está indisponível por regra de negócio (abaixo), não pelo deploy. A prévia do link foi conferida numa loja QA ativa: título, `og:title`, `og:url` e `og:image` corretos, com `noindex` por ser loja de teste.
+- **Morge indisponível desde 18/12 00:00 UTC**: o teste grátis terminou em 17/12 às 23:46 UTC e a rotina diária marcou a assinatura como `expired`; `get_storefront('morge')` devolve vazio no próprio banco e a vitrine mostra "Loja não encontrada ou indisponível". Nada foi alterado na loja nem na assinatura (decisão do proprietário). Os dados da morge (loja, configurações, produtos, pedidos, membros, entregadores, arquivos, permissões) seguem com os mesmos hashes.
+- Limpeza: inventário salvo em `qa-camada4-20261218.json` (fora do repositório). A loja do `e2e-menu` (`qa-menu-p8`, criada sem a marca de teste) foi removida logo após o `e2e-menu`, por ID exato (1 pedido, 5 produtos, 0 arquivos). Depois, numa transação com travas, as 4 lojas (30 pedidos, 9 vínculos, 6 entregadores, 0 arquivos) e as 10 contas. `supabase/scripts/remove_qa_data.sql` **não** foi usado.
+- Retrato final idêntico ao inicial nos 27 campos (37 migrações, RLS 52/52, morge, planos, direitos, 3 lojas, 4 contas, 0 contas de QA, 0 arquivos órfãos, `teste-basic-d2b941` inalterada).
+- PostHog e ponte n8n continuam desligados em produção. Antes de ligar qualquer um: Política de Privacidade e `docs/LGPD.md`.
+
