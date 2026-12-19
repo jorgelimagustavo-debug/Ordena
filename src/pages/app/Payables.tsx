@@ -1,15 +1,16 @@
 // Contas a pagar: despesas recorrentes (luz, água, aluguel, fornecedores...) e pagamentos da equipe por cargo.
 // O banco gera as contas dos próximos 60 dias sem duplicar (uma por regra e competência); dar baixa cria uma
-// despesa confirmada no Financeiro e reabrir cancela essa despesa. Lembretes: só dentro do app (v1).
-import { useState } from 'react'
-import { CalendarClock, Repeat, Users } from 'lucide-react'
+// despesa confirmada no Financeiro e reabrir cancela essa despesa. Lembretes só dentro do app, com aviso antecipado
+// configurável (0041); a tela se atualiza sozinha quando os lembretes mudam (outra pessoa pagou, virou o dia...).
+import { useEffect, useRef, useState } from 'react'
+import { BellRing, CalendarClock, Repeat, Users } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { money } from '@/lib/format'
 import { usePayablesReminders } from '@/lib/payablesReminders'
-import { brDate, bucketOf, CATEGORIES, dueLabel, EXPENSE_CATEGORIES, FREQUENCIES, JOB_TITLES, PAY_METHODS, previewDates, reminderText,
-  suggestJobTitle, type Bill, type Frequency, type JobTitle, type Overview, type Rule } from '@/lib/payables'
+import { brDate, bucketOf, CATEGORIES, DEFAULT_REMIND_DAYS, dueLabel, EXPENSE_CATEGORIES, FREQUENCIES, isSoon, JOB_TITLES, PAY_METHODS, previewDates,
+  REMIND_DAY_OPTIONS, reminderKey, remindLabel, reminderText, reminderTone, suggestJobTitle, type Bill, type Frequency, type JobTitle, type Overview, type Rule } from '@/lib/payables'
 import { Alert, Badge, Button, Card, confirmAction, Empty, Field, Input, LoadError, Modal, PageHeader, SegmentedControl, Select,
   SkeletonList, Stat, Textarea } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
@@ -27,13 +28,16 @@ interface PayeeForm { id?: string; source: 'member' | 'courier' | 'none'; tenant
   amount: string; frequency: Frequency; day_of_month: string; start_date: string; payment_method: string }
 
 const rp = (n: string) => Number(String(n).replace(',', '.'))
+/** Marca a hora de uma ação feita nesta tela (para a atualização automática não recarregar de novo à toa). */
+const stamp = (r: { current: number }) => { r.current = Date.now() }
+const since = (r: { current: number }) => Date.now() - r.current
 const validAmount = (n: string) => Number.isFinite(rp(n)) && rp(n) > 0
 
 function Inner() {
   const t = useTenant()
   const run = useAction()
   const tid = t.tenant.tenant_id
-  const { refresh: refreshReminders } = usePayablesReminders()
+  const { reminders, refresh: refreshReminders } = usePayablesReminders()
   const ov = useData<Overview>(() => supabase.rpc('payables_overview', { p_tenant: tid }), [tid])
   const [tab, setTab] = useState<Tab>('bills')
   const [rule, setRule] = useState<RuleForm | null>(null)
@@ -44,7 +48,29 @@ function Inner() {
   const canConfirm = t.can('payables.confirm')
   const d = ov.data
   const today = d?.today ?? ''
-  const reload = () => { void ov.reload(); refreshReminders() }
+  const remindDays = d?.settings?.remind_days ?? DEFAULT_REMIND_DAYS
+  const selfAt = useRef(0)
+  const reload = () => { stamp(selfAt); void ov.reload(); refreshReminders() }
+
+  // Atualização automática da tela aberta: quando os lembretes (que se atualizam sozinhos) mudam por algo que não foi
+  // feito aqui (outra pessoa pagou, virou o dia, chegou a antecedência), recarrega a lista. Não recarrega com uma janela aberta.
+  const rKey = reminderKey(reminders)
+  const seenKey = useRef('')
+  const editing = !!(rule || payee || pay || adjust)
+  useEffect(() => {
+    if (!rKey) return
+    const changed = seenKey.current !== '' && seenKey.current !== rKey
+    seenKey.current = rKey
+    if (changed && !editing && since(selfAt) > 15_000) void ov.reload()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rKey])
+
+  async function saveRemindDays(n: number) {
+    if (n === remindDays) return
+    const r = await run(() => supabase.rpc('payables_save_settings', { p_tenant: tid, p_remind_days: n }),
+      n === 0 ? 'Aviso só no dia do vencimento' : `Aviso ${remindLabel(n).replace(' antes', '')} antes do vencimento`)
+    if (r) reload()
+  }
 
   const newRule = (kind: 'expense' | 'payroll', payeeId = ''): RuleForm => ({ kind, category: kind === 'payroll' ? 'salario' : 'energia', description: kind === 'payroll' ? 'Salário' : '',
     supplier: '', payee_id: payeeId, amount: '', frequency: 'monthly', day_of_month: String(Number(today.slice(8, 10)) || 5), start_date: today, end_date: '',
@@ -119,7 +145,10 @@ function Inner() {
   groups.done.sort((a, b) => (b.paid_at ?? b.due_date).localeCompare(a.paid_at ?? a.due_date))
   const expenseRules = d.rules.filter((r) => r.kind === 'expense')
   const nextDue = (ruleId: string) => d.bills.find((b) => b.rule_id === ruleId && b.status === 'pending' && b.due_date >= today)?.due_date
-  const banner = reminderText({ today_count: s.today_count, overdue_count: s.overdue_count })
+  const soonCount = s.soon_count ?? groups.upcoming.filter((b) => isSoon(b, today, remindDays)).length
+  const soonAmount = s.soon_amount ?? 0
+  const counts = { today_count: s.today_count, overdue_count: s.overdue_count, soon_count: soonCount, remind_days: remindDays }
+  const banner = reminderText(counts)
 
   const billRow = (b: Bill) => {
     const k = bucketOf(b, today)
@@ -135,7 +164,7 @@ function Inner() {
           </p>
         </div>
         <span className={`tabular font-semibold ${k === 'overdue' ? 'text-danger-700' : 'text-ink'}`}>{money(b.amount)}</span>
-        <span>{k === 'overdue' ? <Badge tone="red">atrasada</Badge> : k === 'today' ? <Badge tone="amber">vence hoje</Badge> : k === 'paid' ? <Badge tone="green">paga</Badge> : k === 'cancelled' ? <Badge>cancelada</Badge> : <Badge tone="stone">a vencer</Badge>}</span>
+        <span>{k === 'overdue' ? <Badge tone="red">atrasada</Badge> : k === 'today' ? <Badge tone="amber">vence hoje</Badge> : k === 'paid' ? <Badge tone="green">paga</Badge> : k === 'cancelled' ? <Badge>cancelada</Badge> : isSoon(b, today, remindDays) ? <Badge tone="blue">vence em breve</Badge> : <Badge tone="stone">a vencer</Badge>}</span>
         <div className="flex flex-wrap gap-1">
           {b.status === 'pending' && canConfirm && <Button onClick={() => setPay({ bill: b, amount: String(b.amount), method: b.payment_method ?? '' })}>Pagar</Button>}
           {b.status === 'pending' && canManage && <Button variant="ghost" onClick={() => setAdjust({ bill: b, amount: String(b.amount), due: b.due_date })}>Ajustar</Button>}
@@ -165,13 +194,27 @@ function Inner() {
           <Button onClick={() => setRule(newRule('expense'))}>Nova conta</Button>
         </>} />
 
-      {banner && <Alert tone={s.overdue_count ? 'danger' : 'warning'} title="Lembrete">{banner}, somando {money(Number(s.overdue_amount) + Number(s.today_amount))}.</Alert>}
+      {banner && <Alert tone={reminderTone(counts)} title="Lembrete">{banner}, somando {money(Number(s.overdue_amount) + Number(s.today_amount) + Number(soonAmount))}.</Alert>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Atrasadas" value={<span className={s.overdue_count ? 'text-danger-700' : ''}>{money(s.overdue_amount)}</span>} hint={`${s.overdue_count} ${s.overdue_count === 1 ? 'conta' : 'contas'}`} />
         <Stat label="Vencem hoje" value={money(s.today_amount)} hint={`${s.today_count} ${s.today_count === 1 ? 'conta' : 'contas'}`} />
         <Stat label="Próximos 30 dias" value={money(s.next30_amount)} hint={`${s.next30_count} ${s.next30_count === 1 ? 'conta' : 'contas'}`} />
         <Stat label="Pago no mês" value={money(s.paid_month_amount)} hint="Lançado no Financeiro" />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-white px-4 py-3 text-sm text-stone-600">
+        <BellRing className="size-4 shrink-0 text-stone-500" aria-hidden />
+        <span className="font-medium text-ink" id="remind-days-label">Aviso antecipado</span>
+        {canManage
+          ? <div className="w-56 max-w-full"><Select aria-labelledby="remind-days-label" value={String(remindDays)} onChange={(e) => void saveRemindDays(Number(e.target.value))}>
+              {REMIND_DAY_OPTIONS.map((n) => <option key={n} value={n}>{remindLabel(n)}</option>)}
+            </Select></div>
+          : <strong className="text-ink">{remindLabel(remindDays)}</strong>}
+        <span className="min-w-0 flex-1 basis-64">
+          {remindDays === 0 ? 'O menu e o Início avisam no dia do vencimento e das atrasadas.'
+            : `O menu e o Início avisam das contas que vencem ${remindDays === 1 ? 'amanhã' : `nos próximos ${remindDays} dias`}, além das de hoje e das atrasadas.`}
+        </span>
       </div>
 
       <SegmentedControl label="Seções do Contas a pagar" value={tab} onChange={setTab} className="max-w-full overflow-x-auto"

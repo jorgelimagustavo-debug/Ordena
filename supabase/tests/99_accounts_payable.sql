@@ -343,4 +343,68 @@ select test.ok('alterações ficam na auditoria',
   and exists (select 1 from public.audit_logs where tenant_id = test.get('ap_T')::uuid and entity = 'payable_rules'));
 select test.ok('outras lojas, papéis, lançamentos e planos intactos', test.ap_fp() = test.get('ap_fp0'));
 
+
+-- 9. Aviso antecipado (migration 0041) ----------------------------------------------------------------------
+select test.ok('0041: configuração com RLS, cliente só lê, visitante não lê',
+  (select relrowsecurity from pg_class where oid = 'public.payables_settings'::regclass)
+  and not has_table_privilege('authenticated', 'public.payables_settings', 'insert')
+  and not has_table_privilege('authenticated', 'public.payables_settings', 'update')
+  and not has_table_privilege('authenticated', 'public.payables_settings', 'delete')
+  and not has_table_privilege('anon', 'public.payables_settings', 'select'));
+select test.ok('0041: visitante não salva configuração; função interna fora do alcance',
+  not has_function_privilege('anon', 'public.payables_save_settings(uuid, integer)', 'execute')
+  and not has_function_privilege('authenticated', 'private.payables_remind_days(uuid)', 'execute'));
+select test.ok('0041: lembretes continuam só leitura (stable)',
+  (select provolatile = 's' from pg_proc where oid = 'public.payables_reminders(uuid)'::regprocedure));
+insert into auth.users(email) values ('ap.soon@t.local');
+call test.login('ap.soon@t.local');
+insert into test.ctx values ('ap_S', public.create_tenant('Aviso Contas', 'aviso-contas-db', '41999997004', 'basic', 'pizzaria')::text);
+call test.su();
+create function test.ap_s_today() returns date language sql stable security definer as
+  $$ select private.tenant_today(test.get('ap_S')::uuid) $$;
+create function test.ap_s_once(p_desc text, p_days int, p_amount numeric) returns uuid language sql security definer as $$
+  select (public.payables_save_rule(test.get('ap_S')::uuid, null, 'expense', 'outros', p_desc, null, null, p_amount, 'once', null,
+          test.ap_s_today() + p_days, null, null, null, true)->>'id')::uuid $$;
+grant execute on all functions in schema test to anon, authenticated;
+call test.login('ap.soon@t.local');
+select test.ok('sem configuração: padrão de 3 dias e nada a avisar',
+  public.payables_reminders(test.get('ap_S')::uuid) @> '{"remind_days": 3, "soon_count": 0, "today_count": 0, "overdue_count": 0}'
+  and (public.payables_overview(test.get('ap_S')::uuid)->'settings') = '{"remind_days": 3}');
+select test.ap_s_once('Vencida', -2, 25);
+select test.ap_s_once('Hoje', 0, 50);
+insert into test.ctx values ('ap_S_d1', test.ap_s_once('Amanhã', 1, 100)::text);
+select test.ap_s_once('Em 3 dias', 3, 200);
+select test.ap_s_once('Em 4 dias', 4, 400);
+select test.ap_s_once('Em 10 dias', 10, 1000);
+insert into test.ctx values ('ap_S_P', (public.payables_save_payee(test.get('ap_S')::uuid, null, null, null, 'Garçom Breve', 'waiter', null, true)->>'id'));
+select public.payables_save_rule(test.get('ap_S')::uuid, null, 'payroll', 'salario', 'Diária', null, test.get('ap_S_P')::uuid,
+  300, 'once', null, test.ap_s_today() + 2, null, 'pix', null, true);
+select test.ok('3 dias: avisa as que vencem amanhã, em 2 e em 3 dias (com o pagamento da equipe), sem misturar com hoje e atrasadas',
+  public.payables_reminders(test.get('ap_S')::uuid) @> jsonb_build_object('remind_days', 3, 'soon_count', 3, 'soon_amount', 600, 'payroll_soon', 1,
+    'soon_next', test.ap_s_today() + 1, 'today_count', 1, 'today_amount', 50, 'overdue_count', 1, 'overdue_amount', 25));
+select test.ok('resumo da tela traz "vencem em breve" igual aos lembretes',
+  (public.payables_overview(test.get('ap_S')::uuid)->'summary') @> '{"soon_count": 3, "soon_amount": 600, "today_count": 1, "overdue_count": 1}');
+select test.fails('antecedência acima de 15 dias', format($$select public.payables_save_settings(%L, 16)$$, test.get('ap_S')), '22023');
+select test.fails('antecedência negativa', format($$select public.payables_save_settings(%L, -1)$$, test.get('ap_S')), '22023');
+select test.fails('antecedência vazia', format($$select public.payables_save_settings(%L, null)$$, test.get('ap_S')), '22023');
+select test.ok('salvar 10 dias', public.payables_save_settings(test.get('ap_S')::uuid, 10) = '{"remind_days": 10}');
+select test.ok('10 dias: inclui as de 4 e 10 dias', public.payables_reminders(test.get('ap_S')::uuid) @> '{"remind_days": 10, "soon_count": 5, "soon_amount": 2000}'
+  and (public.payables_overview(test.get('ap_S')::uuid)->'settings') = '{"remind_days": 10}');
+select test.ok('salvar 0 dias', public.payables_save_settings(test.get('ap_S')::uuid, 0) = '{"remind_days": 0}');
+select test.ok('0 dias: só no dia e as atrasadas', public.payables_reminders(test.get('ap_S')::uuid) @> '{"soon_count": 0, "soon_amount": 0, "today_count": 1, "overdue_count": 1}');
+select public.payables_save_settings(test.get('ap_S')::uuid, 3);
+select public.payables_pay((select id from public.payables where rule_id = test.get('ap_S_d1')::uuid));
+select test.ok('conta paga sai do aviso antecipado', public.payables_reminders(test.get('ap_S')::uuid) @> '{"soon_count": 2, "soon_amount": 500}');
+select test.ok('salvar de novo não duplica a configuração', (select count(*) = 1 from public.payables_settings where tenant_id = test.get('ap_S')::uuid));
+call test.login('ap.other@t.local');
+select test.fails('dono de outra loja não muda a configuração', format($$select public.payables_save_settings(%L, 5)$$, test.get('ap_S')), '42501');
+select test.ok('dono de outra loja não lê a configuração alheia', (select count(*) from public.payables_settings) = 0);
+call test.login('ap.att@t.local');
+select test.fails('atendente não muda a configuração', format($$select public.payables_save_settings(%L, 5)$$, test.get('ap_T')), '42501');
+call test.login('ap.basic@t.local');
+select test.ok('cada loja tem a sua: a BASIC continua no padrão', public.payables_reminders(test.get('ap_B')::uuid) @> '{"remind_days": 3}');
+call test.su();
+select test.ok('mudança da configuração fica na auditoria',
+  exists (select 1 from public.audit_logs where tenant_id = test.get('ap_S')::uuid and entity = 'payables_settings'));
+
 select count(*) from test.results;

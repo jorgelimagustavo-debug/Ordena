@@ -1421,3 +1421,22 @@ Publicação dos e-mails, 18/12/2026:
   - **Sem login:** as funções `payables_*` respondem 401 e as 3 tabelas novas recusam a leitura (42501).
   - **Depois:** retrato salvo em `ordena-backups/post-contas-final.json`.
   - **Não validado em produção:** o uso logado da tela (cadastro de regra, baixa e reabertura), para não gravar dados de teste lá. Foi validado no ambiente local (E2E 43/43).
+
+## Contas a pagar: aviso antecipado e atualização automática (branch `feat/payables-advance-reminders`), 19/12/2026 — local, não publicado
+- **O que mudou.**
+  - **Aviso antecipado:** cada loja escolhe, na tela Contas a pagar, com quantos dias de antecedência quer ser avisada: só no dia, 1, 2, 3 (padrão), 5, 7, 10 ou 15 dias antes. Só quem tem `payables.manage` muda.
+    - As contas dentro do prazo entram no número do menu, no aviso do Início e no aviso do dia, e ganham a etiqueta "vence em breve" na lista.
+    - Cores: vermelho com atrasada, amarelo com conta de hoje, azul quando só há contas chegando.
+  - **Atualização automática:** os lembretes são consultados de novo a cada 2 minutos com a aba visível e ao voltar para a aba, além de ao trocar de tela. A consulta só lê (GET).
+    - O aviso do dia aparece sozinho na virada do dia, mesmo com o painel parado numa tela.
+    - Com a tela Contas a pagar aberta, a lista se recarrega quando os lembretes mudam por algo feito fora dela (por exemplo, outra pessoa pagou). Não recarrega com uma janela aberta.
+  - Continua só dentro do app: sem e-mail, WhatsApp ou push; n8n e PostHog continuam desligados.
+- **Banco.** Migração `0041` aditiva: tabela `payables_settings` (uma linha por loja, RLS só de leitura, auditoria), `payables_save_settings` e a privada `payables_remind_days`.
+  - `payables_reminders` (continua `stable`) e `payables_overview` ganham os campos do aviso antecipado; as chaves que já existiam continuam iguais.
+  - Sem mudança em planos, preços, permissões, papéis, morge ou `teste-basic-d2b941`.
+- **Testes locais.**
+  - `test:db` ALL OK (1135 asserções, 20 novas); vitest 510/510 (3 novos); `tsc` limpo; ESLint com os mesmos 39 avisos.
+  - E2E `e2e-payables` 55/55 (12 novas verificações, rodado 4 vezes), incluindo a atualização automática com o relógio do navegador adiantado e a checagem de que ela não grava nada. Capturas em `ordena-backups/capturas-aviso-antecipado/`.
+- **Bateria completa (local, sem regressão).** Playwright 602/602; orders 48/48, dispatch 132/132, staff 49/49, routes 53/53; owner 38/39 (a falha conhecida "barra de hoje no gráfico"); nav 180/180, ui 70/70, menu 45/45; CRM 82/82.
+- **Limpeza.** Lojas e contas de QA locais removidas (0 restantes).
+- **Antes de publicar:** aplicar a 0041 em produção (aditiva) e conferir que nenhuma loja tem linha em `payables_settings` (todas no padrão de 3 dias).

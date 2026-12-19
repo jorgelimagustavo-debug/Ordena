@@ -67,7 +67,8 @@ estoque e cupom (com bloqueio de linha) no servidor.
 - **Isolamento:** FKs compostas `(tenant_id, id)`. Regra, pessoa ou conta de outra loja é recusada (PT404/42501), o que está coberto no `test:db` e no E2E.
 - **Dados pessoais:** só o nome de quem recebe. Quando há vínculo, o nome vem do cadastro da equipe. Sem CPF, documento ou dados bancários.
 - **Baixa dupla:** a conta é travada (`for update`) antes de conferir a situação, e uma conta já paga é recusada.
-- **Auditoria:** `audit_row` em regras, pessoas e contas.
+- **Auditoria:** `audit_row` em regras, pessoas, contas e na configuração do aviso antecipado (`payables_settings`, 0041).
+- **Aviso antecipado e atualização automática:** a configuração só é lida com `payables.view` e só muda com `payables.manage`. A atualização automática dos lembretes é só leitura (`stable`, por GET), sem nenhuma escrita, o que o E2E confere.
 
 ## Programa de pontos
 - **Acesso:** só com o recurso `crm` (PRO e MASTER) e a permissão da ação (`loyalty.*`), conferidos no banco por `private.require_can`. As funções são `security definer` com `search_path` vazio e sem acesso para `anon`.

@@ -97,6 +97,7 @@ Migrations em `supabase/migrations` (aplicar em ordem). Testes em `supabase/test
   - privadas: `tenant_today`, `payables_dates`, `payables_generate`, `payables_generate_all`, `payables_drop_future`, `payee_display_name`.
 - Tarefa pg_cron `ordena_payables_generate`, diária às 03:17 UTC, só quando o pg_cron existe.
 - RLS: ativa nas três tabelas desde a criação. Só leitura, com `payables.view`; escrita só pelas funções. Detalhes em `docs/ACCOUNTS_PAYABLE.md`.
+- `payables_settings` (0041): uma linha por loja, `remind_days` (0 a 15; sem linha = 3) = antecedência do aviso. RLS só de leitura (`payables.view`); escrita só por `payables_save_settings` (`payables.manage`); privada `payables_remind_days`. `payables_reminders` e `payables_overview` passam a devolver o aviso antecipado (`soon_*`).
 
 ## Programa de pontos (migração 0039, aditiva, em produção)
 - `loyalty_settings` (uma linha por loja): `enabled` (padrão false), `points_per_real` numeric(8,2) de 0 a 100, `min_order_value`, `enabled_at`, `updated_by`. Auditoria por gatilho.

@@ -6,7 +6,7 @@ import { useData } from '@/lib/useData'
 import { money } from '@/lib/format'
 import { Alert, Badge, ButtonLink, Card, LoadError, PageHeader, PageSkeleton, Stat } from '@/components/ui'
 import { usePayablesReminders } from '@/lib/payablesReminders'
-import { reminderText } from '@/lib/payables'
+import { reminderText, reminderTone } from '@/lib/payables'
 import { LimitMeter } from '@/components/gates'
 import { NAV } from '@/components/AppShell'
 import { PreparingBanner } from '@/components/PreparingBanner'
@@ -76,16 +76,16 @@ export default function Dashboard() {
   )
 }
 
-/** Lembrete do Contas a pagar no Início (contas que vencem hoje e atrasadas, inclusive pagamentos da equipe). */
+/** Lembrete do Contas a pagar no Início: atrasadas, de hoje e as que vencem nos próximos dias (inclusive pagamentos da equipe). */
 function PayablesBanner() {
   const t = useTenant()
   const { reminders: r } = usePayablesReminders()
   const text = reminderText(r)
   if (!r || !text) return null
-  const total = Number(r.today_amount) + Number(r.overdue_amount)
-  const team = r.payroll_today + r.payroll_overdue
+  const total = Number(r.today_amount) + Number(r.overdue_amount) + Number(r.soon_amount ?? 0)
+  const team = r.payroll_today + r.payroll_overdue + (r.payroll_soon ?? 0)
   return (
-    <Alert tone="warning" title="Contas a pagar"
+    <Alert tone={reminderTone(r)} title="Contas a pagar"
       action={<ButtonLink variant="secondary" to={`/app/${t.tenant.slug}/contas-a-pagar`}>Ver contas a pagar</ButtonLink>}>
       {text}, somando {money(total)}.{team > 0 && ` Inclui ${team} ${team === 1 ? 'pagamento' : 'pagamentos'} da equipe.`}
     </Alert>

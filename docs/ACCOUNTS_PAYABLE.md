@@ -50,11 +50,17 @@ Tela: **Financeiro & Relatórios › Contas a pagar** (`/app/<loja>/contas-a-pag
 - **Reabrir** uma conta paga cancela a despesa ligada a ela. O lançamento continua no histórico, sem ser apagado, e a conta volta para pendente. Pagar de novo cria outra despesa.
 - Pagar duas vezes é recusado.
 
-### Lembretes (só dentro do app nesta v1)
+### Lembretes (só dentro do app)
 Calculados no fuso da loja:
-- **Menu:** número de contas que vencem hoje e atrasadas no item "Contas a pagar", com o texto para leitores de tela.
-- **Início (Dashboard):** aviso "N contas atrasadas e N vencem hoje, somando R$ X", com quantos são pagamentos da equipe e o link para a tela.
-- **Aviso do dia:** uma notificação ao abrir o painel, uma vez por loja e por dia.
+- **Aviso antecipado (migração 0041):** cada loja escolhe, na própria tela, com quantos dias de antecedência quer ser avisada: só no dia, 1, 2, 3 (padrão), 5, 7, 10 ou 15 dias antes. Só quem tem `payables.manage` muda.
+  - As contas pendentes dentro desse prazo entram no número do menu, no aviso do Início e no aviso do dia, e aparecem na lista com a etiqueta "vence em breve".
+  - Cores: vermelho quando há atrasada, amarelo quando há conta de hoje e azul quando só há contas chegando.
+- **Menu:** número de contas atrasadas, de hoje e que vencem em breve no item "Contas a pagar", com o texto para leitores de tela.
+- **Início (Dashboard):** aviso "N contas atrasadas, N vencem hoje e N vencem nos próximos 3 dias, somando R$ X", com quantos são pagamentos da equipe e o link para a tela.
+- **Aviso do dia:** uma notificação, uma vez por loja e por dia.
+- **Atualização automática:** os lembretes são consultados de novo ao trocar de tela, a cada 2 minutos com a aba visível e ao voltar para a aba (se a última consulta tiver mais de 30 segundos). A consulta só lê (GET).
+  - Com o painel parado numa tela, o aviso do dia aparece sozinho na virada do dia, e o número do menu e o aviso do Início acompanham pagamentos feitos por outra pessoa.
+  - Com a tela Contas a pagar aberta, a lista se recarrega sozinha quando os lembretes mudam por algo que não foi feito nela (outra pessoa pagou, virou o dia, uma conta entrou no prazo). Não recarrega com uma janela aberta.
 - **Tela:** quadros "Atrasadas", "Vencem hoje", "Próximos vencimentos (60 dias)" e "Pagas e canceladas no mês", mais o resumo "Próximos 30 dias".
 - Sem e-mail nem WhatsApp: o n8n continua desligado.
 
@@ -69,7 +75,7 @@ Calculados no fuso da loja:
 - Atendente, cozinha, entregador e papéis personalizados sem essas permissões são bloqueados no banco (funções e RLS), na rota e no menu.
 - **Lojas existentes:** a migração deu as 3 permissões ao papel de sistema "gerente" das lojas reais. A **morge** e as lojas de teste (`is_test`, como a `teste-basic-d2b941`) ficaram de fora. As lojas novas recebem as permissões pelo modelo do gerente.
 
-## Banco (migração 0040, aditiva)
+## Banco (migrações 0040 e 0041, aditivas)
 - **Tabelas novas, com RLS desde a criação:** `payroll_payees`, `payable_rules` e `payables`.
   - Só política de leitura, com `payables.view`.
   - `authenticated` não tem INSERT, UPDATE nem DELETE; a escrita é só pelas funções.
@@ -82,6 +88,9 @@ Calculados no fuso da loja:
   - `tenant_today`, `payables_dates`;
   - `payables_generate`, `payables_generate_all`, `payables_drop_future`;
   - `payee_display_name`.
+- **0041 (aviso antecipado):** tabela `payables_settings` (uma linha por loja, `remind_days` de 0 a 15; sem linha = 3), com RLS só de leitura (`payables.view`) e auditoria.
+  - `payables_save_settings` (com `payables.manage`) salva a antecedência; `private.payables_remind_days` lê o valor com o padrão.
+  - `payables_reminders` (continua `stable`, por GET) passa a devolver `remind_days`, `soon_count`, `soon_amount`, `payroll_soon` e `soon_next`. `payables_overview` passa a devolver `settings` e `soon_count`/`soon_amount` no resumo. As chaves que já existiam continuam iguais.
 - **Erros:** PT404 (não encontrado), 22023 (validação) e 42501 (sem permissão).
 
 ## Testes
@@ -94,18 +103,21 @@ Calculados no fuso da loja:
   - baixa com uma despesa, baixa dupla recusada, reabertura que cancela a despesa;
   - ajuste preservado na edição da regra, cancelamento, pessoa desativada;
   - permissões: atendente, cozinha, entregador, outra loja e visitante bloqueados; `payables.*` separado de `financial.*`;
-  - BASIC liberado, bloqueio sem o recurso, auditoria e outras lojas intactas.
-- `src/lib/payables.test.ts` (vitest) testa as regras de data da prévia, os rótulos e os textos de lembrete.
+  - BASIC liberado, bloqueio sem o recurso, auditoria e outras lojas intactas;
+  - aviso antecipado: padrão de 3 dias, 0, 10 e valores fora do intervalo recusados; contas de hoje e atrasadas separadas das que vencem em breve; conta paga sai do aviso; uma configuração por loja; outra loja e atendente bloqueados; auditoria.
+- `src/lib/payables.test.ts` (vitest) testa as regras de data da prévia, os rótulos, os textos e as cores do lembrete, o prazo do aviso antecipado e a assinatura usada na atualização automática.
 - `scripts/e2e-payables.mjs` (E2E local, só lojas de QA e Supabase local) percorre a tela do gerente:
   - despesa recorrente, atrasada, número no menu e lembrete;
   - baixa e despesa no Financeiro, reabertura, ajuste e cancelamento;
   - equipe com Garçom, Entregador e Cozinheiro(a) sem login, e o bloqueio de duplicado;
   - aviso no Início;
   - atendente, outra loja e visitante bloqueados;
+  - aviso antecipado: etiqueta "vence em breve", troca da antecedência (0, 7 e 3 dias) salva no banco, bloqueio do atendente e de outra loja;
+  - atualização automática (relógio do navegador adiantado 2 minutos): o aviso do Início muda sozinho sem nenhuma escrita, e a lista aberta move para "Pagas" a conta paga por outra pessoa;
   - BASIC e celular sem rolagem lateral.
 
 ## Limites da v1
-- Lembretes só no app: sem e-mail, WhatsApp ou push.
+- Lembretes só no app (com o painel aberto): sem e-mail, WhatsApp ou push.
 - Sem anexo de boleto ou comprovante, sem parcelamento e sem centro de custo.
 - Contas avulsas são regras de repetição "única".
 - A baixa lança a despesa com a data de hoje (regime de caixa). Não há data retroativa.

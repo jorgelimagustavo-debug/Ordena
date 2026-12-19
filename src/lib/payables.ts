@@ -55,13 +55,23 @@ export interface Payee {
 export interface Overview {
   today: string; from: string; to: string; bills: Bill[]; rules: Rule[]; payees: Payee[]
   candidates: { members: { id: string; name: string; base_role: string; role_name: string }[]; couriers: { id: string; name: string }[] } | null
+  settings?: { remind_days: number }
   summary: { overdue_count: number; overdue_amount: number; today_count: number; today_amount: number
+    soon_count?: number; soon_amount?: number
     next30_count: number; next30_amount: number; paid_month_amount: number }
 }
+/** Lembretes (payables_reminders): hoje, atrasadas e as que vencem nos próximos `remind_days` dias (aviso antecipado, 0041). */
 export interface Reminders {
   today: string; today_count: number; today_amount: number; overdue_count: number; overdue_amount: number
   payroll_today: number; payroll_overdue: number
+  remind_days?: number; soon_count?: number; soon_amount?: number; payroll_soon?: number; soon_next?: string | null
 }
+type ReminderCounts = Pick<Reminders, 'today_count' | 'overdue_count'> & Partial<Pick<Reminders, 'soon_count' | 'remind_days'>>
+
+/** Antecedência do aviso: padrão 3 dias; 0 = só no dia do vencimento. */
+export const DEFAULT_REMIND_DAYS = 3
+export const REMIND_DAY_OPTIONS = [0, 1, 2, 3, 5, 7, 10, 15] as const
+export const remindLabel = (n: number) => (n === 0 ? 'Só no dia do vencimento' : n === 1 ? '1 dia antes' : `${n} dias antes`)
 
 // ---- Datas (texto ISO "AAAA-MM-DD", sem fuso: o "hoje" vem do banco, no fuso da loja) ----
 const toDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)) }
@@ -130,16 +140,38 @@ export function dueLabel(due: string, today: string): string {
   return d < 0 ? `venceu há ${-d} dias` : `vence em ${d} dias`
 }
 
-/** Texto do lembrete (Dashboard e aviso do dia). Vazio quando não há nada pendente para hoje ou atrasado. */
-export function reminderText(r: Pick<Reminders, 'today_count' | 'overdue_count'> | null | undefined): string {
+/** Texto do lembrete (menu, Início, aviso do dia e tela). Vazio quando não há nada atrasado, para hoje ou para os próximos dias. */
+export function reminderText(r: ReminderCounts | null | undefined): string {
   if (!r) return ''
   const parts: string[] = []
   if (r.overdue_count) parts.push(`${r.overdue_count} ${r.overdue_count === 1 ? 'conta atrasada' : 'contas atrasadas'}`)
   if (r.today_count) parts.push(`${r.today_count} ${r.today_count === 1 ? 'conta vence hoje' : 'contas vencem hoje'}`)
-  return parts.join(' e ')
+  const soon = r.soon_count ?? 0
+  if (soon) {
+    const days = r.remind_days ?? DEFAULT_REMIND_DAYS
+    const when = days === 1 ? 'amanhã' : `nos próximos ${days} dias`
+    parts.push(`${soon} ${soon === 1 ? 'conta vence' : 'contas vencem'} ${when}`)
+  }
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}` : parts.join('')
 }
 
-export const pendingTotal = (r: Pick<Reminders, 'today_count' | 'overdue_count'> | null | undefined) => (r ? r.today_count + r.overdue_count : 0)
+/** Total do número no menu: atrasadas + hoje + as que vencem em breve. */
+export const pendingTotal = (r: ReminderCounts | null | undefined) => (r ? r.today_count + r.overdue_count + (r.soon_count ?? 0) : 0)
+
+/** Cor do aviso: vermelho com atrasada, amarelo com conta de hoje, azul quando só há contas chegando. */
+export function reminderTone(r: ReminderCounts | null | undefined): 'danger' | 'warning' | 'info' {
+  if (r?.overdue_count) return 'danger'
+  if (r?.today_count) return 'warning'
+  return 'info'
+}
+
+/** Conta pendente que entra no aviso antecipado (vence depois de hoje, dentro da antecedência). */
+export const isSoon = (b: Pick<Bill, 'status' | 'due_date'>, today: string, remindDays: number) =>
+  b.status === 'pending' && b.due_date > today && diffDays(b.due_date, today) <= remindDays
+
+/** Assinatura dos lembretes: muda quando algo relevante muda (para atualizar a tela aberta sozinha). */
+export const reminderKey = (r: Reminders | null | undefined) =>
+  r ? [r.today, r.remind_days, r.overdue_count, r.overdue_amount, r.today_count, r.today_amount, r.soon_count, r.soon_amount].join('|') : ''
 
 /** Data ISO → "dd/mm/aaaa" sem passar pelo fuso do navegador. */
 export const brDate = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—')

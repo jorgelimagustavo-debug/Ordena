@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, brDate, bucketOf, diffDays, dueLabel, JOB_TITLES, occurrences, pendingTotal, previewDates, reminderText, suggestJobTitle } from './payables'
+import { addDays, brDate, bucketOf, diffDays, dueLabel, isSoon, JOB_TITLES, occurrences, pendingTotal, previewDates, reminderKey, reminderText, reminderTone,
+  remindLabel, REMIND_DAY_OPTIONS, suggestJobTitle } from './payables'
 
 describe('contas a pagar: datas (espelho de private.payables_dates)', () => {
   it('mensal dia 31 vira o último dia do mês', () => {
@@ -62,6 +63,36 @@ describe('contas a pagar: lembretes e situação', () => {
     expect(reminderText({ today_count: 1, overdue_count: 0 })).toBe('1 conta vence hoje')
     expect(reminderText({ today_count: 2, overdue_count: 1 })).toBe('1 conta atrasada e 2 contas vencem hoje')
     expect(pendingTotal({ today_count: 2, overdue_count: 3 })).toBe(5)
+  })
+  it('aviso antecipado: texto, total, cor e opções', () => {
+    expect(reminderText({ today_count: 0, overdue_count: 0, soon_count: 2, remind_days: 3 })).toBe('2 contas vencem nos próximos 3 dias')
+    expect(reminderText({ today_count: 0, overdue_count: 0, soon_count: 1, remind_days: 1 })).toBe('1 conta vence amanhã')
+    expect(reminderText({ today_count: 0, overdue_count: 0, soon_count: 1 })).toBe('1 conta vence nos próximos 3 dias')
+    expect(reminderText({ today_count: 1, overdue_count: 2, soon_count: 3, remind_days: 7 }))
+      .toBe('2 contas atrasadas, 1 conta vence hoje e 3 contas vencem nos próximos 7 dias')
+    expect(reminderText({ today_count: 1, overdue_count: 0, soon_count: 0, remind_days: 5 })).toBe('1 conta vence hoje')
+    expect(pendingTotal({ today_count: 1, overdue_count: 2, soon_count: 4 })).toBe(7)
+    expect(reminderTone({ today_count: 1, overdue_count: 1 })).toBe('danger')
+    expect(reminderTone({ today_count: 1, overdue_count: 0, soon_count: 2 })).toBe('warning')
+    expect(reminderTone({ today_count: 0, overdue_count: 0, soon_count: 2 })).toBe('info')
+    expect(REMIND_DAY_OPTIONS[0]).toBe(0)
+    expect(Math.max(...REMIND_DAY_OPTIONS)).toBe(15)
+    expect([remindLabel(0), remindLabel(1), remindLabel(3)]).toEqual(['Só no dia do vencimento', '1 dia antes', '3 dias antes'])
+  })
+  it('conta dentro da antecedência', () => {
+    const today = '2026-12-18'
+    expect(isSoon({ status: 'pending', due_date: '2026-12-21' }, today, 3)).toBe(true)
+    expect(isSoon({ status: 'pending', due_date: '2026-12-22' }, today, 3)).toBe(false)
+    expect(isSoon({ status: 'pending', due_date: today }, today, 3)).toBe(false)
+    expect(isSoon({ status: 'paid', due_date: '2026-12-19' }, today, 3)).toBe(false)
+    expect(isSoon({ status: 'pending', due_date: '2026-12-19' }, today, 0)).toBe(false)
+  })
+  it('assinatura dos lembretes muda só com mudança relevante', () => {
+    const base = { today: '2026-12-18', today_count: 1, today_amount: 10, overdue_count: 0, overdue_amount: 0, payroll_today: 0, payroll_overdue: 0, remind_days: 3, soon_count: 0, soon_amount: 0 }
+    expect(reminderKey(base)).toBe(reminderKey({ ...base }))
+    expect(reminderKey(base)).not.toBe(reminderKey({ ...base, soon_count: 1, soon_amount: 5 }))
+    expect(reminderKey(base)).not.toBe(reminderKey({ ...base, today: '2026-12-19' }))
+    expect(reminderKey(null)).toBe('')
   })
   it('cinco cargos de pagamento, com sugestão a partir do papel de acesso', () => {
     expect(Object.values(JOB_TITLES)).toEqual(['Entregador', 'Cozinheiro(a)', 'Atendente', 'Gerente', 'Garçom'])
