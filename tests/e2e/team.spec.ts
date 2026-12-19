@@ -10,7 +10,7 @@ import { BASE_URL, isLocalSupabase } from './helpers/env'
 import { publicClient } from './helpers/qa'
 import { loginUI, noHorizontalScroll, watchPage } from './helpers/page'
 
-const ROLES = ['Atendente', 'Cozinha', 'Entregador', 'Gerente']
+const ROLES = ['Atendente', 'Garçom', 'Cozinha', 'Entregador', 'Gerente']
 const MAILPIT = (process.env.MAILPIT_URL ?? 'http://127.0.0.1:54324').replace(/\/$/, '')
 
 async function openTeam(page: Page, slug: string) {

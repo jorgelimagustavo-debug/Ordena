@@ -17,7 +17,7 @@ export const NAV_GROUPS: NavGroup[] = ['Operação', 'Cardápio', 'Vendas & Clie
 export const NAV: NavItem[] = [
   { to: '', label: 'Início', icon: LayoutDashboard, perm: 'dashboard.view' },
   { to: 'pedidos', label: 'Pedidos', icon: ClipboardList, perm: 'orders.view', feature: 'order_management', group: 'Operação' },
-  { to: 'mesas', label: 'Mesas', icon: UtensilsCrossed, perm: 'tables.view', feature: 'order_management', group: 'Operação' },
+  { to: 'mesas', label: 'Comandas e mesas', icon: UtensilsCrossed, perm: 'tables.view', feature: 'order_management', group: 'Operação' },
   { to: 'resumo', label: 'Resumo do dia', icon: ClipboardCheck, perm: 'orders.view', feature: 'order_management', group: 'Operação' },
   { to: 'insight', label: 'ORDENA Insight', icon: Radar, perm: 'dashboard.view', group: 'Operação' },
   { to: 'cozinha', label: 'Cozinha', icon: ChefHat, perm: 'kitchen.view', feature: 'order_management', group: 'Operação' },

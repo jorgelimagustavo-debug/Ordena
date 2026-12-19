@@ -1,11 +1,11 @@
 // Peças da tela Equipe sem acesso a dados (usadas pela tela e pelo Storybook).
 import { useId, useState, type ReactNode } from 'react'
-import { Bike, Check, ChefHat, ClipboardCopy, Headset, KeyRound, MailCheck, MessageCircle, ShieldCheck, UserCog, UserPlus } from 'lucide-react'
+import { Bike, Check, ChefHat, ClipboardCopy, ConciergeBell, Headset, KeyRound, MailCheck, MessageCircle, ShieldCheck, UserCog, UserPlus } from 'lucide-react'
 import { Badge, Button, buttonClass, cn } from '@/components/ui'
 import { accessMessage, accessWhatsappUrl, loginUrl, rolePreset, type AccessInfo, type TeamRole } from '@/lib/team'
 import { Reveal } from '@/components/motion'
 
-const ICONS: Record<string, typeof Headset> = { attendant: Headset, kitchen: ChefHat, courier: Bike, manager: UserCog }
+const ICONS: Record<string, typeof Headset> = { attendant: Headset, waiter: ConciergeBell, kitchen: ChefHat, courier: Bike, manager: UserCog }
 
 /** "Como funciona" em 3 passos: adicionar, enviar o acesso e o primeiro login do funcionário. */
 export function TeamHowItWorks({ origin, className }: { origin: string; className?: string }) {

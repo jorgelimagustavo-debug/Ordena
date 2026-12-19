@@ -7,15 +7,16 @@ export interface TeamRole { id: string; key: string; name: string; description: 
 
 export interface RolePreset { audience: string; access: string }
 
-/** Texto dos papéis padrão (modelos de 0004/0034). O papel pode ter sido ajustado pela loja: a lista real fica no bloco "Ver permissões". */
+/** Texto dos papéis padrão (modelos de 0004/0034/0042). O papel pode ter sido ajustado pela loja: a lista real fica no bloco "Ver permissões". */
 export const ROLE_PRESETS: Record<string, RolePreset> = {
-  attendant: { audience: 'Atendentes, caixas e garçons', access: 'Recebe e confirma pedidos, abre mesas, cadastra clientes e acompanha as entregas. Não vê financeiro nem configurações.' },
+  attendant: { audience: 'Atendentes e caixas', access: 'Recebe e confirma pedidos, abre mesas, cadastra clientes e acompanha as entregas. Não vê financeiro nem configurações.' },
+  waiter: { audience: 'Garçons e garçonetes', access: 'Só comandas e mesas: abre, lança rodadas, marca servida e pede a conta. Não fecha conta, não vê financeiro, clientes nem configurações.' },
   kitchen: { audience: 'Cozinheiros e auxiliares', access: 'Vê só a fila da cozinha e marca o preparo e o pronto. Não vê telefone nem endereço dos clientes.' },
   courier: { audience: 'Motoboys e entregadores', access: 'Vê só as próprias entregas no celular, com endereço, mapa e o botão de entregue.' },
   manager: { audience: 'Gerentes e encarregados', access: 'Cuida da operação, do cardápio, do financeiro e dos relatórios. Não muda plano, equipe nem permissões.' },
 }
 
-const ORDER = ['attendant', 'kitchen', 'courier', 'manager']
+const ORDER = ['attendant', 'waiter', 'kitchen', 'courier', 'manager']
 
 /** Papéis que podem ser atribuídos (nunca o de proprietário), na ordem dos cartões: padrões primeiro, depois os personalizados. */
 export function pickerRoles<T extends TeamRole>(roles: T[]): T[] {

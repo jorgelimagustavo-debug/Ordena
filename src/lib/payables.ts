@@ -33,6 +33,7 @@ export function suggestJobTitle(baseRole: string | null | undefined): JobTitle {
     case 'courier': return 'courier'
     case 'kitchen': return 'cook'
     case 'manager': return 'manager'
+    case 'waiter': return 'waiter'
     default: return 'attendant'
   }
 }

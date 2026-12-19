@@ -13,6 +13,12 @@ describe('pickerRoles', () => {
   it('nunca oferece o papel de proprietário e põe os padrões na ordem dos cartões', () => {
     expect(pickerRoles(roles).map((r) => r.key)).toEqual(['attendant', 'kitchen', 'courier', 'manager', 'caixa'])
   })
+  it('papel de acesso Garçom (0042) vem logo depois do Atendente, com texto próprio e sem financeiro', () => {
+    const withWaiter = [...roles, role('waiter', 'Garçom')]
+    expect(pickerRoles(withWaiter).map((r) => r.key)).toEqual(['attendant', 'waiter', 'kitchen', 'courier', 'manager', 'caixa'])
+    expect(rolePreset(withWaiter.at(-1)!).audience).toMatch(/garçons/i)
+    expect(rolePreset(withWaiter.at(-1)!).access).toMatch(/Não fecha conta, não vê financeiro/)
+  })
   it('papel personalizado com chave de papel padrão não toma o lugar dele', () => {
     const fake = role('kitchen2', 'Cozinha B', { base_role: 'custom', is_system: false })
     expect(pickerRoles([fake, ...roles]).map((r) => r.key).slice(-2)).toEqual(['caixa', 'kitchen2'])

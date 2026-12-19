@@ -100,5 +100,6 @@ describe('contas a pagar: lembretes e situação', () => {
     expect(suggestJobTitle('courier')).toBe('courier')
     expect(suggestJobTitle('manager')).toBe('manager')
     expect(suggestJobTitle('attendant')).toBe('attendant')
+    expect(suggestJobTitle('waiter')).toBe('waiter') // papel de acesso Garçom → cargo Garçom (só sugestão)
   })
 })
