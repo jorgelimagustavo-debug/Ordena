@@ -1390,7 +1390,7 @@ Publicação dos e-mails, 18/12/2026:
 - **Falta (proprietário):** Sender name "Ordena" e os 6 templates no painel do Supabase Auth, depois o teste real por "Recuperar senha" (guia em `docs/EMAILS.md`).
 
 
-## Contas a pagar (branch `feat/accounts-payable`), 18/12/2026 — local, não publicado
+## Contas a pagar (branch `feat/accounts-payable`), 18/12/2026 — publicado em 19/12/2026
 - **O que mudou.** Tela nova **Financeiro & Relatórios › Contas a pagar** para todos os planos (BASIC, PRO e MASTER), pelo recurso `financial_management`, que já está nos três. Detalhes em `docs/ACCOUNTS_PAYABLE.md`.
   - **Despesas recorrentes:** luz, água, aluguel, internet, gás, telefone, fornecedor, impostos, manutenção e outros, com repetição única, semanal, quinzenal, mensal ou anual. O banco gera os vencimentos dos próximos 60 dias, um por regra e competência (índice único), então nada se repete.
   - **Equipe por cargo:** Entregador, Cozinheiro(a), Atendente, Gerente e Garçom. Garçom é só cargo de pagamento, sem papel de acesso novo.
@@ -1409,4 +1409,15 @@ Publicação dos e-mails, 18/12/2026:
   - **Ajuste da primeira rodada:** a 1ª versão dos lembretes gerava contas a cada tela (POST), o que quebrou as checagens "nenhuma escrita" em 24 testes do Playwright e 7 do nav/ui. A geração saiu dos lembretes e ficou ao salvar a regra, ao abrir a tela e na rotina diária.
   - A seção "Próximos vencimentos" passou a mostrar 60 dias, porque a próxima conta mensal pode cair em 31 dias. O resumo continua mostrando "Próximos 30 dias".
 - **Limpeza.** Lojas e contas de QA locais removidas (0 restantes).
-- **Antes de publicar:** aplicar a 0040 em produção (aditiva) e conferir que a morge e a `teste-basic-d2b941` ficam com 0 permissões `payables.*` e o gerente da morgr com 3.
+- **Publicação do Contas a pagar (19/12/2026).** Aprovada pelo proprietário. Seguiu o mesmo ritual das outras publicações.
+  - **Antes:** retrato de produção igual ao da publicação anterior; backup em `ordena-backups/pre-contas-baseline.json` e `pre-contas-8169464.bundle`; na Vercel só `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
+  - **Banco:** 0040 aplicada (produção registra a versão `20261219002047`; 40 migrações). RLS em 60/60 tabelas, 123 políticas.
+    - Políticas, índices, gatilhos, funções e colunas que já existiam: mesmos hashes de antes (só os objetos novos foram somados).
+    - Permissões `payables.*`: 3 no gerente da morgr (66 → 69); 0 na morge e na `teste-basic-d2b941`, com as permissões, dados, arquivos e cadastro das duas idênticos.
+    - Planos, versões, preços e direitos idênticos. Tarefa `ordena_payables_generate` (`17 3 * * *`) ativa no pg_cron. Tabelas novas com 0 linhas: nenhum dado de teste gravado em produção.
+  - **Site:** `main` e `fase-h-wip` avançados para `cf9ea8d`; deploy de produção READY servindo ordenaapp.com.br (www redireciona).
+  - **Varredura do bundle:** 108 arquivos (um pedaço novo, `Payables`); nenhum SHA, repositório, `N8N_*`, `phc_` ou `service_role`; `posthog` só no código desligado; a ponte n8n continua vazia (32 bytes).
+  - **Navegador** (computador e celular): só ordenaapp.com.br e o Supabase do projeto, 0 erros de JS; `/app/morge/contas-a-pagar` sem login vai para `/entrar`.
+  - **Sem login:** as funções `payables_*` respondem 401 e as 3 tabelas novas recusam a leitura (42501).
+  - **Depois:** retrato salvo em `ordena-backups/post-contas-final.json`.
+  - **Não validado em produção:** o uso logado da tela (cadastro de regra, baixa e reabertura), para não gravar dados de teste lá. Foi validado no ambiente local (E2E 43/43).
