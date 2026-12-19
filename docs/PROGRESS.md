@@ -1452,7 +1452,7 @@ Publicação dos e-mails, 18/12/2026:
   - **Depois:** retrato salvo em `ordena-backups/post-aviso-final.json`.
   - **Não validado em produção:** o uso logado (troca da antecedência e a atualização automática), para não gravar dados de teste lá. Foi validado no ambiente local (E2E 55/55).
 
-## ORDENA Comandas — fase 1: comandas e mesas (branch `feat/ordena-comandas`), 19/12/2026 — local, não publicado
+## ORDENA Comandas — fase 1: comandas e mesas (branch `feat/ordena-comandas`), 19/12/2026 — publicado
 - **O que mudou.** A tela **Mesas** virou **Comandas e mesas** (mesma rota `/app/<loja>/mesas`), em todos os planos pelo recurso `order_management`. Detalhes em `docs/COMANDAS.md`.
   - **Abas:** Visão geral (números do momento, comandas abertas e quadro das mesas), Comandas (com busca), Mesas (filtro por setor e situação) e Histórico (hoje, 7 ou 30 dias; tipo, situação, responsável e busca).
   - **Nova comanda:** comanda numerada (número automático, reaproveitado depois do fechamento) ou mesa livre, com cliente, telefone, pessoas, responsável e observações, todos opcionais. Número já aberto é recusado.
@@ -1471,4 +1471,16 @@ Publicação dos e-mails, 18/12/2026:
   - E2E novo `e2e-comandas` 54/54 (rodado 2 vezes); regressão do Garçom Mesa `e2e-tables` 52/52 contra a tela nova. Capturas em `ordena-backups/capturas-comandas/`.
 - **Bateria completa (local, sem regressão).** Playwright 605/605 (3 a mais pelo cartão do Garçom na Equipe); orders 48/48, dispatch 132/132, staff 49/49, routes 53/53; owner 38/39 (a falha conhecida "barra de hoje no gráfico"); nav 180/180, ui 70/70, menu 45/45; CRM 82/82; Contas a pagar 55/55.
 - **Limpeza.** Lojas e contas de QA locais removidas (0 restantes).
-- **Pendente:** aprovação do proprietário para publicar (migração 0042 + `main`).
+- **Publicação (19/12/2026), aprovada pelo proprietário.**
+  - **Antes:** retrato igual ao da publicação anterior (`post-aviso-final.json`), salvo em `ordena-backups/pre-comandas-baseline.json`, mais o bundle git `pre-comandas-266ff77.bundle`. Nenhum papel Garçom em produção. Vercel só com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`: PostHog e n8n continuam desligados.
+  - **Banco:** migração `0042` aplicada (42 migrações). As 19 funções novas ou substituídas têm o mesmo hash das testadas no `test:db`; as outras 244 não foram tocadas.
+    - Políticas e gatilhos que já existiam: mesmos hashes. Acréscimos exatamente os da migração: 5 políticas, 7 índices, 5 gatilhos e 26 colunas. RLS 63/63.
+    - Papel Garçom criado só na morgr, sem membros, com `tables.view` e `tables.create`. As 69 permissões antigas da morgr não mudaram (71 no total).
+    - **Morge e `teste-basic-d2b941` não receberam o papel Garçom** e ficaram idênticas (loja, configurações, produtos, pedidos, membros, entregadores, arquivos e permissões). Planos, versões, preços e direitos idênticos; o ORDENA Insight continua liberado em todos os planos.
+    - 0 setores e 0 eventos: nenhum dado de teste gravado em produção.
+  - **Site:** `main` e `fase-h-wip` avançados por fast-forward para `c81fea7`; deploy de produção READY.
+  - **Varredura do bundle:** 109 arquivos; nenhum SHA, repositório, `N8N_*`, `phc_` ou `service_role`; a ponte n8n continua vazia (32 bytes); o código das Comandas está no ar.
+  - **Navegador:** só ordenaapp.com.br e o Supabase do projeto, 0 erros de JS; `/app/morge/mesas` e `/app/morge/equipe` sem login vão para `/entrar`.
+  - **Sem login:** as 12 funções (10 novas, `table_board` e `table_session_detail`) respondem 401; `dining_sectors` e `table_session_events` recusam a leitura (42501).
+  - **Depois:** retrato salvo em `ordena-backups/post-comandas-final.json`.
+  - **Não validado em produção:** o uso logado (abrir comanda, pedir a conta, papel Garçom), para não gravar dados de teste lá. Foi validado no ambiente local (E2E 54/54 e regressão 52/52).
