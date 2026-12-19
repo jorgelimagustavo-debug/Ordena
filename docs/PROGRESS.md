@@ -1422,7 +1422,7 @@ Publicação dos e-mails, 18/12/2026:
   - **Depois:** retrato salvo em `ordena-backups/post-contas-final.json`.
   - **Não validado em produção:** o uso logado da tela (cadastro de regra, baixa e reabertura), para não gravar dados de teste lá. Foi validado no ambiente local (E2E 43/43).
 
-## Contas a pagar: aviso antecipado e atualização automática (branch `feat/payables-advance-reminders`), 19/12/2026 — local, não publicado
+## Contas a pagar: aviso antecipado e atualização automática (branch `feat/payables-advance-reminders`), 19/12/2026 — publicado
 - **O que mudou.**
   - **Aviso antecipado:** cada loja escolhe, na tela Contas a pagar, com quantos dias de antecedência quer ser avisada: só no dia, 1, 2, 3 (padrão), 5, 7, 10 ou 15 dias antes. Só quem tem `payables.manage` muda.
     - As contas dentro do prazo entram no número do menu, no aviso do Início e no aviso do dia, e ganham a etiqueta "vence em breve" na lista.
@@ -1439,4 +1439,15 @@ Publicação dos e-mails, 18/12/2026:
   - E2E `e2e-payables` 55/55 (12 novas verificações, rodado 4 vezes), incluindo a atualização automática com o relógio do navegador adiantado e a checagem de que ela não grava nada. Capturas em `ordena-backups/capturas-aviso-antecipado/`.
 - **Bateria completa (local, sem regressão).** Playwright 602/602; orders 48/48, dispatch 132/132, staff 49/49, routes 53/53; owner 38/39 (a falha conhecida "barra de hoje no gráfico"); nav 180/180, ui 70/70, menu 45/45; CRM 82/82.
 - **Limpeza.** Lojas e contas de QA locais removidas (0 restantes).
-- **Antes de publicar:** aplicar a 0041 em produção (aditiva) e conferir que nenhuma loja tem linha em `payables_settings` (todas no padrão de 3 dias).
+- **Publicação (19/12/2026).** Aprovada pelo proprietário. Seguiu o mesmo ritual das outras publicações.
+  - **Antes:** retrato de produção igual ao `post-contas-final.json`; backup em `ordena-backups/pre-aviso-baseline.json` e `pre-aviso-1273ae5.bundle`; na Vercel só `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
+  - **Banco:** 0041 aplicada (produção registra `20261219034903`; 41 migrações). RLS em 61/61 tabelas, 124 políticas.
+    - Políticas, índices, gatilhos e colunas que já existiam: mesmos hashes. Só `payables_reminders` e `payables_overview` foram substituídas (com as chaves antigas mantidas); `payables_reminders` continua `stable`.
+    - `payables_settings` com 0 linhas: todas as lojas no padrão de 3 dias. Nenhum dado de teste gravado em produção.
+    - Morge, `teste-basic-d2b941`, morgr (69 permissões), planos, versões, preços e direitos idênticos. Tarefa diária do pg_cron ativa.
+  - **Site:** `main` e `fase-h-wip` avançados para `b51a72e`; deploy de produção READY.
+  - **Varredura do bundle:** 108 arquivos; nenhum SHA, repositório, `N8N_*`, `phc_` ou `service_role`; a ponte n8n continua vazia (32 bytes).
+  - **Navegador** (computador e celular): só ordenaapp.com.br e o Supabase do projeto, 0 erros de JS; `/app/morge/contas-a-pagar` sem login vai para `/entrar`.
+  - **Sem login:** `payables_save_settings`, `payables_reminders` e `payables_overview` respondem 401; `payables_settings` recusa a leitura (42501).
+  - **Depois:** retrato salvo em `ordena-backups/post-aviso-final.json`.
+  - **Não validado em produção:** o uso logado (troca da antecedência e a atualização automática), para não gravar dados de teste lá. Foi validado no ambiente local (E2E 55/55).
