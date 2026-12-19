@@ -78,3 +78,10 @@ estoque e cupom (com bloqueio de linha) no servidor.
 - **Isolamento:** FKs compostas `(tenant_id, id)`. O E2E chama as funções com ids de outra loja e confirma a recusa.
 - **Auditoria:** a regra e os prêmios têm `audit_row`. Cada lançamento guarda o autor.
 - **Pendência:** o código do cupom não fica preso ao cliente.
+
+## ORDENA Comandas (0042)
+- **Acesso:** recurso `order_management` (todos os planos) e permissões `tables.view` / `tables.create` / `tables.manage`, conferidas no banco por `private.require_can`. Comanda de outra loja responde "não encontrada" (P0002), sem revelar que existe.
+- **Papel Garçom:** só `tables.view` e `tables.create`; não fecha conta, não troca de mesa, não escolhe outro responsável e não vê financeiro, clientes, relatórios, equipe ou configurações (testado em `99_comandas.sql` e no E2E). É diferente do cargo "Garçom" do Contas a pagar, que não dá acesso ao painel.
+- **Dados pessoais:** o telefone do cliente só sai em `table_session_detail` para quem tem `customers.view`; quadro, histórico e linha do tempo nunca levam telefone. O telefone só liga a comanda a um cliente já cadastrado; não cria cadastro.
+- **Escrita:** `table_sessions` e `table_session_events` não têm escrita direta (só funções `security definer` com `search_path` vazio, sem `anon`). `dining_tables` e `dining_sectors` são gravados por RLS com `tables.manage`; mesa não tem DELETE direto (só `delete_dining_table`, e só sem histórico). Tipo e número da comanda são imutáveis.
+- **Isolamento:** chaves estrangeiras compostas `(tenant_id, id)` em setor, cliente, responsável e eventos; gatilho que impede trocar `tenant_id` nas tabelas novas.

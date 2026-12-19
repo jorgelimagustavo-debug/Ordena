@@ -87,3 +87,12 @@ QA_USERS_FILE=/caminho/fora-do-repo/qa-users.json npm run test:e2e:ops
    ENV_FILE=local.env LOCAL_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres BASE_URL=http://127.0.0.1:3000 QA_OWNER_FILE=… QA_OTHER_FILE=… QA_OTHER_SLUG=… QA_BASIC_FILE=… QA_BASIC_SLUG=… QA_ATTENDANT_FILE=… QA_LIMITED_FILE=… node scripts/e2e-crm.mjs <slug-qa> <pasta>
    ```
 6. Lojas de QA locais: `QA_PLAN=basic` em `tests/e2e/helpers/qa-local.mjs provision` cria uma loja BASIC.
+
+## 7. ORDENA Comandas, fase 1 (quando aprovado)
+1. Retrato do banco e backup `git bundle`, como nas etapas anteriores; na Vercel só `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
+2. Aplicar a migração 0042 em produção. Ela é aditiva; confere-se depois: objetos antigos com os mesmos hashes (exceto `table_board`, `table_session_detail` e `provision_tenant`, substituídas), papel Garçom só nas lojas reais que não são a morge (sem membros), morge e `teste-basic-d2b941` idênticas, planos inalterados.
+3. Fast-forward do `main`; a Vercel publica.
+4. Em produção, só checagens de leitura. A validação funcional fica no `e2e-comandas.mjs` (só Supabase local):
+   ```bash
+   QA_OWNER_FILE=… QA_MANAGER_FILE=… QA_WAITER_FILE=… QA_OTHER_FILE=… BASE_URL=http://127.0.0.1:3000 ENV_FILE=local.env node scripts/e2e-comandas.mjs <slug-qa> <slug-outra> <pasta>
+   ```

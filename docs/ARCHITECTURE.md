@@ -28,7 +28,7 @@ Supabase
 |---|---|---|
 | Platform Owner / Admin | `platform_admins` | Painel `/master`. Não lê pedidos nem clientes de estabelecimentos reais (LGPD). Migrar assinaturas e aprovar pagamento manual: só Owner. |
 | Proprietário | `tenant_users.is_owner` | Tudo o que o plano libera no seu estabelecimento |
-| Gerente, Atendente, Cozinha, Entregador | `tenant_users` + `roles` | Permissões do papel ∩ recursos do plano |
+| Gerente, Atendente, Garçom, Cozinha, Entregador | `tenant_users` + `roles` | Permissões do papel ∩ recursos do plano (Garçom, 0042: só comandas e mesas) |
 
 ## Rotas do frontend
 - Públicas: `/`, `/entrar`, `/cadastro`, `/redefinir-senha`, `/:slug` (loja), `/pedido/:token` (acompanhamento).
@@ -49,6 +49,12 @@ Detalhes e plano em [`DESPACHO_EM_LOTE.md`](DESPACHO_EM_LOTE.md).
 - **Código do talão:** número do pedido + dígito Luhn, calculado igual no banco (`private.dispatch_code`) e no app (`src/lib/dispatchCode.ts`). QR gerado pelo próprio app (`src/lib/qr.ts`, sem dependência), levando só `/app/<loja>/minhas-entregas?conferir=<código>`.
 - **Sem GPS:** a ordem das paradas é a da loja; navegação por link do app de mapas a partir do endereço digitado.
 - **Planejado (etapas 3–7):** Central de Despacho como página própria, eventos do lote, ocorrências por parada, histórico; nenhuma dependência nova sem aprovação.
+
+## ORDENA Comandas
+Detalhes em [`COMANDAS.md`](COMANDAS.md).
+- **Sem sistema paralelo:** comanda numerada e mesa são linhas de `dining_tables` (`kind`), cada abertura é uma `table_sessions` e cada rodada é um pedido normal (`orders.table_session_id`), com preço do servidor, cozinha, impressão, estoque e financeiro de sempre.
+- **Tela:** `pages/app/Tables.tsx` (rota `mesas`, menu "Comandas e mesas") com abas Visão geral, Comandas, Mesas e Histórico; regras puras em `src/lib/tables.ts` (situação da comanda e da mesa, busca, números, linha do tempo). Tempo real em `table_sessions`, `dining_tables` e `order_status_history`, mais recarga a cada 20 s.
+- **Linha do tempo por gatilho:** os eventos nascem no banco, então também registram o que foi feito pelas funções antigas (`open_table`, `transfer_table`, `close_table`).
 
 ## CONNECT CRM
 Detalhes em [`CONNECT_CRM.md`](CONNECT_CRM.md).

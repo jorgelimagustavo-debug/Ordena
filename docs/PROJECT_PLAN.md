@@ -53,6 +53,16 @@ Referência completa (especificação, situação atual e plano): [`DESPACHO_EM_
 - **Limitações da 1ª versão:** sem GPS, rastreamento, rota otimizada, previsão de chegada, mapa próprio ou envio automático de WhatsApp sem a API oficial validada.
 - **Evoluções futuras (fora do escopo):** rastreamento, distância, otimização de rotas, previsão de chegada, mapa próprio, multiparadas no app de mapas, WhatsApp pela API oficial.
 
+## ORDENA Comandas (branch `feat/ordena-comandas`, fase 1 ainda não publicada)
+Comandas numeradas e mesas no mesmo sistema do Garçom Mesa, em todos os planos (`order_management`). Detalhes em [`COMANDAS.md`](COMANDAS.md).
+
+| Fase | Escopo | Estado |
+|---|---|---|
+| 1. Comandas e mesas | Comanda numerada, mesa com cliente/responsável, status, setores, pedir a conta, linha do tempo, histórico, papel Garçom (migração 0042) | Validada localmente; aguardando aprovação para publicar |
+| 2. Pagamento | Parcial, várias formas, divisão, desconto, taxa de serviço (desligada por padrão), pré-conta, receita por pagamento | Planejada |
+| 3. Itens | Transferir itens, remover/editar com motivo | Planejada |
+| 4. Cozinha e impressão | Entregue por rodada, imprimir só itens novos | Planejada |
+
 ## CONNECT CRM (branch `feat/connect-crm`, ainda não publicado)
 Módulo de relacionamento dentro do painel da loja, liberado só nos planos **PRO e MASTER** (recurso `crm`, que já existia; nenhum plano ou preço mudou). Detalhes em [`CONNECT_CRM.md`](CONNECT_CRM.md).
 

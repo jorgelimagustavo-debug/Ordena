@@ -897,7 +897,7 @@ function ManageTables({ sectors, onSectors, onClose }: { sectors: Sector[]; onSe
     if (!editing || labelIssue(editing.label, rows, editing.id)) return
     const cap = editing.capacity.trim() ? Number(editing.capacity) : null
     const r = await run(() => supabase.from('dining_tables').update({ label: editing.label.trim().replace(/\s+/g, ' '), capacity: cap, sector_id: editing.sector_id || null })
-      .eq('id', editing.id).select(), 'Mesa atualizada')
+      .eq('id', editing.id).select(), cap === (rows.find((x) => x.id === editing.id)?.capacity ?? null) && (editing.sector_id || null) === (rows.find((x) => x.id === editing.id)?.sector_id ?? null) ? 'Nome atualizado' : 'Mesa atualizada')
     if (r) { setEditing(null); list.reload() }
   }
   async function setActive(row: TableRow, active: boolean) {

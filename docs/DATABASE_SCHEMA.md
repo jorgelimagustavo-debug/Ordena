@@ -114,3 +114,14 @@ Migrations em `supabase/migrations` (aplicar em ordem). Testes em `supabase/test
   - `loyalty_overview`, `loyalty_save_settings`, `loyalty_save_reward`, `loyalty_customer`, `loyalty_redeem`, `loyalty_cancel_redemption`, `loyalty_adjust`;
   - privadas: `loyalty_points_for`, `loyalty_balance`, `loyalty_on_order_status`.
 - RLS: ativa nas três tabelas desde a criação. Só leitura, com `loyalty.view`; escrita só pelas funções.
+
+## ORDENA Comandas (migração 0042, aditiva, local — ainda não aplicada em produção)
+Detalhes em `docs/COMANDAS.md`.
+- `dining_sectors` (nova): setores do salão, nome único por loja (sem diferenciar maiúsculas e espaços), auditoria. RLS: leitura com `tables.view`; inserir, alterar e apagar com `tables.manage`.
+- `dining_tables` (colunas novas): `kind` (`table` | `tab`, padrão `table`), `tab_number` (1–9999, único por loja quando `kind = 'tab'`; obrigatório só para comanda), `name`, `capacity` (1–99), `sector_id` (FK composta, `on delete set null`), `manual_status` (`available` | `reserved` | `cleaning`). Gatilho impede mudar `kind` e `tab_number`. O índice de rótulo da 0034 continua valendo (a comanda se chama "Comanda 01").
+- `table_sessions` (colunas novas, nulas): `customer_name`, `customer_phone` (só dígitos, 10–15), `customer_id` (FK composta para `customers`, só ligação a cadastro existente), `responsible_id` (FK composta para `tenant_users`), `notes`, `payment_requested_at`, `payment_requested_by`.
+- `table_session_events` (nova): linha do tempo (`opened`, `round_added`, `transferred`, `bill_requested`, `bill_request_cancelled`, `responsible_changed`, `info_updated`, `closed`, `cancelled`), gravada pelos gatilhos `table_sessions_log` e `orders_table_round_log`. RLS só leitura com `tables.view`.
+- Funções públicas novas: `open_tab`, `open_service`, `request_bill`, `set_table_status`, `update_session_info`, `set_session_responsible`, `serve_table_round`, `delete_dining_table`, `service_staff`, `service_history`. Privadas: `open_session`, `service_member`, `my_member`, `table_session_log`, `table_round_log`, `dining_tables_kind_immutable`.
+- Substituídas mantendo as chaves antigas: `table_board` (mais tipo, setor, status manual, cliente, responsável e pedido de conta; comandas só aparecem abertas) e `table_session_detail` (mais cliente, responsável, observações, pedido de conta e eventos; telefone só para quem tem `customers.view`).
+- Papel de acesso `waiter` ("Garçom"): `roles_base_role_check` e `role_templates_base_role_check` ampliados; modelo `waiter` = `tables.view` + `tables.create`; `provision_tenant` cria o papel nas lojas novas; lojas existentes recebem o papel sem membros, exceto a morge e as lojas `is_test`.
+- Realtime: `dining_tables` entra na publicação `supabase_realtime` (status manual ao vivo).

@@ -1451,3 +1451,24 @@ Publicação dos e-mails, 18/12/2026:
   - **Sem login:** `payables_save_settings`, `payables_reminders` e `payables_overview` respondem 401; `payables_settings` recusa a leitura (42501).
   - **Depois:** retrato salvo em `ordena-backups/post-aviso-final.json`.
   - **Não validado em produção:** o uso logado (troca da antecedência e a atualização automática), para não gravar dados de teste lá. Foi validado no ambiente local (E2E 55/55).
+
+## ORDENA Comandas — fase 1: comandas e mesas (branch `feat/ordena-comandas`), 19/12/2026 — local, não publicado
+- **O que mudou.** A tela **Mesas** virou **Comandas e mesas** (mesma rota `/app/<loja>/mesas`), em todos os planos pelo recurso `order_management`. Detalhes em `docs/COMANDAS.md`.
+  - **Abas:** Visão geral (números do momento, comandas abertas e quadro das mesas), Comandas (com busca), Mesas (filtro por setor e situação) e Histórico (hoje, 7 ou 30 dias; tipo, situação, responsável e busca).
+  - **Nova comanda:** comanda numerada (número automático, reaproveitado depois do fechamento) ou mesa livre, com cliente, telefone, pessoas, responsável e observações, todos opcionais. Número já aberto é recusado.
+  - **Telefone:** só liga a comanda a um cliente já cadastrado no CRM; nunca cria cadastro. Quem não vê clientes (garçom) não recebe o telefone.
+  - **Situações:** comanda Aberta, Em atendimento, Aguardando pagamento, Encerrada ou Cancelada; mesa Livre, Reservada, Aguardando limpeza, Ocupada ou Aguardando pagamento.
+  - **Pedir a conta** (garçom/atendente), **servir rodada pronta** sem precisar da permissão de pedidos, **editar dados**, **trocar responsável** (gerente), **linha do tempo** da comanda.
+  - **Gerenciar mesas:** lugares, setor, apagar mesa sem histórico e cadastro de setores.
+  - **Papel de acesso Garçom:** só ver e lançar nas mesas (`tables.view`, `tables.create`); não fecha conta e não vê financeiro, clientes, relatórios ou configurações. Aparece na Equipe depois do Atendente. É diferente do cargo "Garçom" do Contas a pagar.
+  - Fechar a conta, cozinha por rodada, impressão e financeiro continuam como no Garçom Mesa (uma receita por rodada paga, sem duplicar). Pagamento parcial, divisão, desconto e taxa de serviço ficam para a fase 2.
+- **Banco.** Migração `0042` aditiva: 2 tabelas novas com RLS desde a criação (`dining_sectors`, `table_session_events`), colunas novas em `dining_tables` e `table_sessions`, 10 funções públicas novas, `table_board` e `table_session_detail` substituídas com as chaves antigas mantidas, papel `waiter` (checks ampliados, modelo e `provision_tenant`).
+  - Lojas existentes recebem o papel Garçom sem membros, **menos a morge e as lojas `is_test`** (conferido num ensaio desfeito no banco local: loja real recebe, morge e loja de teste não).
+  - Sem mudança em planos, preços, permissões existentes, morge ou `teste-basic-d2b941`.
+- **Testes locais.**
+  - `test:db` ALL OK (1242 asserções, 107 novas em `99_comandas.sql`); 3 testes antigos ajustados porque fixavam "5 papéis" e "nenhum papel Garçom".
+  - vitest 524/524 (14 novos); `tsc` limpo; ESLint com os mesmos 39 avisos.
+  - E2E novo `e2e-comandas` 54/54 (rodado 2 vezes); regressão do Garçom Mesa `e2e-tables` 52/52 contra a tela nova. Capturas em `ordena-backups/capturas-comandas/`.
+- **Bateria completa (local, sem regressão).** Playwright 605/605 (3 a mais pelo cartão do Garçom na Equipe); orders 48/48, dispatch 132/132, staff 49/49, routes 53/53; owner 38/39 (a falha conhecida "barra de hoje no gráfico"); nav 180/180, ui 70/70, menu 45/45; CRM 82/82; Contas a pagar 55/55.
+- **Limpeza.** Lojas e contas de QA locais removidas (0 restantes).
+- **Pendente:** aprovação do proprietário para publicar (migração 0042 + `main`).
