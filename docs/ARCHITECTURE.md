@@ -53,8 +53,9 @@ Detalhes e plano em [`DESPACHO_EM_LOTE.md`](DESPACHO_EM_LOTE.md).
 ## ORDENA Comandas
 Detalhes em [`COMANDAS.md`](COMANDAS.md).
 - **Sem sistema paralelo:** comanda numerada e mesa são linhas de `dining_tables` (`kind`), cada abertura é uma `table_sessions` e cada rodada é um pedido normal (`orders.table_session_id`), com preço do servidor, cozinha, impressão, estoque e financeiro de sempre.
-- **Tela:** `pages/app/Tables.tsx` (rota `mesas`, menu "Comandas e mesas") com abas Visão geral, Comandas, Mesas e Histórico; regras puras em `src/lib/tables.ts` (situação da comanda e da mesa, busca, números, linha do tempo). Tempo real em `table_sessions`, `dining_tables` e `order_status_history`, mais recarga a cada 20 s.
+- **Tela:** `pages/app/Tables.tsx` (rota `mesas`, menu "Comandas e mesas") com abas Visão geral, Comandas, Mesas, Reservas e Histórico; regras puras em `src/lib/tables.ts` (situação da comanda e da mesa, busca, números, linha do tempo). Tempo real em `table_sessions`, `dining_tables` e `order_status_history`, mais recarga a cada 20 s.
 - **Linha do tempo por gatilho:** os eventos nascem no banco, então também registram o que foi feito pelas funções antigas (`open_table`, `transfer_table`, `close_table`).
+- **Reservas (0043):** aba em `pages/app/Reservations.tsx` (agenda do dia, formulário "Nova reserva", Sentar e configuração), com as regras puras em `src/lib/reservations.ts`. Os horários e as mesas livres são calculados no servidor, no fuso da loja (`reservation_slots`). A trava de conflito é um gatilho com *advisory lock*. Sentar reaproveita `private.open_session`, o mesmo caminho da abertura de mesa. O quadro mostra o aviso "Reserva HH:MM" nas mesas com reserva nas próximas 2 h.
 
 ## CONNECT CRM
 Detalhes em [`CONNECT_CRM.md`](CONNECT_CRM.md).

@@ -53,12 +53,13 @@ Referência completa (especificação, situação atual e plano): [`DESPACHO_EM_
 - **Limitações da 1ª versão:** sem GPS, rastreamento, rota otimizada, previsão de chegada, mapa próprio ou envio automático de WhatsApp sem a API oficial validada.
 - **Evoluções futuras (fora do escopo):** rastreamento, distância, otimização de rotas, previsão de chegada, mapa próprio, multiparadas no app de mapas, WhatsApp pela API oficial.
 
-## ORDENA Comandas (branch `feat/ordena-comandas`, fase 1 ainda não publicada)
+## ORDENA Comandas (fase 1 publicada em 19/12/2026; fase 1.5 no branch `feat/ordena-reservas`)
 Comandas numeradas e mesas no mesmo sistema do Garçom Mesa, em todos os planos (`order_management`). Detalhes em [`COMANDAS.md`](COMANDAS.md).
 
 | Fase | Escopo | Estado |
 |---|---|---|
-| 1. Comandas e mesas | Comanda numerada, mesa com cliente/responsável, status, setores, pedir a conta, linha do tempo, histórico, papel Garçom (migração 0042) | Validada localmente; aguardando aprovação para publicar |
+| 1. Comandas e mesas | Comanda numerada, mesa com cliente/responsável, status, setores, pedir a conta, linha do tempo, histórico, papel Garçom (migração 0042) | Publicada em 19/12/2026 |
+| 1.5 Reservas de Mesa | Reserva por dia e horário no fuso da loja, horários e mesas livres, trava de conflito, Sentar, não veio, wa.me opcional (migração 0043) | Validada localmente; aguardando aprovação para publicar |
 | 2. Pagamento | Parcial, várias formas, divisão, desconto, taxa de serviço (desligada por padrão), pré-conta, receita por pagamento | Planejada |
 | 3. Itens | Transferir itens, remover/editar com motivo | Planejada |
 | 4. Cozinha e impressão | Entregue por rodada, imprimir só itens novos | Planejada |

@@ -115,7 +115,7 @@ Migrations em `supabase/migrations` (aplicar em ordem). Testes em `supabase/test
   - privadas: `loyalty_points_for`, `loyalty_balance`, `loyalty_on_order_status`.
 - RLS: ativa nas três tabelas desde a criação. Só leitura, com `loyalty.view`; escrita só pelas funções.
 
-## ORDENA Comandas (migração 0042, aditiva, local — ainda não aplicada em produção)
+## ORDENA Comandas (migração 0042, aditiva, publicada em 19/12/2026)
 Detalhes em `docs/COMANDAS.md`.
 - `dining_sectors` (nova): setores do salão, nome único por loja (sem diferenciar maiúsculas e espaços), auditoria. RLS: leitura com `tables.view`; inserir, alterar e apagar com `tables.manage`.
 - `dining_tables` (colunas novas): `kind` (`table` | `tab`, padrão `table`), `tab_number` (1–9999, único por loja quando `kind = 'tab'`; obrigatório só para comanda), `name`, `capacity` (1–99), `sector_id` (FK composta, `on delete set null`), `manual_status` (`available` | `reserved` | `cleaning`). Gatilho impede mudar `kind` e `tab_number`. O índice de rótulo da 0034 continua valendo (a comanda se chama "Comanda 01").
@@ -125,3 +125,12 @@ Detalhes em `docs/COMANDAS.md`.
 - Substituídas mantendo as chaves antigas: `table_board` (mais tipo, setor, status manual, cliente, responsável e pedido de conta; comandas só aparecem abertas) e `table_session_detail` (mais cliente, responsável, observações, pedido de conta e eventos; telefone só para quem tem `customers.view`).
 - Papel de acesso `waiter` ("Garçom"): `roles_base_role_check` e `role_templates_base_role_check` ampliados; modelo `waiter` = `tables.view` + `tables.create`; `provision_tenant` cria o papel nas lojas novas; lojas existentes recebem o papel sem membros, exceto a morge e as lojas `is_test`.
 - Realtime: `dining_tables` entra na publicação `supabase_realtime` (status manual ao vivo).
+
+## Reservas de Mesa (migração 0043, aditiva, local — ainda não aplicada em produção)
+Detalhes em `docs/COMANDAS.md` (seção Reservas de Mesa).
+- `table_reservations` (nova): `table_id` (FK composta para `dining_tables`), `customer_name` (1–120), `customer_email` (opcional, formato de e-mail), `customer_phone` (só dígitos, 10–15), `customer_id` (FK composta para `customers`, `on delete set null`, só ligação a cadastro existente), `guests` (1–99), `starts_at`/`ends_at` (`timestamptz`, fim depois do início), `status` (`booked` | `seated` | `no_show` | `cancelled`), `notes` (≤ 500), `session_id` (FK composta para `table_sessions`, `on delete set null`), `created_by`, `created_at`, `updated_at`, `seated_at`, `cancelled_at`. Índices por loja e início, e parcial por mesa para as confirmadas.
+- Gatilho `table_reservations_guard`: *advisory lock* por loja e recusa (23P01) de reserva confirmada sobreposta na mesma mesa; também `prevent_tenant_change`.
+- `reservation_settings` (nova, uma linha por loja, opcional): `duration_min` (30–360, padrão 120), `slot_min` (15/30/60, padrão 30), `max_days_ahead` (1–180, padrão 60).
+- RLS: `table_reservations` só leitura com `tables.view` e `customers.view`; `reservation_settings` só leitura com `tables.view`. Escrita só pelas funções.
+- Funções públicas: `reservation_slots`, `save_reservation`, `set_reservation_status`, `seat_reservation`, `reservations_day`, `save_reservation_settings`. Privadas: `reservation_config`, `reservation_day_ranges`, `reservation_slot_list`, `reservation_free_tables`, `table_reservations_guard`. Substituída: `delete_dining_table` (recusa mesa com reserva).
+- `tenant_settings`, planos, permissões e recursos não mudaram.

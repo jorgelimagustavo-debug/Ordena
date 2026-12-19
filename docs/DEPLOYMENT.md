@@ -88,11 +88,25 @@ QA_USERS_FILE=/caminho/fora-do-repo/qa-users.json npm run test:e2e:ops
    ```
 6. Lojas de QA locais: `QA_PLAN=basic` em `tests/e2e/helpers/qa-local.mjs provision` cria uma loja BASIC.
 
-## 7. ORDENA Comandas, fase 1 (quando aprovado)
+## 7. ORDENA Comandas, fase 1 (publicada em 19/12/2026)
 1. Retrato do banco e backup `git bundle`, como nas etapas anteriores; na Vercel só `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
 2. Aplicar a migração 0042 em produção. Ela é aditiva; confere-se depois: objetos antigos com os mesmos hashes (exceto `table_board`, `table_session_detail` e `provision_tenant`, substituídas), papel Garçom só nas lojas reais que não são a morge (sem membros), morge e `teste-basic-d2b941` idênticas, planos inalterados.
 3. Fast-forward do `main`; a Vercel publica.
 4. Em produção, só checagens de leitura. A validação funcional fica no `e2e-comandas.mjs` (só Supabase local):
    ```bash
    QA_OWNER_FILE=… QA_MANAGER_FILE=… QA_WAITER_FILE=… QA_OTHER_FILE=… BASE_URL=http://127.0.0.1:3000 ENV_FILE=local.env node scripts/e2e-comandas.mjs <slug-qa> <slug-outra> <pasta>
+   ```
+
+## 8. Reservas de Mesa, fase 1.5 (quando aprovado)
+1. Tirar o retrato do banco e o backup `git bundle`. Na Vercel, conferir que só existem `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (PostHog e n8n desligados).
+2. Aplicar a migração 0043 em produção. Ela é aditiva. Depois, conferir:
+   - objetos antigos com os mesmos hashes, exceto `delete_dining_table` (substituída);
+   - 2 tabelas novas, com RLS;
+   - nenhuma linha nova (sem reservas e sem configuração);
+   - morge e `teste-basic-d2b941` idênticas;
+   - planos, preços, permissões e `tenant_settings` inalterados.
+3. Fazer o fast-forward do `main`. A Vercel publica.
+4. Em produção, rodar só checagens de leitura: as funções novas respondem 401 sem login e as tabelas novas recusam leitura anônima. A validação funcional fica no `e2e-reservas.mjs`, que roda só no Supabase local:
+   ```bash
+   QA_OWNER_FILE=… QA_WAITER_FILE=… QA_OTHER_FILE=… BASE_URL=http://127.0.0.1:3000 ENV_FILE=local.env node scripts/e2e-reservas.mjs <slug-qa> <slug-outra> <pasta>
    ```

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { ArrowLeft, ArrowRightLeft, BellRing, Check, ClipboardList, HandCoins, History, Minus, Pencil, Plus, Receipt, Search, Settings2, Trash2, UserRound, Users, UtensilsCrossed } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, BellRing, CalendarClock, Check, ClipboardList, HandCoins, History, Minus, Pencil, Plus, Receipt, Search, Settings2, Trash2, UserRound, Users, UtensilsCrossed } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
@@ -10,6 +10,8 @@ import { activeRounds, addLine, blockingRounds, boardStats, eventText, historyRa
   SESSION_STATUS, TABLE_STATUS, type BoardTable, type HistoryPeriod, type HistoryRow, type ManualStatus, type SessionDetail, type TabLine } from '@/lib/tables'
 import { Alert, Badge, Button, cn, Empty, Field, Input, Menu, Modal, PageHeader, SegmentedControl, Select, SkeletonList, Stat, Textarea, confirmAction } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
+import { upcomingByTable, type Reservation, type ReservationDay } from '@/lib/reservations'
+import { ReservationsView } from './Reservations'
 
 interface MenuCombo { id: string; name: string; price: number; sold_out_today?: boolean; items: { name: string; quantity: number }[] | null }
 interface TableMenu { categories: { id: string; name: string }[]; products: SfProduct[]; combos: MenuCombo[] }
@@ -23,9 +25,10 @@ const clockNow = () => Date.now()
 const today = () => new Date()
 const STATE_CARD = { free: 'border-line bg-white', open: 'border-brand-300 bg-brand-50/40', ready: 'border-success-400 bg-success-50' }
 const FREE_CARD: Record<string, string> = { reserved: 'border-info-300 bg-info-50/60', cleaning: 'border-warning-300 bg-warning-50/60' }
-type View = 'overview' | 'tabs' | 'tables' | 'history'
+type View = 'overview' | 'tabs' | 'tables' | 'reservations' | 'history'
 const VIEWS: { id: View; label: string }[] = [
-  { id: 'overview', label: 'Visão geral' }, { id: 'tabs', label: 'Comandas' }, { id: 'tables', label: 'Mesas' }, { id: 'history', label: 'Histórico' },
+  { id: 'overview', label: 'Visão geral' }, { id: 'tabs', label: 'Comandas' }, { id: 'tables', label: 'Mesas' }, { id: 'reservations', label: 'Reservas' },
+  { id: 'history', label: 'Histórico' },
 ]
 
 export default function Tables() {
@@ -65,6 +68,10 @@ function TablesInner() {
   const items = useMemo(() => board.data ?? [], [board.data])
   const { tables, tabs } = useMemo(() => splitBoard(items), [items])
   const stats = boardStats(items)
+  // Reservas de hoje: aviso "Reserva 20:00" nas mesas com reserva confirmada nas próximas 2 horas.
+  const resToday = useData<ReservationDay>(() => supabase.rpc('reservations_day', { p_tenant: tid }), [tid, tick])
+  const upcoming = useMemo(() => upcomingByTable(resToday.data?.reservations ?? [], now), [resToday.data, now])
+  const seatTables = useMemo(() => tables.filter((x) => x.is_active !== false).map((x) => ({ id: x.id, label: x.label, busy: !!x.session })), [tables])
 
   function choose(item: BoardTable) {
     if (item.session) { setSessionId(item.session.id); return }
@@ -87,6 +94,8 @@ function TablesInner() {
       <ViewTabs value={view} onChange={setView} counts={{ tabs: stats.tabs }} />
       <div role="tabpanel" id={`painel-${view}`} aria-labelledby={`aba-${view}`} className="mt-4">
         {view === 'history' ? <HistoryView staff={staff.data ?? []} tick={tick} onOpen={setSessionId} />
+          : view === 'reservations' ? <ReservationsView tick={tick} now={now} canLaunch={canLaunch} tables={seatTables}
+              onSeated={(sid) => { reloadBoard(); resToday.reload(); setSessionId(sid) }} />
           : loading ? <SkeletonList rows={3} label="Carregando o atendimento…" />
           : failed ? <Empty title="Não foi possível carregar as mesas" action={<Button variant="secondary" onClick={reloadBoard}>Tentar de novo</Button>}>Verifique a conexão e tente de novo.</Empty>
           : view === 'overview' ? (
@@ -107,11 +116,11 @@ function TablesInner() {
               </section>
               <section aria-labelledby="sec-mesas">
                 <h2 id="sec-mesas" className="mb-2 text-base font-semibold">Mesas do salão</h2>
-                <TablesBlock tables={tables} now={now} canLaunch={canLaunch} canManage={canManage} onChoose={choose} onManage={() => setManaging(true)} />
+                <TablesBlock tables={tables} now={now} canLaunch={canLaunch} canManage={canManage} upcoming={upcoming} onChoose={choose} onManage={() => setManaging(true)} />
               </section>
             </div>
           ) : view === 'tabs' ? <TabsView tabs={tabs} now={now} canLaunch={canLaunch} onChoose={choose} onNew={() => setCreating(true)} />
-          : <TablesView tables={tables} sectors={sectors.data ?? []} now={now} canLaunch={canLaunch} canManage={canManage} onChoose={choose} onManage={() => setManaging(true)} />}
+          : <TablesView tables={tables} sectors={sectors.data ?? []} now={now} canLaunch={canLaunch} canManage={canManage} upcoming={upcoming} onChoose={choose} onManage={() => setManaging(true)} />}
       </div>
 
       {creating && <NewService tables={tables} staff={staff.data ?? []} onClose={() => setCreating(false)} onOpened={opened} />}
@@ -146,22 +155,22 @@ function ViewTabs({ value, onChange, counts }: { value: View; onChange: (v: View
   )
 }
 
-function BoardGrid({ label, items, now, canLaunch, onChoose }:
-  { label: string; items: BoardTable[]; now: number; canLaunch: boolean; onChoose: (t: BoardTable) => void }) {
+function BoardGrid({ label, items, now, canLaunch, upcoming, onChoose }:
+  { label: string; items: BoardTable[]; now: number; canLaunch: boolean; upcoming?: Map<string, Reservation>; onChoose: (t: BoardTable) => void }) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label={label}>
-      {items.map((x) => <li key={x.id}><BoardCard item={x} now={now} canLaunch={canLaunch} onChoose={onChoose} /></li>)}
+      {items.map((x) => <li key={x.id}><BoardCard item={x} now={now} canLaunch={canLaunch} next={upcoming?.get(x.id)} onChoose={onChoose} /></li>)}
     </ul>
   )
 }
 
-function BoardCard({ item: x, now, canLaunch, onChoose }: { item: BoardTable; now: number; canLaunch: boolean; onChoose: (t: BoardTable) => void }) {
+function BoardCard({ item: x, now, canLaunch, next, onChoose }: { item: BoardTable; now: number; canLaunch: boolean; next?: Reservation; onChoose: (t: BoardTable) => void }) {
   const s = x.session
   const st = tableState(x)
   const status = tableStatus(x)
   const clickable = !!s || canLaunch
   return (
-    <button type="button" disabled={!clickable} onClick={() => onChoose(x)} aria-label={tableSummary(x, money, now)}
+    <button type="button" disabled={!clickable} onClick={() => onChoose(x)} aria-label={tableSummary(x, money, now) + (next ? `, reserva às ${next.time} para ${next.customer_name}` : '')}
       className={cn('flex min-h-28 w-full flex-col items-start gap-1 rounded-card border-2 p-3 text-left transition-colors active:scale-[.99] disabled:cursor-default',
         !s && FREE_CARD[x.manual_status ?? ''] ? FREE_CARD[x.manual_status!] : STATE_CARD[st], s?.payment_requested_at && 'border-warning-400 bg-warning-50',
         clickable && 'hover:border-ink/40')}>
@@ -180,19 +189,20 @@ function BoardCard({ item: x, now, canLaunch, onChoose }: { item: BoardTable; no
           {s.responsible_name && <span className="text-xs text-stone-500"><UserRound className="mr-0.5 inline size-3" aria-hidden />{s.responsible_name}</span>}
         </>
       )}
+      {next && <Badge tone="blue"><CalendarClock className="size-3.5" aria-hidden />Reserva {next.time} · {next.customer_name.split(' ')[0]}</Badge>}
     </button>
   )
 }
 
-function TablesBlock({ tables, now, canLaunch, canManage, onChoose, onManage }:
-  { tables: BoardTable[]; now: number; canLaunch: boolean; canManage: boolean; onChoose: (t: BoardTable) => void; onManage: () => void }) {
+function TablesBlock({ tables, now, canLaunch, canManage, upcoming, onChoose, onManage }:
+  { tables: BoardTable[]; now: number; canLaunch: boolean; canManage: boolean; upcoming?: Map<string, Reservation>; onChoose: (t: BoardTable) => void; onManage: () => void }) {
   if (!tables.length) return (
     <Empty icon={UtensilsCrossed} title="Nenhuma mesa cadastrada" action={canManage ? <Button onClick={onManage}>Cadastrar mesas</Button> : undefined}>
       {canManage ? 'Cadastre as mesas do salão para abrir atendimentos e lançar rodadas pelo celular. Comandas numeradas funcionam mesmo sem mesas.'
         : 'Peça ao gerente ou proprietário para cadastrar as mesas do salão.'}
     </Empty>
   )
-  return <BoardGrid label="Mesas do salão" items={tables} now={now} canLaunch={canLaunch} onChoose={onChoose} />
+  return <BoardGrid label="Mesas do salão" items={tables} now={now} canLaunch={canLaunch} upcoming={upcoming} onChoose={onChoose} />
 }
 
 function TabsView({ tabs, now, canLaunch, onChoose, onNew }: { tabs: BoardTable[]; now: number; canLaunch: boolean; onChoose: (t: BoardTable) => void; onNew: () => void }) {
@@ -215,8 +225,8 @@ function TabsView({ tabs, now, canLaunch, onChoose, onNew }: { tabs: BoardTable[
   )
 }
 
-function TablesView({ tables, sectors, now, canLaunch, canManage, onChoose, onManage }:
-  { tables: BoardTable[]; sectors: Sector[]; now: number; canLaunch: boolean; canManage: boolean; onChoose: (t: BoardTable) => void; onManage: () => void }) {
+function TablesView({ tables, sectors, now, canLaunch, canManage, upcoming, onChoose, onManage }:
+  { tables: BoardTable[]; sectors: Sector[]; now: number; canLaunch: boolean; canManage: boolean; upcoming?: Map<string, Reservation>; onChoose: (t: BoardTable) => void; onManage: () => void }) {
   const [sector, setSector] = useState('all')
   const [status, setStatus] = useState('all')
   const used = sectors.filter((s) => tables.some((x) => x.sector_id === s.id))
@@ -239,7 +249,7 @@ function TablesView({ tables, sectors, now, canLaunch, canManage, onChoose, onMa
         </div>
       )}
       {tables.length > 0 && !shown.length ? <p className="text-sm text-stone-500">Nenhuma mesa nesta situação.</p>
-        : <TablesBlock tables={shown} now={now} canLaunch={canLaunch} canManage={canManage} onChoose={onChoose} onManage={onManage} />}
+        : <TablesBlock tables={shown} now={now} canLaunch={canLaunch} canManage={canManage} upcoming={upcoming} onChoose={onChoose} onManage={onManage} />}
     </div>
   )
 }

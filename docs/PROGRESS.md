@@ -1484,3 +1484,21 @@ Publicação dos e-mails, 18/12/2026:
   - **Sem login:** as 12 funções (10 novas, `table_board` e `table_session_detail`) respondem 401; `dining_sectors` e `table_session_events` recusam a leitura (42501).
   - **Depois:** retrato salvo em `ordena-backups/post-comandas-final.json`.
   - **Não validado em produção:** o uso logado (abrir comanda, pedir a conta, papel Garçom), para não gravar dados de teste lá. Foi validado no ambiente local (E2E 54/54 e regressão 52/52).
+
+## Reservas de Mesa — fase 1.5 (branch `feat/ordena-reservas`), 19/12/2026 — validada localmente, NÃO publicada
+- **O que é:** aba **Reservas** em Comandas e mesas e formulário "Nova reserva" pensado primeiro para o celular. Campos: nome, e-mail opcional (só registrado, sem envio), telefone (liga a um cliente que já existe no CRM), pessoas, dia, horário (só os livres para aquela quantidade de pessoas), mesa (Automática ou uma livre) e observação. Botões "Reservar mesa" e "Cancelar".
+- **Agenda:** navegação por dia, resumo, Sentar (abre a comanda), Editar, Não veio, Cancelar, Desfazer, link wa.me opcional e Configurar reservas (duração, intervalo e antecedência).
+- **Quadro de mesas:** mostra o aviso "Reserva HH:MM · Nome" quando a mesa tem reserva nas próximas 2 h.
+- **Banco:** migração 0043, aditiva:
+  - 2 tabelas com RLS e 6 funções;
+  - trava de conflito por gatilho com *advisory lock*, sem extensão nova;
+  - fuso da loja;
+  - `delete_dining_table` passa a recusar mesa com reserva.
+- **O que não muda:** nenhuma permissão nova e nenhum recurso de plano novo. O papel Garçom continua sem Financeiro e sem ver o contato do cliente. Morge, `teste-basic-d2b941`, planos e preços não mudam.
+- **Testes:**
+  - `test:db`: ALL OK, 1340 asserções (98 novas em `99_reservations.sql`);
+  - vitest: 537/537;
+  - `e2e-reservas`: 51/51, com celular, conflito simultâneo, Sentar e isolamento;
+  - regressão `e2e-comandas` e `e2e-tables` mais a bateria completa local (resultados no relatório da entrega);
+  - typecheck limpo; ESLint com 39 avisos, o mesmo número de antes.
+- **Próximo passo:** publicar a 0043 e fazer o fast-forward do `main`, seguindo o roteiro em `DEPLOYMENT.md` §8. Isso só acontece com aprovação.

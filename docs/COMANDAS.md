@@ -14,7 +14,8 @@ Tela: **Operação › Comandas e mesas** (`/app/<loja>/mesas`, mesma rota de an
 
 | Fase | Escopo | Estado |
 |---|---|---|
-| 1. Comandas e mesas | Comanda numerada, mesa com cliente/responsável/observações, status das mesas, setores, pedir a conta, servir rodada, linha do tempo, histórico com filtros, papel Garçom | **Branch `feat/ordena-comandas`, validada localmente, não publicada** |
+| 1. Comandas e mesas | Comanda numerada, mesa com cliente/responsável/observações, status das mesas, setores, pedir a conta, servir rodada, linha do tempo, histórico com filtros, papel Garçom | **Publicada em 19/12/2026** (migração 0042) |
+| 1.5 Reservas de Mesa | Reserva por dia e horário no fuso da loja, horários e mesas livres, mesa automática ou escolhida, trava de conflito, Sentar (vira comanda), não veio, cancelar, link wa.me opcional | **Branch `feat/ordena-reservas`, validada localmente, não publicada** (migração 0043) |
 | 2. Pagamento | Pagamentos parciais e com várias formas, divisão de conta, desconto, taxa de serviço (desligada por padrão, configurável por loja), pré-conta e comprovante, receita no Financeiro por pagamento | Planejada |
 | 3. Itens e transferências | Transferir itens entre comandas, remover/editar itens com motivo, tudo na linha do tempo | Planejada |
 | 4. Cozinha e impressão | "Entregue" por rodada, impressão só dos itens novos (80 mm / 58 mm) | Planejada |
@@ -113,5 +114,83 @@ Ver `docs/DATABASE_SCHEMA.md`. Resumo:
 - Sem pagamento parcial, divisão de conta, desconto, taxa de serviço ou pré-conta (fase 2).
 - Sem transferência de itens nem edição/remoção de item lançado (fase 3).
 - Impressão continua por pedido/rodada como hoje (fase 4 imprime só os itens novos).
-- Sem reservas com data/hora: "Reservada" é só um status manual da mesa.
+- Reservas com data e hora chegaram na fase 1.5 (abaixo). O status manual "Reservada" continua existindo para marcar a mesa na hora.
 - Nenhum PIX ou pagamento é simulado.
+
+## Reservas de Mesa (fase 1.5, migração 0043)
+
+Aba **Reservas** na tela Comandas e mesas. A reserva separa uma mesa do salão num dia e horário; na chegada, **Sentar**
+abre a comanda da mesa pelo mesmo caminho da abertura normal (`private.open_session`), sem sistema paralelo.
+
+### Formulário "Nova reserva" (celular primeiro)
+Campos, nesta ordem:
+1. **Nome do cliente** (obrigatório).
+2. **E-mail (opcional):** só fica registrado para contato. O ORDENA **não envia e-mail de reserva** (não há envio
+   transacional de reservas ativo) e a tela diz isso.
+3. **Telefone (opcional):** liga a reserva a um cliente **já cadastrado** no CRM pelo telefone; nunca cria cadastro.
+4. **Pessoas** (1 a 99).
+5. **Dia:** de hoje até a antecedência máxima (padrão 60 dias), na data da loja.
+6. **Horário:** só aparecem horários **com mesa livre para aquela quantidade de pessoas**. Sem nenhum:
+   "Nenhum horário livre neste dia. Tente outro dia ou menos pessoas." Dia sem funcionamento: "A loja não abre neste dia."
+7. **Mesa (opcional):** "Automática" (a menor mesa livre que comporta as pessoas) ou uma das mesas livres no horário.
+8. **Observação.**
+9. **Reservar mesa** (botão principal, largura total no celular) e **Cancelar** logo abaixo.
+
+### Regras
+- **Horários:** saem do horário de funcionamento da loja (`tenant_settings.opening_hours`) no **fuso da loja**
+  (`tenants.timezone`). Loja sem horários cadastrados: das 11:00 às 23:00. Faixa que passa da meia-noite (ex.: 18:00–02:00)
+  oferece a madrugada no mesmo dia escolhido. Só horários futuros.
+- **Configuração** (gerente/proprietário, "Configurar reservas"): duração da reserva (padrão 2 h), intervalo entre
+  horários (15, 30 ou 60 min; padrão 30) e antecedência máxima (padrão 60 dias). Sem configuração salva, valem os padrões.
+- **Mesas:** só mesas do salão ativas (comandas numeradas e mesas desativadas não entram). Mesa sem lugares cadastrados
+  aceita qualquer quantidade e é a última opção da escolha automática.
+- **Trava de conflito no banco:** duas reservas confirmadas nunca se sobrepõem na mesma mesa. Um gatilho em
+  `table_reservations` pega um *advisory lock* por loja e confere a sobreposição antes de gravar, valendo para qualquer
+  gravação, inclusive simultânea (testado com duas gravações ao mesmo tempo). Sem extensão nova.
+- **Editar:** só reserva confirmada. Na edição, "Automática" mantém a mesa atual se ela ainda servir. Contato fica como
+  está para quem não vê clientes.
+- **Situações:** Confirmada, Sentou, Não veio, Cancelada. "Atrasada" aparece 15 min depois do horário. "Não veio" só depois
+  do horário; cancelada ou "não veio" pode ser desfeita enquanto o horário não acabou e a mesa continuar livre.
+- **Sentar:** de 3 h antes do horário até 3 h depois do fim. Se a mesa reservada ainda estiver ocupada, a tela avisa e
+  oferece outra mesa livre (o servidor recusa mesa ocupada ou com outra reserva no horário). A comanda abre com nome,
+  telefone, pessoas e observação da reserva, e quem sentou fica como responsável.
+- **Quadro:** a mesa com reserva confirmada nas próximas 2 horas mostra "Reserva 20:00 · Ana".
+- **WhatsApp:** botão opcional com link `wa.me` e a mensagem da reserva, para a equipe abrir se quiser. Nada é enviado
+  automaticamente. Só aparece para quem pode ver clientes e quando há telefone.
+- **Mesa com reserva** não pode ser apagada (desative).
+
+### Quem faz o quê
+| Ação | Permissão |
+|---|---|
+| Ver a agenda | `tables.view` |
+| Criar, editar, Sentar, cancelar, "não veio" | `tables.create` (Garçom, Atendente, Gerente, Proprietário) |
+| Configurar reservas | `tables.manage` (Gerente, Proprietário) |
+| Ver telefone e e-mail | também `customers.view` |
+
+O **Garçom** continua só com `tables.view` e `tables.create`: reserva e senta clientes, mas não vê telefone nem e-mail,
+nem Financeiro, clientes, relatórios ou configurações. Nenhuma permissão nova e nenhum recurso de plano novo.
+
+### Banco (0043, aditiva)
+- `table_reservations` (nova): mesa, cliente (nome, e-mail, telefone, vínculo opcional com `customers`), pessoas, início e
+  fim, situação, observação, comanda gerada, quem criou. RLS: leitura direta só com `tables.view` **e** `customers.view`;
+  sem escrita direta.
+- `reservation_settings` (nova, opcional): duração, intervalo e antecedência. Tabela própria para não mexer em `tenant_settings`.
+- Funções: `reservation_slots`, `save_reservation`, `set_reservation_status`, `seat_reservation`, `reservations_day`,
+  `save_reservation_settings`; `delete_dining_table` substituída (mesmas chaves, recusa mesa com reserva).
+- Sem auditoria em `audit_logs` para reservas, para não copiar contato do cliente para o log.
+
+### Testes
+- `supabase/tests/99_reservations.sql` (98 asserções): horários no fuso, faixa da madrugada, loja fechada, sem horários
+  cadastrados, capacidade, mesa automática e escolhida, conflito (inclusive gravação direta), validações, contato escondido
+  do garçom, editar, cancelar, desfazer, "não veio", Sentar (comanda, mesa ocupada, outra mesa, outra reserva), configuração,
+  mesa com reserva, isolamento entre lojas, visitante e papel Garçom sem financeiro.
+- `src/lib/reservations.test.ts`: datas da loja, formulário, horários e mesas, mensagens, agenda, aviso do quadro e wa.me.
+- `scripts/e2e-reservas.mjs` (51 verificações, só Supabase local): formulário no celular (ordem dos campos, mensagens,
+  botões), horários e mesas filtrados, gravações simultâneas, dono com contato e wa.me, editar, cancelar e desfazer,
+  configurar, aviso no quadro, Sentar (inclusive com a mesa ocupada) e isolamento.
+
+### Limitações da fase 1.5
+- Sem reserva pelo cliente na vitrine (só a equipe reserva).
+- Sem envio automático de e-mail ou WhatsApp.
+- Sem lista de espera nem junção de mesas para grupos grandes.
+- O painel usa o tema claro do Design System; o tema noturno continua só nas páginas públicas.

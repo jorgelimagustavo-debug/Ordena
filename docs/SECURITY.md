@@ -85,3 +85,10 @@ estoque e cupom (com bloqueio de linha) no servidor.
 - **Dados pessoais:** o telefone do cliente só sai em `table_session_detail` para quem tem `customers.view`; quadro, histórico e linha do tempo nunca levam telefone. O telefone só liga a comanda a um cliente já cadastrado; não cria cadastro.
 - **Escrita:** `table_sessions` e `table_session_events` não têm escrita direta (só funções `security definer` com `search_path` vazio, sem `anon`). `dining_tables` e `dining_sectors` são gravados por RLS com `tables.manage`; mesa não tem DELETE direto (só `delete_dining_table`, e só sem histórico). Tipo e número da comanda são imutáveis.
 - **Isolamento:** chaves estrangeiras compostas `(tenant_id, id)` em setor, cliente, responsável e eventos; gatilho que impede trocar `tenant_id` nas tabelas novas.
+
+## Reservas de Mesa (0043)
+- **Acesso:** as mesmas permissões das mesas, conferidas no banco. Ver com `tables.view`; criar, editar, sentar e cancelar com `tables.create`; configurar com `tables.manage`. Reserva de outra loja responde "não encontrada" (P0002). Nenhuma permissão nova.
+- **Dados pessoais:** telefone e e-mail do cliente só saem em `reservations_day` para quem tem `customers.view`. A leitura direta da tabela exige `tables.view` **e** `customers.view` (RLS). O garçom vê nome, pessoas, mesa e observação. Reservas não vão para `audit_logs`, para o contato não ser copiado.
+- **Escrita:** só pelas funções `security definer` com `search_path` vazio e sem `anon`. Nenhuma escrita direta, nem do proprietário.
+- **Conflito:** um gatilho com *advisory lock* por loja impede duas reservas confirmadas sobrepostas na mesma mesa, inclusive em gravações simultâneas.
+- **Sem envio automático:** nenhum e-mail ou WhatsApp é enviado. O link `wa.me` só é aberto se a equipe quiser.
