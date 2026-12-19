@@ -172,7 +172,7 @@ select test.ok('quadro: 2 rodadas, total 125, 2 em andamento',
 select test.ok('comanda detalhada: rodadas em ordem com itens, sem dados pessoais',
   (select jsonb_array_length(d->'rounds') = 2 and (d->>'total')::numeric = 125 and d->'table'->>'label' = 'Mesa 1'
           and d->'rounds'->0->'items'->0->>'name' = 'Prato Mesa' and (d->'rounds'->0->'items'->0->>'quantity')::int = 2
-          and not (d::text like '%customer%' or d::text like '%phone%')
+          and d->>'customer_name' is null and d->>'customer_phone' is null -- 0042: chaves existem, vazias sem cliente informado
      from (select public.table_session_detail(test.get('tb_s1')::uuid) d) x));
 
 -- 5. Transferir e fechar: só quem gerencia.

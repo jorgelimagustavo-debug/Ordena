@@ -80,7 +80,7 @@ select test.ok('cadastro cria a loja em preparação',
   (select bool_and(not storefront_published) from public.tenant_settings where tenant_id in (test.get('A')::uuid, test.get('B')::uuid)));
 update public.tenant_settings set storefront_published = true where tenant_id in (test.get('A')::uuid, test.get('B')::uuid);
 select test.ok('tenant A criado em trial', (select status from public.subscriptions where tenant_id = test.get('A')::uuid and is_current) = 'trialing');
-select test.ok('5 papéis padrão', (select count(*) from public.roles where tenant_id = test.get('A')::uuid) = 5);
+select test.ok('6 papéis padrão (com o Garçom da 0042)', (select count(*) from public.roles where tenant_id = test.get('A')::uuid) = 6);
 select test.fails('slug duplicado', $$select public.check_slug_available('pizzaria-alfa') or (1/0) = 1$$);
 select test.ok('slug reservado', not public.check_slug_available('master'));
 select test.ok('rotas de senha reservadas', not public.check_slug_available('recuperar-senha') and not public.check_slug_available('redefinir-senha'));

@@ -47,9 +47,9 @@ select test.ok('3 permissões novas, todas do recurso financial_management (sem 
 select test.ok('o recurso financeiro está ligado nos 3 planos (BASIC, PRO, MASTER)',
   (select count(*) = 3 and bool_and(e.enabled) from public.plans p join public.plan_entitlements e on e.plan_version_id = p.current_version_id
     where e.feature_key = 'financial_management' and p.code in ('basic', 'pro', 'master')));
-select test.ok('só o modelo do gerente recebe as permissões novas; nenhum papel de acesso novo (Garçom é só cargo)',
+select test.ok('só o modelo do gerente recebe as permissões novas; o papel de acesso Garçom (0042) não recebe nada do Contas a pagar',
   (select array_agg(distinct base_role) = array['manager'] from public.role_templates where permission_key like 'payables.%')
-  and not exists (select 1 from pg_constraint where conrelid = 'public.roles'::regclass and pg_get_constraintdef(oid) ilike '%waiter%'));
+  and not exists (select 1 from public.role_templates where base_role = 'waiter' and permission_key not like 'tables.%'));
 
 -- 1. Datas ---------------------------------------------------------------------------------------
 select test.ok('mensal dia 31: vira o último dia do mês (fev = 28)',
