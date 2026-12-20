@@ -292,7 +292,7 @@ Ver `docs/DATABASE_SCHEMA.md`. Resumo:
 
 ## Transferências e correções (fase 3, migração 0045)
 
-Status: **no branch `feat/comandas-transferencias`, não publicado** (aguardando aprovação).
+Status: **publicado em 20/12/2026** (migração 0045 em produção; `main` em `20f2315`).
 
 ### Trocar a comanda de lugar ("Trocar de mesa")
 - Leva a comanda inteira — rodadas, pagamentos, desconto, taxa e histórico — para uma **mesa livre** ou para um

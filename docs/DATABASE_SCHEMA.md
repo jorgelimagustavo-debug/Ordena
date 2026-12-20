@@ -148,7 +148,7 @@ Detalhes em `docs/COMANDAS.md` (seção Conta e pagamento).
 - Substituídas: `close_table` (mesmas chaves; agora paga o saldo e fecha por `settle_session`) e `private.order_payment_to_finance` (idêntica, exceto que não cria a receita por pedido dentro do fechamento da conta, marcado pela configuração de transação `ordena.table_settle`). Delivery e balcão inalterados.
 - Planos, permissões, recursos e `tenant_settings` não mudaram. Nenhuma extensão nova.
 
-## Transferências e correções das comandas (migração 0045, aditiva, no branch — não publicada)
+## Transferências e correções das comandas (migração 0045, aditiva, publicada em 20/12/2026)
 Detalhes em `docs/COMANDAS.md` (seção Transferências e correções).
 - Nenhuma tabela, coluna, índice, política, permissão, recurso de plano ou extensão nova.
 - `table_session_events_kind_check` ampliado: `items_moved_out`, `items_moved_in`, `item_corrected`, `item_removed`, `round_cancelled`.

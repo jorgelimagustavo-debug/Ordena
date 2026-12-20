@@ -1562,7 +1562,7 @@ Publicação dos e-mails, 18/12/2026:
      - Nenhum dado de teste foi gravado em produção.
   6. **Retratos:** `ordena-backups/post-conta-migracao.json` e `post-conta-final.json`.
 
-## ORDENA Comandas — fase 3: transferências e correções (branch `feat/comandas-transferencias`), 20/12/2026 — no branch, não publicada
+## ORDENA Comandas — fase 3: transferências e correções (branch `feat/comandas-transferencias`), 20/12/2026 — publicada em 20/12/2026
 - **Escopo:** trocar a comanda inteira de lugar (mesa livre ou número de comanda livre, com motivo opcional), mover itens (rodada inteira ou parte) para outra comanda aberta, mesa livre ou número de comanda, corrigir/remover itens com motivo obrigatório (remover o único item cancela a rodada), trocar o responsável (já existia). Detalhes em `docs/COMANDAS.md`.
 - **Regras:** só com a comanda aberta e em rodadas não pagas; nunca abaixo do já pago por itens; a conta nunca fica menor que o já pago. Rodada dividida vira rodada nova no destino com o mesmo status na cozinha (sem voltar para a fila).
 - **Auditoria e concorrência:** cada mudança gera evento com quem, quando, origem, destino, itens, valores e motivo; `FOR UPDATE` em comandas (ordem fixa), pedidos e itens; advisory lock dos cartões de comanda igual ao `open_tab`.
@@ -1577,4 +1577,27 @@ Publicação dos e-mails, 18/12/2026:
   - regressão: `e2e-comandas` 54/54, `e2e-tables` 52/52 (a troca de mesa antiga continua igual), `e2e-reservas` 51/51, `e2e-conta` 49/49;
   - bateria completa local: Playwright 42 ok (6 pulados) e 605/605, orders 48/48, dispatch 132/132, staff 49/49, routes 53/53, owner 38/39 (a falha conhecida "barra de hoje"), nav 180/180, ui 70/70, menu 45/45, CRM 82/82, Contas a pagar 55/55;
   - typecheck limpo; ESLint com 39 avisos, o mesmo número de antes.
-- **Não feito:** nada em produção (sem migração, merge ou deploy) até a aprovação. morge, `teste-basic-d2b941`, planos, preços, ORDENA Insight, PostHog e n8n não foram tocados.
+- **Publicação (20/12/2026, aprovada), seguindo o mesmo ritual das fases anteriores:**
+  1. **Antes:**
+     - o retrato do banco ficou igual ao retrato pós-migração da fase 2 (`ordena-backups/pre-transferencias-baseline.json`);
+     - backup `pre-transferencias-cf2de60.bundle` verificado;
+     - na Vercel só existem `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (PostHog e n8n desligados).
+  2. **Migração:** 0045 aplicada com o arquivo exato do commit `20f2315` (versão `20261220214446`, 45 migrações).
+     - As 12 funções novas ou substituídas (10 novas; `private.table_session_log` e `private.table_round_log` substituídas) têm o mesmo hash md5 do banco local do `test:db` (ALL OK, 1516).
+     - As outras 283 funções ficaram idênticas (`f940ce7…`). Funções 285→295.
+     - Políticas (134), índices (232), gatilhos (118), colunas (717) e tabelas com RLS (68, nenhuma sem RLS) idênticos. Só o check de eventos ganhou os 5 tipos novos. Nenhuma extensão nova (6).
+     - Privilégios: as 3 funções públicas sem `anon` e com `authenticated`; as 7 privadas sem `anon` e sem `authenticated`.
+     - Pedidos, comandas, Financeiro, eventos e estoque com o mesmo hash de antes (nenhum dado alterado).
+  3. **O que não mudou:**
+     - morge (loja, configurações, produtos, pedidos, membros, entregadores, arquivos e permissões);
+     - `teste-basic-d2b941`;
+     - planos, versões, preços e direitos;
+     - permissões da morgr (71) e papel Garçom só na morgr, com 0 membros;
+     - o ORDENA Insight continua liberado em todos os planos (nenhum arquivo dele mudou; direitos inalterados).
+  4. **Git e deploy:** fast-forward do `main` e do `fase-h-wip` para `20f2315`. Deploy de produção `dpl_A6U6bXCfnv7a6NVsT9M1dtaEvZKW` READY em www.ordenaapp.com.br.
+  5. **Checagens em produção, só leitura:**
+     - **Bundle:** 110 arquivos, sem SHAs, nomes de testes, `ordena.test`, `service_role` ou chaves. `posthog` 2, `i.posthog.com` 2 e `sb_secret` 1, iguais à versão anterior (código desligado, sem chave). O n8nBridge continua com 32 bytes. A tela nova está no pedaço `Tables-*.js`.
+     - **Navegação:** páginas públicas, `/morge` e `/app/mesas`, com 0 erros de JavaScript. Só `ordenaapp.com.br` e o Supabase recebem requisições; a "ponte" só carrega o arquivo vazio.
+     - **Acesso anônimo:** `transfer_session`, `move_table_items`, `correct_table_item` e `transfer_table` respondem 401/42501; as privadas nem são expostas (404).
+     - Nenhum dado de teste foi gravado em produção.
+  6. **Retratos:** `ordena-backups/post-transferencias-migracao.json` e um retrato final depois do deploy, idêntico ao pós-migração.
