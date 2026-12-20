@@ -8,7 +8,7 @@ O CONNECT CRM é o módulo de relacionamento com clientes da ORDENA, construído
 
 ## Onde fica
 
-Menu **Vendas & Clientes › CONNECT CRM** (`/app/:slug/crm`). No BASIC, o item aparece com cadeado e a tela oferece o upgrade, como os outros recursos de plano.
+Menu **Gestão › CONNECT CRM** (`/app/:slug/crm`). No BASIC, o item aparece com cadeado e a tela oferece o upgrade, como os outros recursos de plano.
 
 | Seção | Rota | O que faz |
 |---|---|---|

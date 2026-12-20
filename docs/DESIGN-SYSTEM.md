@@ -241,7 +241,7 @@ O logotipo oficial (comanda + "ordena.") não muda.
 - celular: barra inferior com 4 atalhos e "Menu" (gaveta).
 
 **Painéis que usam a estrutura:**
-- `AppShell`: painel do estabelecimento, claro, com grupos Operação / Cardápio / Vendas & Clientes / Financeiro & Relatórios / Loja & Equipe.
+- `AppShell`: painel do estabelecimento, claro, com grupos Operação do Dia / Gestão / Configurações e Conta (redesign; antes eram 5 grupos).
 - `MasterShell`: painel da plataforma, tom escuro, com a etiqueta MASTER.
 
 O item atual recebe `aria-current="page"`.

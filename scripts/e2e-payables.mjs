@@ -71,7 +71,7 @@ const page = await open(MAN)
 await page.goto(`${BASE}/app/${SLUG}/contas-a-pagar`)
 await page.getByRole('heading', { name: 'Contas a pagar', level: 1 }).waitFor({ timeout: 20000 })
 const menu = page.getByRole('navigation', { name: 'Menu do estabelecimento' }).first()
-ok('item "Contas a pagar" no menu, no grupo Financeiro & Relatórios', await menu.getByRole('link', { name: /Contas a pagar/ }).isVisible())
+ok('item "Contas a pagar" no menu, no grupo Gestão', await menu.getByRole('link', { name: /Contas a pagar/ }).isVisible())
 ok('tela vazia orienta o cadastro', await page.getByText('Nenhuma conta cadastrada').isVisible())
 
 await page.getByRole('button', { name: 'Nova conta', exact: true }).click()

@@ -46,7 +46,7 @@ export function PayablesReminderProvider({ children }: { children: ReactNode }) 
           if (!localStorage.getItem(k)) {
             localStorage.setItem(k, '1')
             const tone = reminderTone(r)
-            notify[tone === 'info' ? 'info' : 'warning'](`Contas a pagar: ${reminderText(r)}.`, { description: 'Veja em Financeiro & Relatórios › Contas a pagar.' })
+            notify[tone === 'info' ? 'info' : 'warning'](`Contas a pagar: ${reminderText(r)}.`, { description: 'Veja em Gestão › Contas a pagar.' })
           }
         } catch { /* navegador sem armazenamento local: o número no menu e o aviso no Início continuam */ }
       }

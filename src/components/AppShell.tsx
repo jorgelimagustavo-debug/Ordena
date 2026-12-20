@@ -10,36 +10,38 @@ import { Logo, LogoMark } from '@/components/Logo'
 import { PayablesReminderProvider, usePayablesReminders } from '@/lib/payablesReminders'
 import { pendingTotal, reminderText } from '@/lib/payables'
 
-export type NavGroup = 'Operação' | 'Cardápio' | 'Vendas & Clientes' | 'Financeiro & Relatórios' | 'Loja & Equipe'
+export type NavGroup = 'Operação do Dia' | 'Gestão' | 'Configurações e Conta'
 interface NavItem { to: string; label: string; icon: ComponentType<{ className?: string }>; perm: string; feature?: string; group?: NavGroup }
-// Grupos aprovados na Fase A (decisão 2). Rótulos e rotas são os mesmos de antes (contratos dos E2E).
-export const NAV_GROUPS: NavGroup[] = ['Operação', 'Cardápio', 'Vendas & Clientes', 'Financeiro & Relatórios', 'Loja & Equipe']
+// Redesign (feat/redesign-inicio): 3 grupos. Operação do Dia = o que se usa durante o expediente; Gestão = análise,
+// cardápio, vendas e dinheiro; Configurações e Conta = loja, equipe e plano. Rótulos e rotas continuam os mesmos
+// (contratos dos E2E); só muda o grupo e a ordem. A ordem da lista também decide o "Ir para…" de perfis sem Início.
+export const NAV_GROUPS: NavGroup[] = ['Operação do Dia', 'Gestão', 'Configurações e Conta']
 export const NAV: NavItem[] = [
   { to: '', label: 'Início', icon: LayoutDashboard, perm: 'dashboard.view' },
-  { to: 'pedidos', label: 'Pedidos', icon: ClipboardList, perm: 'orders.view', feature: 'order_management', group: 'Operação' },
-  { to: 'mesas', label: 'Comandas e mesas', icon: UtensilsCrossed, perm: 'tables.view', feature: 'order_management', group: 'Operação' },
-  { to: 'resumo', label: 'Resumo do dia', icon: ClipboardCheck, perm: 'orders.view', feature: 'order_management', group: 'Operação' },
-  { to: 'insight', label: 'ORDENA Insight', icon: Radar, perm: 'dashboard.view', group: 'Operação' },
-  { to: 'cozinha', label: 'Cozinha', icon: ChefHat, perm: 'kitchen.view', feature: 'order_management', group: 'Operação' },
-  { to: 'despacho', label: 'Central de Despacho', icon: Route, perm: 'deliveries.view', feature: 'delivery_management', group: 'Operação' },
-  { to: 'entregas', label: 'Entregas', icon: Bike, perm: 'deliveries.view', feature: 'delivery_management', group: 'Operação' },
-  { to: 'minhas-entregas', label: 'Minhas entregas', icon: Bike, perm: 'deliveries.update_own', feature: 'delivery_management', group: 'Operação' },
-  { to: 'cardapio', label: 'Cardápio', icon: Package, perm: 'products.view', feature: 'product_management', group: 'Cardápio' },
-  { to: 'combos', label: 'Combos', icon: Gift, perm: 'products.view', feature: 'combos', group: 'Cardápio' },
-  { to: 'estoque', label: 'Estoque', icon: Boxes, perm: 'inventory.view', feature: 'inventory_management', group: 'Cardápio' },
-  { to: 'promocoes', label: 'Promoções', icon: Percent, perm: 'products.view', feature: 'promotions', group: 'Vendas & Clientes' },
-  { to: 'cupons', label: 'Cupons', icon: Tag, perm: 'coupons.view', feature: 'coupons', group: 'Vendas & Clientes' },
-  { to: 'clientes', label: 'Clientes', icon: Users, perm: 'customers.view', feature: 'customer_management', group: 'Vendas & Clientes' },
-  { to: 'crm', label: 'CONNECT CRM', icon: HeartHandshake, perm: 'crm.view', feature: 'crm', group: 'Vendas & Clientes' },
-  { to: 'divulgacao', label: 'WhatsApp e divulgação', icon: MessageCircle, perm: 'settings.view', group: 'Vendas & Clientes' },
-  { to: 'financeiro', label: 'Financeiro', icon: Wallet, perm: 'financial.view', feature: 'financial_management', group: 'Financeiro & Relatórios' },
-  { to: 'contas-a-pagar', label: 'Contas a pagar', icon: CalendarClock, perm: 'payables.view', feature: 'financial_management', group: 'Financeiro & Relatórios' },
-  { to: 'relatorios', label: 'Relatórios', icon: BarChart3, perm: 'reports.view', group: 'Financeiro & Relatórios' },
-  { to: 'analises', label: 'Análises', icon: TrendingUp, perm: 'analytics.view', feature: 'advanced_analytics', group: 'Financeiro & Relatórios' },
-  { to: 'configurar', label: 'Configurar loja', icon: Rocket, perm: 'settings.edit', group: 'Loja & Equipe' },
-  { to: 'configuracoes', label: 'Configurações', icon: Settings, perm: 'settings.view', group: 'Loja & Equipe' },
-  { to: 'equipe', label: 'Equipe', icon: ShieldCheck, perm: 'employees.view', feature: 'employee_management', group: 'Loja & Equipe' },
-  { to: 'assinatura', label: 'Plano e assinatura', icon: CreditCard, perm: 'subscription.view', group: 'Loja & Equipe' },
+  { to: 'pedidos', label: 'Pedidos', icon: ClipboardList, perm: 'orders.view', feature: 'order_management', group: 'Operação do Dia' },
+  { to: 'mesas', label: 'Comandas e mesas', icon: UtensilsCrossed, perm: 'tables.view', feature: 'order_management', group: 'Operação do Dia' },
+  { to: 'cozinha', label: 'Cozinha', icon: ChefHat, perm: 'kitchen.view', feature: 'order_management', group: 'Operação do Dia' },
+  { to: 'despacho', label: 'Central de Despacho', icon: Route, perm: 'deliveries.view', feature: 'delivery_management', group: 'Operação do Dia' },
+  { to: 'entregas', label: 'Entregas', icon: Bike, perm: 'deliveries.view', feature: 'delivery_management', group: 'Operação do Dia' },
+  { to: 'minhas-entregas', label: 'Minhas entregas', icon: Bike, perm: 'deliveries.update_own', feature: 'delivery_management', group: 'Operação do Dia' },
+  { to: 'resumo', label: 'Resumo do dia', icon: ClipboardCheck, perm: 'orders.view', feature: 'order_management', group: 'Gestão' },
+  { to: 'insight', label: 'ORDENA Insight', icon: Radar, perm: 'dashboard.view', group: 'Gestão' },
+  { to: 'relatorios', label: 'Relatórios', icon: BarChart3, perm: 'reports.view', group: 'Gestão' },
+  { to: 'analises', label: 'Análises', icon: TrendingUp, perm: 'analytics.view', feature: 'advanced_analytics', group: 'Gestão' },
+  { to: 'financeiro', label: 'Financeiro', icon: Wallet, perm: 'financial.view', feature: 'financial_management', group: 'Gestão' },
+  { to: 'contas-a-pagar', label: 'Contas a pagar', icon: CalendarClock, perm: 'payables.view', feature: 'financial_management', group: 'Gestão' },
+  { to: 'cardapio', label: 'Cardápio', icon: Package, perm: 'products.view', feature: 'product_management', group: 'Gestão' },
+  { to: 'combos', label: 'Combos', icon: Gift, perm: 'products.view', feature: 'combos', group: 'Gestão' },
+  { to: 'estoque', label: 'Estoque', icon: Boxes, perm: 'inventory.view', feature: 'inventory_management', group: 'Gestão' },
+  { to: 'promocoes', label: 'Promoções', icon: Percent, perm: 'products.view', feature: 'promotions', group: 'Gestão' },
+  { to: 'cupons', label: 'Cupons', icon: Tag, perm: 'coupons.view', feature: 'coupons', group: 'Gestão' },
+  { to: 'clientes', label: 'Clientes', icon: Users, perm: 'customers.view', feature: 'customer_management', group: 'Gestão' },
+  { to: 'crm', label: 'CONNECT CRM', icon: HeartHandshake, perm: 'crm.view', feature: 'crm', group: 'Gestão' },
+  { to: 'divulgacao', label: 'WhatsApp e divulgação', icon: MessageCircle, perm: 'settings.view', group: 'Gestão' },
+  { to: 'configurar', label: 'Configurar loja', icon: Rocket, perm: 'settings.edit', group: 'Configurações e Conta' },
+  { to: 'configuracoes', label: 'Configurações', icon: Settings, perm: 'settings.view', group: 'Configurações e Conta' },
+  { to: 'equipe', label: 'Equipe', icon: ShieldCheck, perm: 'employees.view', feature: 'employee_management', group: 'Configurações e Conta' },
+  { to: 'assinatura', label: 'Plano e assinatura', icon: CreditCard, perm: 'subscription.view', group: 'Configurações e Conta' },
 ]
 // atalhos da barra inferior do celular, na ordem de prioridade (só os liberados pelo perfil e pelo plano).
 // Redesign do Início: até 3 atalhos + "Menu" (que abre o menu completo). Dono/gerente: Início, Pedidos, Cozinha, Menu.

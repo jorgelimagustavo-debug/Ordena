@@ -9,7 +9,7 @@ import { check } from './helpers/checks'
 import { bodyScrollFree, bodyScrollLocked, focusInside, isCurrent, loginUI, noHorizontalScroll, watchPage } from './helpers/page'
 import { SUPABASE_URL } from './helpers/env'
 
-const GROUPS = ['Operação', 'Cardápio', 'Vendas & Clientes', 'Financeiro & Relatórios', 'Loja & Equipe']
+const GROUPS = ['Operação do Dia', 'Gestão', 'Configurações e Conta']
 const MASTER = ['Indicadores', 'Estabelecimentos', 'Planos e recursos', 'Simulador', 'Auditoria', 'Parâmetros']
 
 async function shell(page: Page, layout: Layout, navName: string) {
@@ -73,12 +73,14 @@ test.describe('Navegação dos painéis', () => {
 
     if (layout !== 'mobile') {
       for (const g of GROUPS) await check(`grupo "${g}" na navegação`, async () => (await nav.getByRole('list', { name: g }).count()) === 1)
-      const op = nav.getByRole('list', { name: 'Operação' })
-      await check('Operação contém Pedidos, Resumo do dia e Cozinha', async () => (await op.getByRole('link', { name: 'Pedidos', exact: true }).count()) === 1
-        && (await op.getByRole('link', { name: 'Resumo do dia' }).count()) === 1 && (await op.getByRole('link', { name: 'Cozinha' }).count()) === 1)
-      const le = nav.getByRole('list', { name: 'Loja & Equipe' })
-      await check('Loja & Equipe contém Configurações e Plano e assinatura', async () => (await le.getByRole('link', { name: 'Configurações', exact: true }).count()) === 1
-        && (await le.getByRole('link', { name: 'Plano e assinatura' }).count()) === 1)
+      const inGroup = async (g: string, names: string[]) => {
+        for (const n of names) if ((await nav.getByRole('list', { name: g }).getByRole('link', { name: n, exact: true }).count()) !== 1) return false
+        return true
+      }
+      await check('Operação do Dia contém Pedidos, Comandas e mesas, Cozinha, Central de Despacho e Entregas',
+        () => inGroup('Operação do Dia', ['Pedidos', 'Comandas e mesas', 'Cozinha', 'Central de Despacho', 'Entregas']))
+      await check('Gestão contém Resumo do dia, ORDENA Insight e Relatórios', () => inGroup('Gestão', ['Resumo do dia', 'ORDENA Insight', 'Relatórios']))
+      await check('Configurações e Conta contém Configurações e Plano e assinatura', () => inGroup('Configurações e Conta', ['Configurações', 'Plano e assinatura']))
       // contrato do e2e-shift: o item do menu continua com o mesmo nome e visível
       await check('item "Resumo do dia" visível no menu (contrato E2E)', nav.getByRole('link', { name: 'Resumo do dia' }).isVisible())
       // fundo da barra lateral acompanha a página inteira e o menu continua na tela ao rolar

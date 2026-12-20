@@ -30,7 +30,7 @@ const ok = (n, c, x) => { if (c) { pass++; console.log('  ✔', n) } else { fail
 fs.mkdirSync(OUT, { recursive: true })
 // espera o atributo (o React marca a página atual logo depois da troca de URL)
 const current = async (loc) => { for (let i = 0; i < 50; i++) { if ((await loc.getAttribute('aria-current').catch(() => null)) === 'page') return true; await new Promise((r) => setTimeout(r, 100)) } return false }
-const GROUPS = ['Operação', 'Cardápio', 'Vendas & Clientes', 'Financeiro & Relatórios', 'Loja & Equipe']
+const GROUPS = ['Operação do Dia', 'Gestão', 'Configurações e Conta']
 const SIZES = [
   ['iphone', devices['iPhone 13'], 'mobile'],
   ['ipad-mini-retrato', devices['iPad Mini'], 'rail'],
@@ -109,12 +109,11 @@ for (const [name, opt, kind] of SIZES) {
 
   if (kind !== 'mobile') {
     for (const g of GROUPS) ok(`grupo "${g}" na navegação`, await nav.getByRole('list', { name: g }).count() === 1)
-    ok('Operação contém Pedidos, Resumo do dia e Cozinha', await nav.getByRole('list', { name: 'Operação' }).getByRole('link').allInnerTexts().then(() => true)
-      && await nav.getByRole('list', { name: 'Operação' }).getByRole('link', { name: 'Pedidos', exact: true }).count() === 1
-      && await nav.getByRole('list', { name: 'Operação' }).getByRole('link', { name: 'Resumo do dia' }).count() === 1
-      && await nav.getByRole('list', { name: 'Operação' }).getByRole('link', { name: 'Cozinha' }).count() === 1)
-    ok('Loja & Equipe contém Configurações e Plano e assinatura', await nav.getByRole('list', { name: 'Loja & Equipe' }).getByRole('link', { name: 'Configurações', exact: true }).count() === 1
-      && await nav.getByRole('list', { name: 'Loja & Equipe' }).getByRole('link', { name: 'Plano e assinatura' }).count() === 1)
+    const inGroup = async (g, names) => { for (const n of names) if (await nav.getByRole('list', { name: g }).getByRole('link', { name: n, exact: true }).count() !== 1) return false; return true }
+    ok('Operação do Dia contém Pedidos, Comandas e mesas, Cozinha, Central de Despacho e Entregas',
+      await inGroup('Operação do Dia', ['Pedidos', 'Comandas e mesas', 'Cozinha', 'Central de Despacho', 'Entregas']))
+    ok('Gestão contém Resumo do dia, ORDENA Insight e Relatórios', await inGroup('Gestão', ['Resumo do dia', 'ORDENA Insight', 'Relatórios']))
+    ok('Configurações e Conta contém Configurações e Plano e assinatura', await inGroup('Configurações e Conta', ['Configurações', 'Plano e assinatura']))
     // contrato do e2e-shift: o item do menu continua com o mesmo nome e visível
     ok('item "Resumo do dia" visível no menu (contrato E2E)', await nav.getByRole('link', { name: 'Resumo do dia' }).isVisible())
     // fundo da barra lateral acompanha a página inteira e o menu continua na tela ao rolar

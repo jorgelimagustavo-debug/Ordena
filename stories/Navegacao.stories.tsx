@@ -42,13 +42,11 @@ function PainelEstabelecimento() {
     <PanelShell navLabel="Menu do estabelecimento" title="Loja Exemplo" subtitle="Proprietário"
       groups={[
         { items: [I.inicio] },
-        { label: 'Operação', items: [I.pedidos, I.cozinha, I.despacho, I.entregas] },
-        { label: 'Cardápio', items: [I.cardapio] },
-        { label: 'Vendas & Clientes', items: [I.clientes, I.crm] },
-        { label: 'Financeiro & Relatórios', items: [I.relatorios] },
-        { label: 'Loja & Equipe', items: [I.configuracoes, I.assinatura] },
+        { label: 'Operação do Dia', items: [I.pedidos, I.cozinha, I.despacho, I.entregas] },
+        { label: 'Gestão', items: [I.relatorios, I.cardapio, I.clientes, I.crm] },
+        { label: 'Configurações e Conta', items: [I.configuracoes, I.assinatura] },
       ]}
-      shortcuts={[I.pedidos, I.cozinha, I.entregas, I.cardapio]}
+      shortcuts={[I.inicio, I.pedidos, I.cozinha]}
       brand={<div className="px-4 py-4"><Link to="/" aria-label="ORDENA" className="inline-flex min-h-11 items-center"><Logo size="sm" /></Link><p className="mt-1 truncate text-sm font-semibold text-ink">Loja Exemplo</p></div>}
       brandCompact={<Link to="/" aria-label="ORDENA" className="grid size-11 place-items-center"><LogoMark className="h-6" /></Link>}
       footer={[{ label: 'Ver loja pública', icon: Store, href: '/loja-exemplo' }, { label: 'Sair', icon: LogOut, onClick: () => {} }]}>

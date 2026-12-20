@@ -4,7 +4,7 @@ Módulo do painel da loja para despesas fixas (luz, água, aluguel, internet, fo
 Disponível em **todos os planos** (BASIC, PRO e MASTER) pelo recurso `financial_management`, que já está ligado nos três planos.
 Nenhum plano, preço ou direito mudou.
 
-Tela: **Financeiro & Relatórios › Contas a pagar** (`/app/<loja>/contas-a-pagar`).
+Tela: **Gestão › Contas a pagar** (`/app/<loja>/contas-a-pagar`).
 
 ## Como funciona
 
