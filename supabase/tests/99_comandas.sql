@@ -221,7 +221,8 @@ select test.ok('financeiro: uma única receita (36) ligada ao pagamento da coman
   and (select bool_and(payment_status = 'paid') from public.orders where table_session_id = test.get('cm_t1s')::uuid and status <> 'cancelled'));
 call test.login('cm.wai@t.local');
 select test.ok('linha do tempo completa da comanda, em ordem',
-  test.cm_events('cm_t1s') = array['opened', 'round_added', 'round_added', 'bill_requested', 'bill_request_cancelled', 'bill_requested',
+  -- fase 4 (0046): "Marcar como servida" (entregue ao cliente) também entra na linha do tempo
+  test.cm_events('cm_t1s') = array['opened', 'round_added', 'round_added', 'round_served', 'bill_requested', 'bill_request_cancelled', 'bill_requested',
                                     'info_updated', 'responsible_changed', 'payment_added', 'closed']);
 select test.ok('evento traz quem fez (nome da equipe) e nunca telefone',
   (select e->>'by' = 'Garçom Gui' from jsonb_array_elements(public.table_session_detail(test.get('cm_t1s')::uuid)->'events') e where e->>'kind' = 'opened')
