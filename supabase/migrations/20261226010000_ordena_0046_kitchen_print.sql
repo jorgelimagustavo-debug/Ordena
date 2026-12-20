@@ -190,6 +190,7 @@ begin
                       from public.tenant_users tu left join public.profiles p on p.id = tu.user_id where tu.id = v.responsible_id),
     'printed_by', private.staff_name(v.tenant_id, auth.uid()),
     'printed_at', now(),
+    'timezone', (select t.timezone from public.tenants t where t.id = v.tenant_id),
     'rounds', v_rounds);
 end $$;
 

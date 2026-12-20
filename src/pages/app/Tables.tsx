@@ -15,6 +15,9 @@ import { ReservationsView } from './Reservations'
 import type { Bill } from '@/lib/tableBill'
 import { BillDialog, BillSummary, PaperPicker, ServiceFeeSettings, useBill, useBillPrinter } from './TableBill'
 import { CorrectItems, MoveItems, Stepper, TransferSession } from './TableTransfer'
+import { AutoKitchenPrint, KitchenPrintBar, useAutoKitchenPrint, useKitchenPrinter, useRoundStates } from './KitchenPrint'
+import { printedText, servedText } from '@/lib/kitchenTicket'
+import { preparePrintFrame } from '@/lib/printing'
 
 interface MenuCombo { id: string; name: string; price: number; sold_out_today?: boolean; items: { name: string; quantity: number }[] | null }
 interface TableMenu { categories: { id: string; name: string }[]; products: SfProduct[]; combos: MenuCombo[] }
@@ -396,11 +399,21 @@ function SessionPanel({ id, tick, tables, staff, onClose, onChanged }:
   const st = d ? sessionStatus(d) : null
   const hasRounds = !!d && activeRounds(d).length > 0
   const bill = useBill(id, [d])
+  const states = useRoundStates(id, [d])
+  const stateOf = (orderId: string) => states.data?.find((x) => x.order_id === orderId)
+  const printer = useKitchenPrinter()
+  const [reprinting, setReprinting] = useState<string | null>(null)
+  async function reprint(orderId: string) {
+    const frame = preparePrintFrame()
+    setReprinting(orderId)
+    await printer.send(id, [orderId], frame)
+    setReprinting(null); refresh()
+  }
   const adjusted = !!bill.data && Math.round(bill.data.total * 100) !== Math.round((d?.total ?? 0) * 100)
 
   async function serve(orderId: string) {
     setServing(orderId)
-    await run(() => supabase.rpc('serve_table_round', { p_order: orderId }), 'Rodada servida')
+    await run(() => supabase.rpc('serve_table_round', { p_order: orderId }), 'Rodada entregue ao cliente')
     setServing(null); refresh()
   }
   async function askBill(cancel: boolean) {
@@ -446,6 +459,7 @@ function SessionPanel({ id, tick, tables, staff, onClose, onChanged }:
           {hasRounds && bill.data && <SessionBill sessionId={id} bill={bill.data} open={open} />}
           {open && d.payment_requested_at && (
             <Alert tone="warning" title="Conta pedida">{canManage ? 'O cliente pediu a conta: confira os itens e use "Fechar conta".' : `Pedida às ${hhmm(d.payment_requested_at)}. O caixa ou o gerente fecha a conta.`}</Alert>)}
+          {open && canLaunch && <KitchenPrintBar sessionId={id} states={states.data} onPrinted={refresh} />}
           {!d.rounds.length ? <Empty icon={UtensilsCrossed} title="Nenhuma rodada ainda">{canLaunch && open ? 'Toque em "Lançar itens" para enviar o primeiro pedido para a cozinha.' : 'Ainda não há pedidos nesta comanda.'}</Empty> : (
             <ol className="space-y-3" aria-label="Rodadas da mesa">
               {d.rounds.map((r, i) => (
@@ -466,9 +480,26 @@ function SessionPanel({ id, tick, tables, staff, onClose, onChanged }:
                     ))}
                   </ul>
                   {r.notes && <p className="mt-2 rounded-control bg-warning-50 p-2 text-sm text-warning-800">{r.notes}</p>}
-                  {open && r.status === 'ready' && canServe && (
-                    <Button variant="secondary" className="mt-3 min-h-11 w-full sm:w-auto" loading={serving === r.id} onClick={() => serve(r.id)}>
-                      <Check className="size-4" aria-hidden />Marcar como servida</Button>
+                  {(() => {
+                    const s = stateOf(r.id)
+                    const pr = r.status === 'cancelled' ? null : printedText(s, hhmm)
+                    const sv = servedText(s, hhmm)
+                    return (pr || sv) ? (
+                      <p className="mt-2 space-y-0.5 text-xs text-stone-600" data-testid="situacao-rodada">
+                        {sv && <span className="block font-medium text-success-800">{sv}</span>}
+                        {pr && <span className={cn('block', s?.kitchen_pending && 'font-medium text-warning-800')}>{pr}</span>}
+                      </p>) : null
+                  })()}
+                  {open && (r.status === 'ready' && canServe || canLaunch && r.status !== 'cancelled') && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {r.status === 'ready' && canServe && (
+                        <Button variant="secondary" className="min-h-11 flex-1 sm:flex-none" loading={serving === r.id} onClick={() => serve(r.id)}>
+                          <Check className="size-4" aria-hidden />Entregue ao cliente</Button>)}
+                      {canLaunch && r.status !== 'cancelled' && (
+                        <Button variant="ghost" className="min-h-11" loading={reprinting === r.id} onClick={() => reprint(r.id)}
+                          aria-label={`${stateOf(r.id)?.printed_at || stateOf(r.id)?.print_kind ? 'Reimprimir' : 'Imprimir'} rodada ${i + 1} para a cozinha`}>
+                          <Printer className="size-4" aria-hidden />{stateOf(r.id)?.printed_at || stateOf(r.id)?.print_kind ? 'Reimprimir' : 'Imprimir'}</Button>)}
+                    </div>
                   )}
                 </li>
               ))}
@@ -628,6 +659,8 @@ function RoundComposer({ sessionId, label, onClose, onSent }: { sessionId: strin
   const [notes, setNotes] = useState('')
   const [sending, setSending] = useState(false)
   const [said, setSaid] = useState('')
+  const [autoPrint, setAutoPrint] = useAutoKitchenPrint()
+  const printer = useKitchenPrinter()
   const listTop = useRef<HTMLDivElement>(null)
 
   const m = menu.data
@@ -646,9 +679,12 @@ function RoundComposer({ sessionId, label, onClose, onSent }: { sessionId: strin
     add({ product_id: p.id, name: p.name, unit: p.final_price, quantity: 1, addon_ids: [], addon_names: [], notes: '' })
   }
   async function send() {
+    const frame = autoPrint ? preparePrintFrame() : null // no clique: a caixa de impressão abre depois do envio
     setSending(true)
     const r = await run(() => supabase.rpc('add_table_round', { p_session: sessionId, p_items: roundPayload(lines), p_notes: notes.trim() || null }),
       'Rodada enviada para a cozinha')
+    if (r && frame) await printer.send(sessionId, undefined, frame)
+    else frame?.remove()
     setSending(false)
     if (r) onSent()
   }
@@ -686,6 +722,7 @@ function RoundComposer({ sessionId, label, onClose, onSent }: { sessionId: strin
                 ))}
               </ul>
               <div className="mt-3 border-t border-line pt-3"><Field label="Observação da rodada (opcional)"><Input maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ex.: servir junto, trazer pratos extras" /></Field></div>
+              <div className="mt-2"><AutoKitchenPrint checked={autoPrint} onChange={setAutoPrint} /></div>
             </section>
           )}
           <div ref={listTop} className="relative">

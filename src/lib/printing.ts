@@ -20,7 +20,7 @@ export function preparePrintFrame(): HTMLIFrameElement {
   return f
 }
 
-export interface PrintInfo { kind: 'order' | 'test' | 'shift' | 'run' | 'bill'; number?: number; paper: Paper; copies: number; reprint?: boolean }
+export interface PrintInfo { kind: 'order' | 'test' | 'shift' | 'run' | 'bill' | 'kitchen'; number?: number; paper: Paper; copies: number; reprint?: boolean }
 
 /** Escreve o HTML no iframe e abre a caixa de impressão do navegador. */
 export function printHtml(html: string, info: PrintInfo, frame: HTMLIFrameElement = preparePrintFrame()): boolean {

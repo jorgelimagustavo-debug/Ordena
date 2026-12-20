@@ -2,6 +2,7 @@
 // preço, disponibilidade e permissões continuam decididos pelo servidor (add_table_round/close_table).
 import { billEventText } from './tableBill'
 import { transferEventText } from './tableTransfer'
+import { kitchenEventText } from './kitchenTicket'
 
 export interface BoardSession { id: string; opened_at: string; guests: number | null; rounds: number; total: number
   pending: number; ready: number; last_round_at: string | null
@@ -203,7 +204,7 @@ export function eventText(e: SessionEvent, fmt: (v: number) => string): string {
     case 'info_updated': return 'Dados da comanda atualizados'
     case 'closed': return `Conta fechada${d.total != null ? ` · ${fmt(Number(d.total))}` : ''}`
     case 'cancelled': return 'Comanda cancelada (sem pedidos)'
-    default: return billEventText(e.kind, d, fmt) ?? transferEventText(e.kind, d, fmt) ?? e.kind
+    default: return billEventText(e.kind, d, fmt) ?? transferEventText(e.kind, d, fmt) ?? kitchenEventText(e.kind, d) ?? e.kind
   }
 }
 
