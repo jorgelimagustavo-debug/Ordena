@@ -41,8 +41,10 @@ export const NAV: NavItem[] = [
   { to: 'equipe', label: 'Equipe', icon: ShieldCheck, perm: 'employees.view', feature: 'employee_management', group: 'Loja & Equipe' },
   { to: 'assinatura', label: 'Plano e assinatura', icon: CreditCard, perm: 'subscription.view', group: 'Loja & Equipe' },
 ]
-// atalhos da barra inferior do celular, na ordem de prioridade (só os liberados pelo perfil e pelo plano)
-const SHORTCUTS = ['', 'pedidos', 'cardapio', 'resumo', 'cozinha', 'minhas-entregas', 'mesas']
+// atalhos da barra inferior do celular, na ordem de prioridade (só os liberados pelo perfil e pelo plano).
+// Redesign do Início: até 3 atalhos + "Menu" (que abre o menu completo). Dono/gerente: Início, Pedidos, Cozinha, Menu.
+const SHORTCUTS = ['', 'pedidos', 'cozinha', 'minhas-entregas', 'mesas', 'cardapio', 'resumo']
+const MAX_SHORTCUTS = 3
 
 export function AppShell() {
   return <PayablesReminderProvider><Shell /></PayablesReminderProvider>
@@ -59,7 +61,7 @@ function Shell() {
     locked: !!i.feature && !t.hasFeature(i.feature), key: i.to,
     ...(i.to === 'contas-a-pagar' && pendingTotal(reminders) > 0 ? { badge: pendingTotal(reminders), badgeLabel: reminderText(reminders) } : {}) }))
   const groups = [{ items: items.filter((i) => !i.group) }, ...NAV_GROUPS.map((g) => ({ label: g, items: items.filter((i) => i.group === g) }))]
-  const shortcuts = SHORTCUTS.map((k) => items.find((i) => i.key === k && !i.locked)).filter((i) => !!i)
+  const shortcuts = SHORTCUTS.map((k) => items.find((i) => i.key === k && !i.locked)).filter((i) => !!i).slice(0, MAX_SHORTCUTS)
   const role = `${t.tenant.role_name}${t.tenant.is_test ? ' · ambiente de teste' : ''}`
 
   const brand = (

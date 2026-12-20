@@ -100,6 +100,6 @@ export function useRadar(opt: { day?: boolean } = {}) {
     setNow(Date.now())
     await Promise.all([canOrders && open.reload(), canOrders && eta.reload(), canProducts && products.reload(), wantDay && day.reload()])
   }
-  return { canOrders, canProducts, late, issues, summary, alerts, loading, error: errors[0] ?? null, stamp, reload,
+  return { canOrders, canProducts, open: open.data, late, issues, summary, alerts, loading, error: errors[0] ?? null, stamp, reload,
     productsTotal: products.data?.length ?? 0 }
 }

@@ -50,7 +50,8 @@ function OrdersInner() {
   const [snap, setSnap] = useState<Order | null>(null)
   const [cancelling, setCancelling] = useState<Order | null>(null)
   const [reason, setReason] = useState('')
-  const [manual, setManual] = useState(false)
+  // ?novo=1 (atalho "Novo pedido" do Início): já abre o lançamento manual, se o perfil e o plano permitem
+  const [manual, setManual] = useState(() => new URLSearchParams(location.search).get('novo') === '1' && t.can('orders.create'))
   // `${id}:${ação}` em andamento: uma ação por vez, com tempo limite (lib/useBusy)
   const { busy, run: once } = useBusy({ onTimeout: () => toast('A ação demorou demais para responder. Confira o pedido antes de tentar de novo.', 'warning') })
   const [now, setNow] = useState(() => Date.now())
@@ -83,6 +84,13 @@ function OrdersInner() {
     return () => { alive = false }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- abre uma vez quando a lista chega
   }, [linked, data === null])
+  // depois de abrir, tira o ?novo=1 do endereço (voltar/recarregar não reabre)
+  const wantsNew = params.get('novo') === '1'
+  useEffect(() => {
+    if (!wantsNew) return
+    setParams((p) => { p.delete('novo'); return p }, { replace: true })
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reage só ao parâmetro
+  }, [wantsNew])
   const can = (p: string) => t.hasPermission(p)
 
   // pendentes (qualquer aba): base do alerta de pedido novo
