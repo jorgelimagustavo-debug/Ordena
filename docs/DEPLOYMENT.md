@@ -111,7 +111,7 @@ QA_USERS_FILE=/caminho/fora-do-repo/qa-users.json npm run test:e2e:ops
    QA_OWNER_FILE=… QA_WAITER_FILE=… QA_OTHER_FILE=… BASE_URL=http://127.0.0.1:3000 ENV_FILE=local.env node scripts/e2e-reservas.mjs <slug-qa> <slug-outra> <pasta>
    ```
 
-## 9. Conta e pagamento, fase 2 (aguardando aprovação)
+## 9. Conta e pagamento, fase 2 (publicada em 20/12/2026)
 1. Tirar o retrato do banco e o backup `git bundle`. Na Vercel, conferir que só existem `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (PostHog e n8n desligados).
 2. Aplicar a migração 0044 em produção. Ela é aditiva. Depois, conferir:
    - objetos antigos com os mesmos hashes, exceto `close_table` e `private.order_payment_to_finance` (substituídas; comparar o md5 com o banco local do `test:db`);

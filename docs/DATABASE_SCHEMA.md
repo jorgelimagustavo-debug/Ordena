@@ -135,7 +135,7 @@ Detalhes em `docs/COMANDAS.md` (seção Reservas de Mesa).
 - Funções públicas: `reservation_slots`, `save_reservation`, `set_reservation_status`, `seat_reservation`, `reservations_day`, `save_reservation_settings`. Privadas: `reservation_config`, `reservation_day_ranges`, `reservation_slot_list`, `reservation_free_tables`, `table_reservations_guard`. Substituída: `delete_dining_table` (recusa mesa com reserva).
 - `tenant_settings`, planos, permissões e recursos não mudaram.
 
-## Conta e pagamento das comandas (migração 0044, aditiva, local — ainda não aplicada em produção)
+## Conta e pagamento das comandas (migração 0044, aditiva, publicada em 20/12/2026)
 Detalhes em `docs/COMANDAS.md` (seção Conta e pagamento).
 - `table_billing_settings` (nova, uma linha por loja, opcional): `tenant_id` (PK), `service_fee_enabled` (padrão `false`), `service_fee_pct` (`numeric(5,2)`, 0–30, padrão 10), `updated_at`. RLS: leitura com `tables.view`; escrita só por `save_table_billing_settings` (`tables.manage`).
 - `table_sessions` (colunas novas): `discount_amount` (≥ 0, padrão 0), `discount_reason` (3–200), `discount_by`, `discount_at`, `service_fee_pct` (nulo = padrão da loja; 0 = sem taxa; até 30), `service_fee_amount`, `paid_amount`, `close_reason` (3–200).

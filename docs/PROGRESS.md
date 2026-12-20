@@ -1525,7 +1525,7 @@ Publicação dos e-mails, 18/12/2026:
      - Nenhum dado de teste foi gravado em produção.
   6. **Retrato final:** `ordena-backups/post-reservas-final.json`.
 
-## ORDENA Comandas — fase 2: conta e pagamento (branch `feat/comandas-pagamento`), 20/12/2026 — local, aguardando aprovação
+## ORDENA Comandas — fase 2: conta e pagamento (branch `feat/comandas-pagamento`), 20/12/2026 — publicada em 20/12/2026
 - **Escopo:** pagamentos parciais e com várias formas (Pix só como registro manual), saldo sempre visível, divisão igual / por itens / valor livre, desconto com motivo e autor, taxa de serviço opcional (desligada por padrão, configurável por loja), estorno de pagamento refletido no Financeiro e no saldo, fechamento só quitado (ou "Fechar com saldo…" com motivo e evento), pré-conta, fechamento e comprovante em 80 mm e 58 mm. Detalhes em `docs/COMANDAS.md`.
 - **Financeiro:** uma receita por pagamento (`financial_transactions.table_payment_id`); as rodadas pagas no fechamento não geram segunda receita; estorno cancela a receita; delivery e balcão inalterados.
 - **Banco:** migração 0044, aditiva (3 tabelas novas com RLS, colunas novas, check de eventos ampliado, 7 funções públicas novas; `close_table` e `private.order_payment_to_finance` substituídas). Nenhuma extensão, permissão, plano ou preço novo.
@@ -1537,4 +1537,27 @@ Publicação dos e-mails, 18/12/2026:
   - regressão: `e2e-comandas` 54/54 e `e2e-tables` 52/52 (ajustados para uma receita por pagamento), `e2e-reservas` 51/51;
   - bateria completa local: Playwright 42 ok (6 pulados) e 605/605, orders 48/48, dispatch 132/132, staff 49/49, routes 53/53, owner 38/39 (a falha conhecida "barra de hoje"), nav 180/180, ui 70/70, menu 45/45, CRM 82/82, Contas a pagar 55/55;
   - typecheck limpo; ESLint com 39 avisos, o mesmo número de antes.
-- **Produção:** nada publicado. A migração 0044 não foi aplicada; `main` não mudou. Morge e `teste-basic-d2b941` intactas.
+- **Decisões confirmadas pelo proprietário (20/12/2026):** o Atendente não registra pagamento; a taxa incide sobre o valor com desconto; estorno só com a comanda aberta; `close_table` preservada.
+- **Publicação (20/12/2026, aprovada), seguindo o mesmo ritual das fases anteriores:**
+  1. **Antes:**
+     - o retrato do banco ficou igual ao retrato final da fase 1.5 (`ordena-backups/pre-conta-baseline.json`);
+     - backup `pre-conta-46351ad.bundle` verificado;
+     - na Vercel só existem `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (PostHog e n8n desligados).
+  2. **Migração:** 0044 aplicada (versão `20261220200430`, 44 migrações).
+     - As 13 funções novas ou substituídas (11 novas; `close_table` e `private.order_payment_to_finance` substituídas) têm o mesmo hash md5 do banco local do `test:db` (ALL OK, 1428).
+     - As outras 272 funções ficaram idênticas (`5112467…`).
+     - Políticas, índices, gatilhos e colunas antigos idênticos. Acréscimos: políticas 131→134, índices 225→232, gatilhos 117→118, funções 274→285, colunas 685→717, tabelas com RLS 65→68 (nenhuma sem RLS).
+     - Check de eventos ampliado com os 5 tipos novos. Nenhuma extensão nova (6). Tabelas novas vazias; nenhuma comanda existente alterada; a receita existente ficou idêntica. `anon` sem acesso; `authenticated` só SELECT, filtrado por RLS.
+  3. **O que não mudou:**
+     - morge (loja, configurações, produtos, pedidos, membros, entregadores, arquivos e permissões);
+     - `teste-basic-d2b941`;
+     - planos, versões, preços e direitos;
+     - permissões da morgr (71) e papel Garçom só na morgr, com 0 membros;
+     - o ORDENA Insight continua liberado em todos os planos (nenhum arquivo dele mudou; direitos inalterados).
+  4. **Git e deploy:** fast-forward do `main` e do `fase-h-wip` para `cfdc692`. Deploy de produção `dpl_8GpwJpczEx8eY9HrjhovAZT7RRLk` READY em www.ordenaapp.com.br.
+  5. **Checagens em produção, só leitura:**
+     - **Bundle:** 110 arquivos, sem SHAs, nomes de testes, `ordena.test`, `service_role` ou chaves. `posthog` 2, `i.posthog.com` 2 e `sb_secret` 1, iguais à versão anterior (código desligado, sem chave). O n8nBridge continua com 32 bytes. A tela nova está no pedaço `Tables-*.js`.
+     - **Navegação:** páginas públicas e `/app/mesas` em computador e celular, com 0 erros de JavaScript. Só `ordenaapp.com.br` e o Supabase recebem requisições; a "ponte" só carrega o arquivo vazio.
+     - **Acesso anônimo:** as 8 funções (7 novas mais `close_table`) e as 3 tabelas novas respondem 401/42501.
+     - Nenhum dado de teste foi gravado em produção.
+  6. **Retratos:** `ordena-backups/post-conta-migracao.json` e `post-conta-final.json`.
