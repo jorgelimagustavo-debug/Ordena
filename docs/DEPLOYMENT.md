@@ -97,7 +97,7 @@ QA_USERS_FILE=/caminho/fora-do-repo/qa-users.json npm run test:e2e:ops
    QA_OWNER_FILE=… QA_MANAGER_FILE=… QA_WAITER_FILE=… QA_OTHER_FILE=… BASE_URL=http://127.0.0.1:3000 ENV_FILE=local.env node scripts/e2e-comandas.mjs <slug-qa> <slug-outra> <pasta>
    ```
 
-## 8. Reservas de Mesa, fase 1.5 (quando aprovado)
+## 8. Reservas de Mesa, fase 1.5 (publicada em 20/12/2026)
 1. Tirar o retrato do banco e o backup `git bundle`. Na Vercel, conferir que só existem `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (PostHog e n8n desligados).
 2. Aplicar a migração 0043 em produção. Ela é aditiva. Depois, conferir:
    - objetos antigos com os mesmos hashes, exceto `delete_dining_table` (substituída);

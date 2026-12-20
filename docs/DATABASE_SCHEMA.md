@@ -126,7 +126,7 @@ Detalhes em `docs/COMANDAS.md`.
 - Papel de acesso `waiter` ("Garçom"): `roles_base_role_check` e `role_templates_base_role_check` ampliados; modelo `waiter` = `tables.view` + `tables.create`; `provision_tenant` cria o papel nas lojas novas; lojas existentes recebem o papel sem membros, exceto a morge e as lojas `is_test`.
 - Realtime: `dining_tables` entra na publicação `supabase_realtime` (status manual ao vivo).
 
-## Reservas de Mesa (migração 0043, aditiva, local — ainda não aplicada em produção)
+## Reservas de Mesa (migração 0043, aditiva, publicada em 20/12/2026)
 Detalhes em `docs/COMANDAS.md` (seção Reservas de Mesa).
 - `table_reservations` (nova): `table_id` (FK composta para `dining_tables`), `customer_name` (1–120), `customer_email` (opcional, formato de e-mail), `customer_phone` (só dígitos, 10–15), `customer_id` (FK composta para `customers`, `on delete set null`, só ligação a cadastro existente), `guests` (1–99), `starts_at`/`ends_at` (`timestamptz`, fim depois do início), `status` (`booked` | `seated` | `no_show` | `cancelled`), `notes` (≤ 500), `session_id` (FK composta para `table_sessions`, `on delete set null`), `created_by`, `created_at`, `updated_at`, `seated_at`, `cancelled_at`. Índices por loja e início, e parcial por mesa para as confirmadas.
 - Gatilho `table_reservations_guard`: *advisory lock* por loja e recusa (23P01) de reserva confirmada sobreposta na mesma mesa; também `prevent_tenant_change`.

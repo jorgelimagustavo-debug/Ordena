@@ -1485,7 +1485,7 @@ Publicação dos e-mails, 18/12/2026:
   - **Depois:** retrato salvo em `ordena-backups/post-comandas-final.json`.
   - **Não validado em produção:** o uso logado (abrir comanda, pedir a conta, papel Garçom), para não gravar dados de teste lá. Foi validado no ambiente local (E2E 54/54 e regressão 52/52).
 
-## Reservas de Mesa — fase 1.5 (branch `feat/ordena-reservas`), 19/12/2026 — validada localmente, NÃO publicada
+## Reservas de Mesa — fase 1.5 (branch `feat/ordena-reservas`), 19/12/2026 — publicada em 20/12/2026
 - **O que é:** aba **Reservas** em Comandas e mesas e formulário "Nova reserva" pensado primeiro para o celular. Campos: nome, e-mail opcional (só registrado, sem envio), telefone (liga a um cliente que já existe no CRM), pessoas, dia, horário (só os livres para aquela quantidade de pessoas), mesa (Automática ou uma livre) e observação. Botões "Reservar mesa" e "Cancelar".
 - **Agenda:** navegação por dia, resumo, Sentar (abre a comanda), Editar, Não veio, Cancelar, Desfazer, link wa.me opcional e Configurar reservas (duração, intervalo e antecedência).
 - **Quadro de mesas:** mostra o aviso "Reserva HH:MM · Nome" quando a mesa tem reserva nas próximas 2 h.
@@ -1501,4 +1501,26 @@ Publicação dos e-mails, 18/12/2026:
   - `e2e-reservas`: 51/51, com celular, conflito simultâneo, Sentar e isolamento;
   - regressão `e2e-comandas` e `e2e-tables` mais a bateria completa local (resultados no relatório da entrega);
   - typecheck limpo; ESLint com 39 avisos, o mesmo número de antes.
-- **Próximo passo:** publicar a 0043 e fazer o fast-forward do `main`, seguindo o roteiro em `DEPLOYMENT.md` §8. Isso só acontece com aprovação.
+- **Publicação (20/12/2026, aprovada), seguindo o mesmo ritual da fase 1:**
+  1. **Antes:**
+     - o retrato do banco ficou igual ao retrato final da fase 1 (`ordena-backups/pre-reservas-baseline.json`);
+     - backup `pre-reservas-6f092cd.bundle` verificado;
+     - na Vercel só existem `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (PostHog e n8n desligados).
+  2. **Migração:** 0043 aplicada (versão `20261220164548`, 43 migrações).
+     - As 12 funções novas ou substituídas têm o mesmo hash md5 do banco local do `test:db` (ALL OK, 1340).
+     - As outras 262 funções ficaram idênticas.
+     - Políticas, índices, gatilhos e colunas antigos estão idênticos. Acréscimos: políticas 129→131, índices 220→225, gatilhos 115→117, colunas 662→685, tabelas com RLS 63→65 (nenhuma sem RLS).
+     - Nenhuma extensão nova. As tabelas novas estão vazias (0 reservas e 0 configurações). `anon` não tem acesso, e `authenticated` só tem SELECT, filtrado por RLS.
+  3. **O que não mudou:**
+     - morge (loja, configurações, produtos, pedidos, membros, entregadores, arquivos e permissões);
+     - `teste-basic-d2b941`;
+     - planos, versões, preços e direitos;
+     - permissões da morgr (71) e papel Garçom só na morgr, com 0 membros.
+     - O ORDENA Insight continua liberado em todos os planos (código e direitos inalterados).
+  4. **Git e deploy:** fast-forward do `main` e do `fase-h-wip` para `446f5ec`. Deploy de produção READY em www.ordenaapp.com.br.
+  5. **Checagens em produção, só leitura:**
+     - **Bundle:** 110 arquivos, sem SHAs, nomes de testes, `ordena.test`, `service_role` ou chaves. Os números de `posthog`, `i.posthog.com` e `sb_secret` são os mesmos da versão anterior (código desligado, sem chave). O n8nBridge continua com 32 bytes.
+     - **Navegação:** páginas públicas e `/app/mesas` em computador e celular, com 0 erros de JavaScript. Só `ordenaapp.com.br` e o Supabase recebem requisições; a "ponte" só carrega o arquivo vazio.
+     - **Acesso anônimo:** as 7 funções (6 novas mais `delete_dining_table`) respondem 401/42501. As 2 tabelas novas também respondem 401/42501.
+     - Nenhum dado de teste foi gravado em produção.
+  6. **Retrato final:** `ordena-backups/post-reservas-final.json`.
