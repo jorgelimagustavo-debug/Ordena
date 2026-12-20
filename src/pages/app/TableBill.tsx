@@ -37,8 +37,8 @@ export function useBillPrinter() {
     if (r.error || !r.data) { toast('Não foi possível carregar a conta para imprimir.', 'error'); return }
     const bill = r.data as Bill
     const html = billHtml(doc, bill, { paper: current, payment })
-    const label = doc === 'prebill' ? 'Pré-conta' : doc === 'closing' ? 'Fechamento' : 'Comprovante'
-    if (printHtml(html, { kind: 'bill', paper: current, copies: 1 }, frame)) toast(`${label} de ${bill.label} enviado para a impressora`)
+    const label = doc === 'prebill' ? 'Pré-conta de %s enviada' : doc === 'closing' ? 'Fechamento de %s enviado' : 'Comprovante de %s enviado'
+    if (printHtml(html, { kind: 'bill', paper: current, copies: 1 }, frame)) toast(`${label.replace('%s', bill.label)} para a impressora`)
     else toast('A impressão não abriu. Tente de novo.', 'error')
   }
   return { paper: current, setPaper, printDoc }

@@ -12,6 +12,7 @@ import { Alert, Badge, Button, cn, Empty, Field, Input, Menu, Modal, PageHeader,
 import { FeatureGate, useAction } from '@/components/gates'
 import { upcomingByTable, type Reservation, type ReservationDay } from '@/lib/reservations'
 import { ReservationsView } from './Reservations'
+import type { Bill } from '@/lib/tableBill'
 import { BillDialog, BillSummary, PaperPicker, ServiceFeeSettings, useBill, useBillPrinter } from './TableBill'
 
 interface MenuCombo { id: string; name: string; price: number; sold_out_today?: boolean; items: { name: string; quantity: number }[] | null }
@@ -403,6 +404,8 @@ function SessionPanel({ id, tick, tables, staff, onClose, onChanged }:
   const refresh = () => { reload(); onChanged() }
   const st = d ? sessionStatus(d) : null
   const hasRounds = !!d && activeRounds(d).length > 0
+  const bill = useBill(id, [d])
+  const adjusted = !!bill.data && Math.round(bill.data.total * 100) !== Math.round((d?.total ?? 0) * 100)
 
   async function serve(orderId: string) {
     setServing(orderId)
@@ -444,10 +447,10 @@ function SessionPanel({ id, tick, tables, staff, onClose, onChanged }:
               {d.notes && <p className="text-warning-800">Obs.: {d.notes}</p>}
               {!open && <p className="font-medium text-ink">{d.status === 'closed' ? `Conta fechada${d.payment_method ? ` · ${paymentLabel(d.payment_method)}` : ''}` : 'Comanda cancelada'}</p>}
             </div>
-            <p className="text-right"><span className="block text-xs text-stone-500">Total da comanda</span>
+            <p className="text-right"><span className="block text-xs text-stone-500">{adjusted ? 'Consumo' : 'Total da comanda'}</span>
               <span className="tabular text-2xl font-bold text-ink" data-testid="total-mesa">{money(d.total)}</span></p>
           </div>
-          {hasRounds && <SessionBill sessionId={id} version={d} open={open} />}
+          {hasRounds && bill.data && <SessionBill sessionId={id} bill={bill.data} open={open} />}
           {open && d.payment_requested_at && (
             <Alert tone="warning" title="Conta pedida">{canManage ? 'O cliente pediu a conta: confira os itens e use "Fechar conta".' : `Pedida às ${hhmm(d.payment_requested_at)}. O caixa ou o gerente fecha a conta.`}</Alert>)}
           {!d.rounds.length ? <Empty icon={UtensilsCrossed} title="Nenhuma rodada ainda">{canLaunch && open ? 'Toque em "Lançar itens" para enviar o primeiro pedido para a cozinha.' : 'Ainda não há pedidos nesta comanda.'}</Empty> : (
@@ -804,11 +807,8 @@ function ProductOptions({ product, onBack, onAdd }: { product: SfProduct; onBack
 }
 
 /** Pago e saldo da comanda + pré-conta (todos com tables.view; o servidor não manda pagamentos a quem não fecha conta). */
-function SessionBill({ sessionId, version, open }: { sessionId: string; version: unknown; open: boolean }) {
-  const q = useBill(sessionId, [version])
+function SessionBill({ sessionId, bill: b, open }: { sessionId: string; bill: Bill; open: boolean }) {
   const printer = useBillPrinter()
-  const b = q.data
-  if (!b) return null
   const showSummary = b.discount > 0 || b.service_fee > 0 || b.paid > 0 || !open
   return (
     <section aria-label="Conta" className="space-y-2">
