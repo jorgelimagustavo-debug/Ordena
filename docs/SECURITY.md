@@ -92,3 +92,12 @@ estoque e cupom (com bloqueio de linha) no servidor.
 - **Escrita:** só pelas funções `security definer` com `search_path` vazio e sem `anon`. Nenhuma escrita direta, nem do proprietário.
 - **Conflito:** um gatilho com *advisory lock* por loja impede duas reservas confirmadas sobrepostas na mesma mesa, inclusive em gravações simultâneas.
 - **Sem envio automático:** nenhum e-mail ou WhatsApp é enviado. O link `wa.me` só é aberto se a equipe quiser.
+
+## Conta e pagamento das comandas (0044)
+- **Acesso:** ver a conta (consumo, taxa, total, pago, saldo e pré-conta) com `tables.view`; registrar pagamento, desconto, taxa da conta, estorno, fechar e configurar a taxa da loja com `tables.manage`. Nenhuma permissão nova; o Garçom e o Atendente não recebem nada financeiro.
+- **Dados:** `table_bill` só devolve a lista de pagamentos a quem tem `tables.manage` e nunca devolve telefone. Pagamentos não têm leitura para o Garçom (RLS).
+- **Escrita:** só pelas funções `security definer` com `search_path` vazio e sem `anon`. Os valores (taxa, desconto, divisão, itens, troco e saldo) são recalculados no servidor; a tela só sugere.
+- **Trilha:** desconto, estorno e fechamento com saldo exigem motivo e guardam quem fez e quando, na comanda e na linha do tempo.
+- **Financeiro:** uma receita por pagamento (índice único), estorno cancela a receita; o gatilho antigo só é desviado dentro do fechamento da conta, então delivery e balcão seguem iguais.
+- **Sem integração simulada:** Pix, cartão e dinheiro são registros manuais; nenhuma cobrança, PIX automático ou chamada a banco.
+- **Isolamento:** FKs compostas `(tenant_id, id)` em pagamentos, itens e receitas; item de outra comanda é recusado (P0002).

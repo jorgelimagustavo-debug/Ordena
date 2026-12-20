@@ -134,3 +134,16 @@ Detalhes em `docs/COMANDAS.md` (seção Reservas de Mesa).
 - RLS: `table_reservations` só leitura com `tables.view` e `customers.view`; `reservation_settings` só leitura com `tables.view`. Escrita só pelas funções.
 - Funções públicas: `reservation_slots`, `save_reservation`, `set_reservation_status`, `seat_reservation`, `reservations_day`, `save_reservation_settings`. Privadas: `reservation_config`, `reservation_day_ranges`, `reservation_slot_list`, `reservation_free_tables`, `table_reservations_guard`. Substituída: `delete_dining_table` (recusa mesa com reserva).
 - `tenant_settings`, planos, permissões e recursos não mudaram.
+
+## Conta e pagamento das comandas (migração 0044, aditiva, local — ainda não aplicada em produção)
+Detalhes em `docs/COMANDAS.md` (seção Conta e pagamento).
+- `table_billing_settings` (nova, uma linha por loja, opcional): `tenant_id` (PK), `service_fee_enabled` (padrão `false`), `service_fee_pct` (`numeric(5,2)`, 0–30, padrão 10), `updated_at`. RLS: leitura com `tables.view`; escrita só por `save_table_billing_settings` (`tables.manage`).
+- `table_sessions` (colunas novas): `discount_amount` (≥ 0, padrão 0), `discount_reason` (3–200), `discount_by`, `discount_at`, `service_fee_pct` (nulo = padrão da loja; 0 = sem taxa; até 30), `service_fee_amount`, `paid_amount`, `close_reason` (3–200).
+- `table_payments` (nova): `session_id` (FK composta), `amount` (> 0), `method`, `tendered` (≥ amount, só dinheiro), `change_amount`, `split_kind` (`full` | `equal` | `items` | `amount`), `split_parts` (2–50), `status` (`paid` | `refunded`, coerente com `refunded_at`), `received_by`, `created_at`, `refunded_by`, `refunded_at`, `refund_reason`. Único `(tenant_id, id)`.
+- `table_payment_items` (nova): `payment_id`, `order_item_id` (FK para `order_items`), `quantity` (> 0), para a divisão por itens.
+- RLS: `table_payments` e `table_payment_items` só leitura com `tables.manage`. Sem escrita direta (só funções `security definer`, `search_path` vazio, sem `anon`).
+- `financial_transactions.table_payment_id` (nova, FK composta para `table_payments`, índice único parcial): uma receita por pagamento.
+- `table_session_events_kind_check` ampliado: `payment_added`, `payment_refunded`, `discount_set`, `service_fee_set`, `force_closed`.
+- Funções públicas novas: `table_bill`, `add_table_payment`, `refund_table_payment`, `set_table_discount`, `set_table_service_fee`, `settle_table`, `save_table_billing_settings`. Privadas novas: `table_bill_numbers`, `table_session_label`, `add_table_payment`, `settle_session`.
+- Substituídas: `close_table` (mesmas chaves; agora paga o saldo e fecha por `settle_session`) e `private.order_payment_to_finance` (idêntica, exceto que não cria a receita por pedido dentro do fechamento da conta, marcado pela configuração de transação `ordena.table_settle`). Delivery e balcão inalterados.
+- Planos, permissões, recursos e `tenant_settings` não mudaram. Nenhuma extensão nova.

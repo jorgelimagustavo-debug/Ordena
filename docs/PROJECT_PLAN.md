@@ -60,7 +60,7 @@ Comandas numeradas e mesas no mesmo sistema do Garçom Mesa, em todos os planos 
 |---|---|---|
 | 1. Comandas e mesas | Comanda numerada, mesa com cliente/responsável, status, setores, pedir a conta, linha do tempo, histórico, papel Garçom (migração 0042) | Publicada em 19/12/2026 |
 | 1.5 Reservas de Mesa | Reserva por dia e horário no fuso da loja, horários e mesas livres, trava de conflito, Sentar, não veio, wa.me opcional (migração 0043) | Publicada em 20/12/2026 |
-| 2. Pagamento | Parcial, várias formas, divisão, desconto, taxa de serviço (desligada por padrão), pré-conta, receita por pagamento | Planejada |
+| 2. Conta e pagamento | Parcial, várias formas, divisão, desconto com motivo, taxa de serviço (desligada por padrão), estorno, pré-conta/fechamento/comprovante 80 e 58 mm, receita por pagamento (migração 0044) | Pronta no branch `feat/comandas-pagamento`, aguardando aprovação |
 | 3. Itens | Transferir itens, remover/editar com motivo | Planejada |
 | 4. Cozinha e impressão | Entregue por rodada, imprimir só itens novos | Planejada |
 

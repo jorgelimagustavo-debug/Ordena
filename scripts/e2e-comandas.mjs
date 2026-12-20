@@ -1,7 +1,7 @@
 // E2E do ORDENA Comandas (migração 0042) contra o backend LOCAL, em lojas de QA isoladas:
 // cadastro com setor e lugares, garçom no celular (nova comanda, rodada, pedir a conta, status da mesa, mesa com cliente),
 // dono no computador (fechar conta, trocar responsável, liberar mesa, histórico com filtros), reaproveitamento do número,
-// financeiro por rodada paga e isolamento entre lojas.
+// financeiro (uma receita por pagamento da conta, fase 2) e isolamento entre lojas.
 // Uso: QA_OWNER_FILE=dono.json QA_MANAGER_FILE=gerente.json QA_WAITER_FILE=garcom.json QA_OTHER_FILE=dono-outra.json \
 //      BASE_URL=http://127.0.0.1:3000 ENV_FILE=local.env node scripts/e2e-comandas.mjs <slug-qa> <slug-outra> <pasta-capturas>
 // Credenciais em JSON {email,password} fora do repositório (nunca versionar).
@@ -190,8 +190,10 @@ await bd.getByRole('button', { name: 'Pix', exact: true }).click()
 ok('conta da comanda: R$ 24,00', flat(await bd.getByRole('button', { name: /^Fechar conta ·/ }).innerText()).includes(brl(24)))
 await bd.getByRole('button', { name: /^Fechar conta ·/ }).click()
 ok('conta fechada', await toast(desk, 'Conta fechada'))
-const fin = must(await owner.from('financial_transactions').select('amount, status, payment_method').eq('tenant_id', TID).in('order_id', rounds.map((r) => r.id)), 'financeiro')
-ok('financeiro: 1 receita por rodada paga (R$ 24,00 no Pix), sem duplicar', fin.length === 1 && Number(fin[0].amount) === 24 && fin[0].status === 'confirmed' && fin[0].payment_method === 'pix', JSON.stringify(fin))
+const pays = must(await owner.from('table_payments').select('id').eq('session_id', S1).eq('status', 'paid'), 'pagamentos')
+const fin = must(await owner.from('financial_transactions').select('amount, status, payment_method').eq('tenant_id', TID).in('table_payment_id', pays.map((p) => p.id)), 'financeiro')
+const perRound = must(await owner.from('financial_transactions').select('id').eq('tenant_id', TID).in('order_id', rounds.map((r) => r.id)), 'financeiro por rodada')
+ok('financeiro: 1 receita do pagamento (R$ 24,00 no Pix) e nenhuma por rodada', pays.length === 1 && fin.length === 1 && Number(fin[0].amount) === 24 && fin[0].status === 'confirmed' && fin[0].payment_method === 'pix' && perRound.length === 0, JSON.stringify({ fin, perRound }))
 await tab(desk, 'Visão geral').click()
 await card(desk, 'Mesas do salão', 'Mesa 1').click()
 const dm = desk.getByRole('dialog', { name: 'Mesa 1', exact: true })

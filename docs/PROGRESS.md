@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 2026-12-18.
+Última atualização: 2026-12-20.
 
 Homologação: Supabase **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1, free) — separado do protótipo "Projeto 02".
 Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), conectado a `jorgelimagustavo-debug/Ordena` (deploy automático a cada push em `main`). Produção: https://ordenaapp.com.br (domínio próprio; `www` redireciona com 308 para o domínio sem www; https://ordena-eosin.vercel.app continua respondendo). Prévias protegidas por login Vercel.
@@ -1524,3 +1524,17 @@ Publicação dos e-mails, 18/12/2026:
      - **Acesso anônimo:** as 7 funções (6 novas mais `delete_dining_table`) respondem 401/42501. As 2 tabelas novas também respondem 401/42501.
      - Nenhum dado de teste foi gravado em produção.
   6. **Retrato final:** `ordena-backups/post-reservas-final.json`.
+
+## ORDENA Comandas — fase 2: conta e pagamento (branch `feat/comandas-pagamento`), 20/12/2026 — local, aguardando aprovação
+- **Escopo:** pagamentos parciais e com várias formas (Pix só como registro manual), saldo sempre visível, divisão igual / por itens / valor livre, desconto com motivo e autor, taxa de serviço opcional (desligada por padrão, configurável por loja), estorno de pagamento refletido no Financeiro e no saldo, fechamento só quitado (ou "Fechar com saldo…" com motivo e evento), pré-conta, fechamento e comprovante em 80 mm e 58 mm. Detalhes em `docs/COMANDAS.md`.
+- **Financeiro:** uma receita por pagamento (`financial_transactions.table_payment_id`); as rodadas pagas no fechamento não geram segunda receita; estorno cancela a receita; delivery e balcão inalterados.
+- **Banco:** migração 0044, aditiva (3 tabelas novas com RLS, colunas novas, check de eventos ampliado, 7 funções públicas novas; `close_table` e `private.order_payment_to_finance` substituídas). Nenhuma extensão, permissão, plano ou preço novo.
+- **Permissões:** receber, descontar, estornar e fechar exigem `tables.manage` (Gerente/Proprietário). O Garçom vê a pré-conta e o saldo, sem a lista de pagamentos, sem Financeiro e sem contato de clientes; o Atendente também não recebe.
+- **Testes (local):**
+  - `test:db`: ALL OK, 1428 asserções (88 novas em `99_table_billing.sql`; `99_comandas.sql` ajustado para a regra nova);
+  - vitest: 556/556 (19 novos em `tableBill.test.ts`);
+  - `e2e-conta`: 49/49 (garçom e dono no celular, desconto, divisão igual, estorno, por itens, troco, comprovante 58 mm, taxa retirada, fechar com saldo, Financeiro e isolamento);
+  - regressão: `e2e-comandas` 54/54 e `e2e-tables` 52/52 (ajustados para uma receita por pagamento), `e2e-reservas` 51/51;
+  - bateria completa local: Playwright 42 ok (6 pulados) e 605/605, orders 48/48, dispatch 132/132, staff 49/49, routes 53/53, owner 38/39 (a falha conhecida "barra de hoje"), nav 180/180, ui 70/70, menu 45/45, CRM 82/82, Contas a pagar 55/55;
+  - typecheck limpo; ESLint com 39 avisos, o mesmo número de antes.
+- **Produção:** nada publicado. A migração 0044 não foi aplicada; `main` não mudou. Morge e `teste-basic-d2b941` intactas.

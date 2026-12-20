@@ -110,3 +110,16 @@ QA_USERS_FILE=/caminho/fora-do-repo/qa-users.json npm run test:e2e:ops
    ```bash
    QA_OWNER_FILE=… QA_WAITER_FILE=… QA_OTHER_FILE=… BASE_URL=http://127.0.0.1:3000 ENV_FILE=local.env node scripts/e2e-reservas.mjs <slug-qa> <slug-outra> <pasta>
    ```
+
+## 9. Conta e pagamento, fase 2 (aguardando aprovação)
+1. Tirar o retrato do banco e o backup `git bundle`. Na Vercel, conferir que só existem `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (PostHog e n8n desligados).
+2. Aplicar a migração 0044 em produção. Ela é aditiva. Depois, conferir:
+   - objetos antigos com os mesmos hashes, exceto `close_table` e `private.order_payment_to_finance` (substituídas; comparar o md5 com o banco local do `test:db`);
+   - 3 tabelas novas, com RLS, e vazias; colunas novas com os padrões (desconto 0, taxa da sessão nula);
+   - check de eventos ampliado; nenhuma extensão nova;
+   - morge e `teste-basic-d2b941` idênticas; planos, preços, permissões e `tenant_settings` inalterados.
+3. Fazer o fast-forward do `main`. A Vercel publica.
+4. Em produção, rodar só checagens de leitura: as 7 funções novas respondem 401 sem login e as 3 tabelas novas recusam leitura anônima. A validação funcional fica no `e2e-conta.mjs`, que roda só no Supabase local:
+   ```bash
+   QA_OWNER_FILE=… QA_WAITER_FILE=… QA_OTHER_FILE=… BASE_URL=http://127.0.0.1:3000 ENV_FILE=local.env node scripts/e2e-conta.mjs <slug-qa> <slug-outra> <pasta>
+   ```

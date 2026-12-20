@@ -16,7 +16,7 @@ Tela: **Operação › Comandas e mesas** (`/app/<loja>/mesas`, mesma rota de an
 |---|---|---|
 | 1. Comandas e mesas | Comanda numerada, mesa com cliente/responsável/observações, status das mesas, setores, pedir a conta, servir rodada, linha do tempo, histórico com filtros, papel Garçom | **Publicada em 19/12/2026** (migração 0042) |
 | 1.5 Reservas de Mesa | Reserva por dia e horário no fuso da loja, horários e mesas livres, mesa automática ou escolhida, trava de conflito, Sentar (vira comanda), não veio, cancelar, link wa.me opcional | **Publicada em 20/12/2026** (migração 0043) |
-| 2. Pagamento | Pagamentos parciais e com várias formas, divisão de conta, desconto, taxa de serviço (desligada por padrão, configurável por loja), pré-conta e comprovante, receita no Financeiro por pagamento | Planejada |
+| 2. Conta e pagamento | Pagamentos parciais e com várias formas, divisão de conta, desconto, taxa de serviço (desligada por padrão, configurável por loja), pré-conta e comprovante, receita no Financeiro por pagamento | **Pronta no branch `feat/comandas-pagamento`**, aguardando aprovação para publicar (migração 0044) |
 | 3. Itens e transferências | Transferir itens entre comandas, remover/editar itens com motivo, tudo na linha do tempo | Planejada |
 | 4. Cozinha e impressão | "Entregue" por rodada, impressão só dos itens novos (80 mm / 58 mm) | Planejada |
 
@@ -84,7 +84,7 @@ cancelada. Mostra quem fez e quando. Nunca guarda telefone.
 - Mesas: nome, **lugares** (1 a 99) e **setor**; desativar (some do quadro, histórico preservado) ou **apagar** só se nunca teve atendimento.
 - Setores: criar e apagar (as mesas ficam sem setor, não são apagadas).
 
-### Fechar a conta (fase 1)
+### Fechar a conta (fase 1; substituído pela fase 2 abaixo)
 Igual ao Garçom Mesa: gerente/proprietário escolhe a forma aceita pela loja; rodadas prontas viram servidas; cada rodada
 paga entra no Financeiro como receita pela regra que já existe (sem duplicar). Comanda sem pedidos é cancelada.
 
@@ -111,7 +111,7 @@ Ver `docs/DATABASE_SCHEMA.md`. Resumo:
 - Regressão: `scripts/e2e-tables.mjs` (Garçom Mesa) 52/52 contra a tela nova.
 
 ## Limitações da fase 1
-- Sem pagamento parcial, divisão de conta, desconto, taxa de serviço ou pré-conta (fase 2).
+- Sem pagamento parcial, divisão de conta, desconto, taxa de serviço ou pré-conta (resolvido na fase 2, abaixo).
 - Sem transferência de itens nem edição/remoção de item lançado (fase 3).
 - Impressão continua por pedido/rodada como hoje (fase 4 imprime só os itens novos).
 - Reservas com data e hora chegaram na fase 1.5 (abaixo). O status manual "Reservada" continua existindo para marcar a mesa na hora.
@@ -194,3 +194,98 @@ nem Financeiro, clientes, relatórios ou configurações. Nenhuma permissão nov
 - Sem envio automático de e-mail ou WhatsApp.
 - Sem lista de espera nem junção de mesas para grupos grandes.
 - O painel usa o tema claro do Design System; o tema noturno continua só nas páginas públicas.
+
+## Conta e pagamento (fase 2, migração 0044)
+
+Tudo é calculado e validado no servidor; a tela só sugere valores. Nenhum PIX, cartão ou banco é integrado ou simulado:
+cada pagamento é um **registro manual** do que a loja recebeu (para Pix, a tela lembra de conferir no app do banco).
+
+### A conta
+- **Consumo** = soma das rodadas não canceladas. **Desconto** (valor ou %) vem antes da taxa.
+- **Taxa de serviço** = (consumo − desconto) × %, arredondada ao centavo. Desligada por padrão; a loja liga em
+  **Comandas e mesas › Taxa de serviço** (0,01 a 30%, ex.: 10%). Quem fecha a conta pode tirar a taxa de uma conta
+  (0%), pôr outro % (até 30%) ou voltar ao padrão da loja. A pré-conta diz "A taxa de serviço é opcional."
+- **Total** = consumo − desconto + taxa. **Pago** = pagamentos ativos (+ rodadas já pagas por outro caminho).
+  **Saldo restante** sempre visível na comanda e no diálogo da conta.
+
+### Fechar conta (gerente/proprietário, `tables.manage`)
+Diálogo **Fechar conta · {mesa}** (celular primeiro):
+- **Forma de pagamento**: só as formas aceitas pela loja.
+- **Como pagar**: *Valor* (vazio = saldo; pode ser parcial), *Dividir igual* (N pessoas; a próxima parte é o saldo ÷
+  partes que faltam, ao centavo) ou *Por itens* (escolhe itens e quantidades ainda não pagos; o valor leva a parte
+  proporcional de desconto e taxa e é limitado ao saldo).
+- **Dinheiro**: valor recebido opcional, com troco calculado (o servidor recusa recebido menor que o pagamento).
+- Botão principal: **Receber R$ x** (parcial) ou **Fechar conta · R$ x** quando o valor quita o saldo (registra o
+  pagamento e fecha). Com saldo zero: **Fechar conta · R$ total**.
+- **Desconto**: valor ou %, **motivo obrigatório** (3 a 200 letras), com nome de quem aplicou e hora. Não pode deixar o
+  total menor do que já foi pago.
+- **Estornar** um pagamento (só com a comanda aberta): motivo obrigatório; a receita é **cancelada** no Financeiro e o
+  valor volta ao saldo. O estornado fica riscado na lista com o motivo.
+- **Fechar com saldo…**: exceção autorizada (ex.: cortesia, cliente saiu sem pagar). Exige motivo e confirmação; o
+  saldo não recebido fica registrado na comanda (`paid_amount` < `total`, `close_reason`) e na linha do tempo
+  (`force_closed`). Nenhuma receita é criada para o que não foi recebido.
+- Rodada ainda na cozinha: aceita pagamento parcial, mas **não fecha** até tudo estar pronto ou servido.
+- Comanda sem pedidos e sem pagamentos: **Liberar mesa** (cancelada, sem cobrança), como antes.
+
+### Financeiro
+- **Cada pagamento vira uma receita** (`financial_transactions.table_payment_id`, categoria vendas, "{mesa} · pagamento da
+  conta"), confirmada, na forma do pagamento. Estorno cancela essa receita.
+- As rodadas pagas pelo fechamento **não geram segunda receita**: o gatilho `private.order_payment_to_finance` (0003) só
+  pula a receita por pedido dentro do fechamento da conta (marca de transação `ordena.table_settle`). Uma rodada paga por
+  outro caminho antes do fechamento continua gerando a receita dela e entra como já paga na conta, sem duplicar.
+- **Delivery e balcão não mudam** (testado em `99_table_billing.sql`).
+- `close_table` (usada pelo Garçom Mesa e por integrações) continua existindo com as mesmas chaves; agora registra um
+  pagamento do saldo e fecha pelo mesmo caminho.
+
+### Impressão térmica (80 mm e 58 mm)
+- **Pré-conta** (qualquer um que vê as mesas, inclusive o Garçom): itens agrupados, consumo, desconto, taxa, total, pago,
+  saldo e a divisão sugerida.
+- **Fechamento** (comanda fechada): totais, pagamentos ativos e, se houver, o saldo não recebido com o motivo.
+- **Comprovante de pagamento**: valor, forma, divisão, recebido/troco, quem recebeu e saldo depois; "ESTORNADO" quando for o caso.
+- Bobina escolhida na hora (80/58 mm), começando pela configuração de impressão da loja. Todos dizem
+  **"Não é documento fiscal"**.
+
+### Quem faz o quê (fase 2)
+| Ação | Garçom | Atendente | Gerente / Proprietário | Cozinha |
+|---|---|---|---|---|
+| Ver consumo, taxa, total, pago e saldo; imprimir pré-conta | sim | sim | sim | não |
+| Ver a lista de pagamentos | não | não | sim | não |
+| Registrar pagamento, desconto, taxa da conta, estorno, fechar (com ou sem saldo) | não | não | sim | não |
+| Configurar a taxa de serviço da loja | não | não | sim | não |
+| Financeiro | não | conforme o papel | conforme o papel | não |
+
+Nenhum papel ganhou permissão nova: tudo usa `tables.view` (ver) e `tables.manage` (receber e fechar), que já existiam.
+O Garçom continua sem Financeiro e sem contato de clientes; `table_bill` nunca devolve telefone.
+
+### Linha do tempo (novos eventos)
+Pagamento (valor, forma, divisão, troco), pagamento estornado (com motivo), desconto (com motivo), taxa de serviço
+alterada e fechada com saldo (com motivo), além de "conta fechada".
+
+### Banco (0044, aditiva)
+Ver `docs/DATABASE_SCHEMA.md`. Resumo:
+- Tabela nova `table_billing_settings` (taxa por loja, desligada por padrão) e `table_payments` / `table_payment_items`,
+  com RLS desde a criação (pagamentos só para `tables.manage`).
+- `table_sessions` + `discount_amount`, `discount_reason`, `discount_by`, `discount_at`, `service_fee_pct`,
+  `service_fee_amount`, `paid_amount`, `close_reason`. `financial_transactions` + `table_payment_id` (único).
+- Check de `table_session_events.kind` ampliado com os 5 eventos novos.
+- Funções novas: `table_bill`, `add_table_payment`, `refund_table_payment`, `set_table_discount`,
+  `set_table_service_fee`, `settle_table`, `save_table_billing_settings`. Substituídas: `close_table` (mesmas chaves) e
+  `private.order_payment_to_finance` (idêntica, exceto o desvio dentro do fechamento). Nenhuma extensão nova.
+
+### Testes
+- `supabase/tests/99_table_billing.sql` (88 asserções): aditiva, privilégios, Garçom/Atendente/Cozinha negados, taxa
+  desligada por padrão, desconto, divisão igual e por itens, receita única por pagamento, estorno, troco, fechamento
+  quitado, com saldo e motivo, fechamento rápido (`close_table`), rodada paga fora sem duplicar, balcão inalterado,
+  rodada na cozinha, isolamento, BASIC e visitante. `99_comandas.sql` atualizado para a regra nova do Financeiro.
+- `src/lib/tableBill.test.ts` (19 testes): valores, divisão, itens, troco, validações, textos e os três papéis impressos.
+- `scripts/e2e-conta.mjs` (49 verificações, só Supabase local): taxa da loja; Garçom no celular (pré-conta e saldo,
+  servidor recusa pagamento/desconto/fechar); dono no celular (desconto com motivo, divisão igual, estorno, por itens,
+  comprovante em 58 mm, dinheiro com troco, fechar); taxa retirada de uma conta; fechar com saldo e motivo; Financeiro
+  (uma receita por pagamento, estornada cancelada, nenhuma por rodada); isolamento.
+- `scripts/e2e-comandas.mjs` e `scripts/e2e-tables.mjs` ajustados para a regra nova (uma receita por pagamento).
+
+### Limitações da fase 2
+- Pagamentos são registro manual; nenhuma maquininha, PIX automático ou conciliação bancária.
+- Estorno só com a comanda aberta (conta fechada não é reaberta).
+- Comprovantes não são documento fiscal (sem NFC-e).
+- Transferir/editar itens continua na fase 3.
