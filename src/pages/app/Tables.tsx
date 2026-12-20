@@ -14,6 +14,7 @@ import { upcomingByTable, type Reservation, type ReservationDay } from '@/lib/re
 import { ReservationsView } from './Reservations'
 import type { Bill } from '@/lib/tableBill'
 import { BillDialog, BillSummary, PaperPicker, ServiceFeeSettings, useBill, useBillPrinter } from './TableBill'
+import { CorrectItems, MoveItems, Stepper, TransferSession } from './TableTransfer'
 
 interface MenuCombo { id: string; name: string; price: number; sold_out_today?: boolean; items: { name: string; quantity: number }[] | null }
 interface TableMenu { categories: { id: string; name: string }[]; products: SfProduct[]; combos: MenuCombo[] }
@@ -259,18 +260,6 @@ function TablesView({ tables, sectors, now, canLaunch, canManage, upcoming, onCh
   )
 }
 
-function Stepper({ value, onChange, min = 1, max = 99, label }: { value: number; onChange: (v: number) => void; min?: number; max?: number; label: string }) {
-  return (
-    <div className="flex items-center gap-2" role="group" aria-label={label}>
-      <button type="button" aria-label="Diminuir" disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}
-        className="grid size-11 shrink-0 place-items-center rounded-full border border-line-strong text-stone-800 active:bg-stone-100 disabled:border-line disabled:text-stone-300"><Minus className="size-4" /></button>
-      <span className="tabular w-7 text-center font-semibold" aria-live="polite">{value}</span>
-      <button type="button" aria-label="Aumentar" disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}
-        className="grid size-11 shrink-0 place-items-center rounded-full border border-line-strong text-stone-800 active:bg-stone-100 disabled:border-line disabled:text-stone-300"><Plus className="size-4" /></button>
-    </div>
-  )
-}
-
 // ---- Abertura: dados do cliente, pessoas, responsável e observações --------------------------------
 
 interface ServiceForm { name: string; phone: string; withGuests: boolean; guests: number; responsible: string; notes: string }
@@ -392,6 +381,8 @@ function SessionPanel({ id, tick, tables, staff, onClose, onChanged }:
   const [composing, setComposing] = useState(false)
   const [closing, setClosing] = useState(false)
   const [moving, setMoving] = useState(false)
+  const [movingItems, setMovingItems] = useState(false)
+  const [correcting, setCorrecting] = useState(false)
   const [editing, setEditing] = useState(false)
   const [assigning, setAssigning] = useState(false)
   const [serving, setServing] = useState<string | null>(null)
@@ -422,6 +413,8 @@ function SessionPanel({ id, tick, tables, staff, onClose, onChanged }:
   const more = [
     ...(canLaunch ? [{ label: 'Editar dados', icon: Pencil, onSelect: () => setEditing(true) }] : []),
     ...(canManage ? [{ label: 'Trocar responsável', icon: UserRound, onSelect: () => setAssigning(true) }] : []),
+    ...(canManage && hasRounds ? [{ label: 'Mover itens', icon: ArrowRightLeft, onSelect: () => setMovingItems(true) },
+      { label: 'Corrigir itens', icon: Pencil, onSelect: () => setCorrecting(true) }] : []),
     ...(canLaunch && d?.payment_requested_at ? [{ label: 'Desfazer pedido de conta', icon: HandCoins, onSelect: () => askBill(true) }] : []),
   ]
   return (
@@ -499,7 +492,9 @@ function SessionPanel({ id, tick, tables, staff, onClose, onChanged }:
       )}
       {composing && d?.table && <RoundComposer sessionId={id} label={d.table.label} onClose={() => setComposing(false)} onSent={() => { setComposing(false); refresh() }} />}
       {closing && d && <BillDialog sessionId={id} title={`Fechar conta · ${d.table?.label ?? ''}`} onClose={() => setClosing(false)} onChanged={refresh} onClosed={() => { setClosing(false); refresh(); onClose() }} />}
-      {moving && d && <MoveTable detail={d} tables={tables} onClose={() => setMoving(false)} onMoved={() => { setMoving(false); refresh() }} />}
+      {moving && d && <TransferSession detail={d} tables={tables} onClose={() => setMoving(false)} onMoved={() => { setMoving(false); refresh() }} />}
+      {movingItems && d && <MoveItems sessionId={id} label={title} tables={tables} currentTableId={d.table?.id} onClose={() => setMovingItems(false)} onMoved={() => { setMovingItems(false); refresh() }} />}
+      {correcting && d && <CorrectItems sessionId={id} label={title} onClose={() => setCorrecting(false)} onChanged={refresh} />}
       {editing && d && <EditSession detail={d} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); refresh() }} />}
       {assigning && d && <AssignResponsible detail={d} staff={staff} onClose={() => setAssigning(false)} onSaved={() => { setAssigning(false); refresh() }} />}
     </Modal>
@@ -819,30 +814,6 @@ function SessionBill({ sessionId, bill: b, open }: { sessionId: string; bill: Bi
         <PaperPicker value={printer.paper} onChange={printer.setPaper} />
       </div>
     </section>
-  )
-}
-
-function MoveTable({ detail, tables, onClose, onMoved }: { detail: SessionDetail; tables: BoardTable[]; onClose: () => void; onMoved: () => void }) {
-  const run = useAction()
-  const free = tables.filter((x) => !x.session && x.kind !== 'tab')
-  const [saving, setSaving] = useState<string | null>(null)
-  async function move(to: BoardTable) {
-    setSaving(to.id)
-    const r = await run(() => supabase.rpc('transfer_table', { p_session: detail.id, p_table: to.id }), `Comanda movida para ${to.label}`)
-    setSaving(null)
-    if (r) onMoved()
-  }
-  return (
-    <Modal open onClose={onClose} title={`Trocar ${detail.table?.label ?? 'mesa'} de lugar`}>
-      {!free.length ? <p className="text-sm text-stone-600">Não há mesa livre agora.</p> : (
-        <>
-          <p className="text-sm text-stone-600">Escolha a mesa livre para onde a comanda vai. As rodadas e o total vão junto.</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {free.map((x) => <Button key={x.id} variant="secondary" className="min-h-12" loading={saving === x.id} disabled={!!saving} onClick={() => move(x)}>{x.label}</Button>)}
-          </div>
-        </>
-      )}
-    </Modal>
   )
 }
 
