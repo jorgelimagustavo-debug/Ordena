@@ -110,3 +110,18 @@ estoque e cupom (com bloqueio de linha) no servidor.
 - **Trilha:** cada mudança gera evento com quem fez, quando, origem, destino, itens, valores e motivo; o cancelamento de rodada também entra no histórico do pedido.
 - **Financeiro:** nada é gravado; só rodadas não pagas mudam, então nenhuma receita é criada ou duplicada.
 - **Isolamento:** destino buscado só na loja da comanda; item de outra comanda/loja é recusado (P0002).
+
+## Cozinha e impressão das comandas (0046)
+- **Acesso:** imprimir para a cozinha e marcar "Entregue ao cliente" com `tables.create` (Garçom, Atendente, Gerente,
+  Proprietário); ver a situação das rodadas com `tables.view`. Cozinha recebe 42501; pessoa de outra loja recebe P0002.
+  Nenhuma permissão nova.
+- **Dados no papel:** o retorno de `kitchen_print_rounds` só traz mesa/comanda, rodada, nomes da equipe, primeiro nome do
+  cliente, pessoas e itens; nunca telefone, sobrenome, endereço, preço ou total. O Garçom continua sem Financeiro e sem
+  contato de clientes.
+- **Escrita:** `table_round_prints` só recebe linhas pelas funções e gatilhos `security definer` (sem INSERT/UPDATE/DELETE
+  para `authenticated`, sem acesso para `anon`); RLS por loja com `tables.view`.
+- **Concorrência:** `kitchen_print_rounds` trava a comanda (`FOR UPDATE`, o mesmo `lock_table_session` das outras ações) e
+  `order_id` é único em `table_round_prints`: a mesma rodada nunca é registrada duas vezes como impressa.
+- **Trilha:** `kitchen_printed` (quem imprimiu, rodadas, reimpressão) e `round_served` (quem entregou, rodada, pedido)
+  na linha do tempo; a entrega também segue no histórico de status do pedido.
+- **Regras inalteradas:** a transição de status continua pronta → entregue; Financeiro, estoque e fila da cozinha não mudam.

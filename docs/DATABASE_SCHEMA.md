@@ -156,3 +156,18 @@ Detalhes em `docs/COMANDAS.md` (seção Transferências e correções).
 - Privadas novas: `tab_for_number`, `transfer_target`, `reason_or_null`, `item_paid_quantity`, `recalc_order_totals`, `assert_bill_not_overpaid`, `order_stock_shift`.
 - Substituídas: `private.table_session_log` (mais o motivo da troca, da configuração de transação `ordena.event_reason`) e `private.table_round_log` (pula a rodada criada por transferência, marcada por `ordena.round_moved`).
 - Pedidos e itens: a parte movida de uma rodada vira um pedido novo (`orders`, número da loja, `source = manual`, `payment_method = tab`, mesmo `status`); `subtotal`/`total` recalculados pelos itens. Estoque com `stock_movements.reason = 'sale'` no pedido de origem/destino, só onde já havia baixa.
+
+## Cozinha e impressão das comandas (migração 0046, aditiva, pronta no branch, não publicada)
+Detalhes em `docs/COMANDAS.md` (seção Cozinha e impressão).
+- Tabela nova `public.table_round_prints`: `id` (identity), `tenant_id` → `tenants` (cascade), `order_id` único →
+  `orders(tenant_id, id)` (cascade), `kind` (`printed` | `moved`), `printed_by` → `auth.users`, `printed_at`. Índices em
+  `(tenant_id, order_id)` e `printed_by`. RLS ligada desde a criação: SELECT com `tables.view`; sem política de escrita e
+  sem INSERT/UPDATE/DELETE para `authenticated` (só as funções gravam); `anon` sem acesso.
+- `table_session_events_kind_check` ampliado: `round_served`, `kitchen_printed`.
+- Funções públicas novas (`security definer`, `search_path` vazio, sem `anon`): `kitchen_print_rounds(p_session, p_orders uuid[] default null)` e `round_service_state(p_session)`.
+- Privadas novas: `round_seq`, `staff_name`, `kitchen_print_since` (criada na migração com o instante da aplicação),
+  `table_round_served_log` e `table_round_moved_print`.
+- Gatilhos novos em `orders`: `orders_table_round_served` (AFTER UPDATE OF status, só rodada de comanda que vira
+  `delivered`, fora do fechamento da conta) e `orders_table_round_moved_print` (AFTER INSERT, só rodada de comanda criada
+  por `move_table_items`).
+- Nada substituído; nenhuma coluna, permissão, recurso de plano ou extensão nova.

@@ -17,8 +17,8 @@ Tela: **Operação › Comandas e mesas** (`/app/<loja>/mesas`, mesma rota de an
 | 1. Comandas e mesas | Comanda numerada, mesa com cliente/responsável/observações, status das mesas, setores, pedir a conta, servir rodada, linha do tempo, histórico com filtros, papel Garçom | **Publicada em 19/12/2026** (migração 0042) |
 | 1.5 Reservas de Mesa | Reserva por dia e horário no fuso da loja, horários e mesas livres, mesa automática ou escolhida, trava de conflito, Sentar (vira comanda), não veio, cancelar, link wa.me opcional | **Publicada em 20/12/2026** (migração 0043) |
 | 2. Conta e pagamento | Pagamentos parciais e com várias formas, divisão de conta, desconto, taxa de serviço (desligada por padrão, configurável por loja), pré-conta e comprovante, receita no Financeiro por pagamento | **Publicada em 20/12/2026** (migração 0044) |
-| 3. Itens e transferências | Transferir itens entre comandas, remover/editar itens com motivo, tudo na linha do tempo | Planejada |
-| 4. Cozinha e impressão | "Entregue" por rodada, impressão só dos itens novos (80 mm / 58 mm) | Planejada |
+| 3. Itens e transferências | Transferir itens entre comandas, remover/editar itens com motivo, tudo na linha do tempo | **Publicada em 20/12/2026** (migração 0045) |
+| 4. Cozinha e impressão | "Entregue ao cliente" por rodada, impressão só dos itens novos (80 mm / 58 mm), ticket com mesa/comanda, rodada e responsável | **Pronta no branch `feat/comandas-cozinha`**, aguardando aprovação (migração 0046) |
 
 Decisões aprovadas pelo proprietário (19/12/2026):
 1. Receita no Financeiro ligada a cada pagamento da conta, sem duplicar a rodada; delivery e balcão inalterados (fase 2). Na fase 1 continua a regra atual: cada rodada paga vira uma receita.
@@ -113,7 +113,7 @@ Ver `docs/DATABASE_SCHEMA.md`. Resumo:
 ## Limitações da fase 1
 - Sem pagamento parcial, divisão de conta, desconto, taxa de serviço ou pré-conta (resolvido na fase 2, abaixo).
 - Sem transferência de itens nem edição/remoção de item lançado (fase 3).
-- Impressão continua por pedido/rodada como hoje (fase 4 imprime só os itens novos).
+- Impressão continua por pedido/rodada como hoje (a fase 4 imprime só os itens novos, abaixo).
 - Reservas com data e hora chegaram na fase 1.5 (abaixo). O status manual "Reservada" continua existindo para marcar a mesa na hora.
 - Nenhum PIX ou pagamento é simulado.
 
@@ -366,3 +366,80 @@ Tudo com `tables.manage`, que já existia. Nenhuma permissão nova; o Garçom co
 - Não junta duas comandas abertas numa só de uma vez (mover os itens resolve; a comanda vazia pode ser liberada).
 - Itens de rodada paga (fechamento rápido antigo) não mudam; estorne antes, se a comanda ainda estiver aberta.
 - Corrigir só diminui; aumento é sempre uma rodada nova (vai para a cozinha).
+
+## Cozinha e impressão (fase 4, migração 0046)
+
+Status: **pronta no branch `feat/comandas-cozinha`**, validada localmente; **não publicada** (sem merge em `main`, sem
+migração em produção) até aprovação.
+
+### Entregue ao cliente (por rodada)
+- Na comanda, cada rodada **pronta** mostra **Entregue ao cliente** (antes "Marcar como servida"; mesma função
+  `serve_table_round`, mesma regra: só rodada pronta vira entregue, e só uma vez).
+- A entrega entra na **linha do tempo** ("Rodada 2 (#57) entregue ao cliente", com quem marcou e a hora) e aparece na
+  própria rodada: "Entregue ao cliente às 14:32 · Garçom Téo". Vale também para quem marca pela fila de Pedidos.
+- O fechamento da conta continua entregando as rodadas prontas sozinho; isso **não** gera um evento por rodada (o
+  "Conta fechada" já registra), e a rodada mostra "Entregue no fechamento da conta às …".
+- Quem marca: Garçom, Atendente, Gerente e Proprietário (`tables.create`, como antes). A Cozinha continua marcando
+  "Pronto" na fila dela e não marca entrega ao cliente.
+
+### Impressão incremental para a cozinha
+- A comanda mostra um aviso **"N rodadas novas sem impressão"** com **Imprimir itens novos**: só as rodadas ainda não
+  impressas vão para o papel, **nunca os itens de rodadas anteriores**. Depois de imprimir, o aviso some e a rodada mostra
+  "Impressa às 14:30 · Garçom Téo".
+- O servidor decide o que é novo e grava a impressão de forma atômica (`kitchen_print_rounds` trava a comanda): dois
+  aparelhos tocando ao mesmo tempo não imprimem a mesma rodada duas vezes.
+- **Imprimir automaticamente ao enviar:** opção no "Lançar itens", guardada **neste aparelho** e **desligada por
+  padrão**. Ligada, a rodada sai na impressora assim que é enviada.
+- **Reimprimir** em cada rodada: sai marcada "*** REIMPRESSÃO ***" e não conta como rodada nova.
+- Bobina **80 mm** (padrão da loja) ou **58 mm**, escolhida na hora; cópias conforme a configuração de impressão da loja.
+- Rodada cancelada não é impressa. Parte de uma rodada já impressa que foi movida para outra comanda (fase 3) conta como
+  impressa no destino; se a origem ainda não tinha sido impressa, a parte movida sai na próxima impressão do destino.
+- Rodadas lançadas **antes** desta migração não aparecem como novas (já seguiram para a cozinha); dá para imprimi-las pelo
+  "Imprimir" da rodada.
+
+### O ticket
+Um bloco por rodada (cada um corta numa página): nome da loja, **COZINHA**, **MESA 4** / **COMANDA 07** em destaque,
+**RODADA 3 · Pedido #57**, hora do lançamento (fuso da loja), **Atendimento: <responsável>**, "Lançada por" (quando não é
+o responsável), cliente pelo **primeiro nome**, pessoas, itens com quantidade, adicionais (com o grupo, quando conhecido)
+e observações, observação da rodada e "Impresso às … por …". **Sem preços, telefone, sobrenome ou endereço.**
+
+### Quem faz o quê (fase 4)
+| Ação | Garçom | Atendente | Gerente / Proprietário | Cozinha |
+|---|---|---|---|---|
+| Ver se cada rodada foi impressa e entregue | sim | sim | sim | não |
+| Imprimir itens novos, reimprimir, imprimir ao enviar | sim | sim | sim | não |
+| Entregue ao cliente | sim | sim | sim | não |
+| Pronto / Iniciar preparo (fila da cozinha, já existia) | não | conforme o papel | sim | sim |
+
+Nenhuma permissão nova: imprimir e entregar usam `tables.create`, ver usa `tables.view`. Garçom continua sem Financeiro e
+sem contato de clientes (o ticket não leva telefone).
+
+### Banco (0046, aditiva)
+- Tabela nova `table_round_prints` (uma linha por rodada impressa: `kind` `printed`/`moved`, quem e quando), RLS por loja
+  (leitura com `tables.view`), sem INSERT/UPDATE/DELETE pelo painel; só as funções gravam.
+- Check de `table_session_events.kind` ampliado: `round_served`, `kitchen_printed`.
+- Funções públicas novas: `kitchen_print_rounds(p_session, p_orders)` e `round_service_state(p_session)`.
+- Privadas novas: `round_seq`, `staff_name`, `kitchen_print_since` (momento da migração), gatilhos
+  `table_round_served_log` (entrega na linha do tempo) e `table_round_moved_print` (parte movida herda a impressão).
+- Nada existente foi substituído: `serve_table_round`, `update_order_status`, `add_table_round`, `settle_table` e a fila
+  da cozinha (`kitchen_queue`) continuam iguais. Sem extensões novas.
+
+### Testes
+- `supabase/tests/99_kitchen_print.sql` (60 asserções): aditiva, privilégios, RLS, impressão incremental, nada novo,
+  reimpressão, rodada cancelada, rodadas antigas, entrega (regra de status igual, quem marcou, Cozinha negada), Atendente,
+  isolamento entre lojas, parte movida (já impressa e não impressa), comanda numerada, fechamento sem evento por rodada,
+  comanda fechada, ticket sem telefone/sobrenome/preço e outras lojas intactas. `99_comandas.sql` passa a esperar o
+  evento de entrega na linha do tempo.
+- `src/lib/kitchenTicket.test.ts` (14 testes): destaque da mesa/comanda, rodada, responsável, quem lançou, itens,
+  adicionais, sem preço, 80/58 mm, cópias, reimpressão, escape de HTML, textos de situação e da linha do tempo.
+- `scripts/e2e-cozinha.mjs` (47 verificações, só Supabase local): garçom no celular imprime só os itens novos em 80 mm,
+  liga a impressão automática (a rodada 2 sai sem a rodada 1), imprime a rodada 3 em 58 mm, reimprime a rodada 1 e marca
+  "Entregue ao cliente"; dono no computador imprime a Comanda 07; Cozinha vê a fila e não imprime/entrega pela comanda;
+  isolamento; Financeiro sem lançamento novo. `scripts/e2e-tables.mjs` usa o novo nome do botão.
+
+### Limitações da fase 4
+- Impressão pelo navegador (caixa de impressão do sistema), como o resto do ORDENA: sem envio direto para impressora de
+  rede (ESC/POS) nem roteamento por setor (bar × cozinha).
+- Correção ou remoção de item depois de impresso não gera um "ticket de cancelamento"; a linha do tempo registra.
+- A tela da Cozinha não imprime; a impressão sai do aparelho de quem atende.
+
