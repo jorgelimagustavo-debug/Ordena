@@ -1561,3 +1561,20 @@ Publicação dos e-mails, 18/12/2026:
      - **Acesso anônimo:** as 8 funções (7 novas mais `close_table`) e as 3 tabelas novas respondem 401/42501.
      - Nenhum dado de teste foi gravado em produção.
   6. **Retratos:** `ordena-backups/post-conta-migracao.json` e `post-conta-final.json`.
+
+## ORDENA Comandas — fase 3: transferências e correções (branch `feat/comandas-transferencias`), 20/12/2026 — no branch, não publicada
+- **Escopo:** trocar a comanda inteira de lugar (mesa livre ou número de comanda livre, com motivo opcional), mover itens (rodada inteira ou parte) para outra comanda aberta, mesa livre ou número de comanda, corrigir/remover itens com motivo obrigatório (remover o único item cancela a rodada), trocar o responsável (já existia). Detalhes em `docs/COMANDAS.md`.
+- **Regras:** só com a comanda aberta e em rodadas não pagas; nunca abaixo do já pago por itens; a conta nunca fica menor que o já pago. Rodada dividida vira rodada nova no destino com o mesmo status na cozinha (sem voltar para a fila).
+- **Auditoria e concorrência:** cada mudança gera evento com quem, quando, origem, destino, itens, valores e motivo; `FOR UPDATE` em comandas (ordem fixa), pedidos e itens; advisory lock dos cartões de comanda igual ao `open_tab`.
+- **Financeiro e estoque:** nenhuma receita criada ou duplicada (só rodadas não pagas mudam). Estoque ajustado só onde houve baixa; o total baixado bate com o que ficou nas comandas.
+- **Banco:** migração 0045, aditiva: sem tabela, coluna, permissão, plano ou extensão nova; check de eventos ampliado com 5 tipos; 3 funções públicas e 7 privadas novas; `private.table_session_log` e `private.table_round_log` substituídas (mesmo comportamento, mais o motivo e sem "rodada lançada" na rodada transferida).
+- **Permissões:** tudo com `tables.manage` (Gerente/Proprietário). Garçom, Atendente e Cozinha recusados (42501); outra loja não acha a comanda (P0002). O Garçom continua só com `tables.view` e `tables.create`, sem Financeiro e sem contato de clientes.
+- **Telas:** `pages/app/TableTransfer.tsx` ("Trocar de mesa" ampliado, "Mais ações → Mover itens" e "Corrigir itens"), `src/lib/tableTransfer.ts` e textos novos na linha do tempo.
+- **Testes (local):**
+  - `test:db`: ALL OK, 1516 asserções (88 novas em `99_table_transfers.sql`);
+  - vitest: 567/567 (11 novos em `tableTransfer.test.ts`);
+  - `e2e-transferencias`: 39/39 (garçom sem ações, troca de mesa com motivo no celular, mover rodada inteira e parte para comanda numerada no computador, correção e remoção, item pago que não sai, estoque, Financeiro, histórico na tela e isolamento);
+  - regressão: `e2e-comandas` 54/54, `e2e-tables` 52/52 (a troca de mesa antiga continua igual), `e2e-reservas` 51/51, `e2e-conta` 49/49;
+  - bateria completa local: Playwright 42 ok (6 pulados) e 605/605, orders 48/48, dispatch 132/132, staff 49/49, routes 53/53, owner 38/39 (a falha conhecida "barra de hoje"), nav 180/180, ui 70/70, menu 45/45, CRM 82/82, Contas a pagar 55/55;
+  - typecheck limpo; ESLint com 39 avisos, o mesmo número de antes.
+- **Não feito:** nada em produção (sem migração, merge ou deploy) até a aprovação. morge, `teste-basic-d2b941`, planos, preços, ORDENA Insight, PostHog e n8n não foram tocados.

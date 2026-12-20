@@ -101,3 +101,12 @@ estoque e cupom (com bloqueio de linha) no servidor.
 - **Financeiro:** uma receita por pagamento (índice único), estorno cancela a receita; o gatilho antigo só é desviado dentro do fechamento da conta, então delivery e balcão seguem iguais.
 - **Sem integração simulada:** Pix, cartão e dinheiro são registros manuais; nenhuma cobrança, PIX automático ou chamada a banco.
 - **Isolamento:** FKs compostas `(tenant_id, id)` em pagamentos, itens e receitas; item de outra comanda é recusado (P0002).
+
+## Transferências e correções das comandas (0045)
+- **Acesso:** trocar a comanda de lugar, mover itens e corrigir/remover itens só com `tables.manage` (Gerente/Proprietário). Garçom, Atendente e Cozinha recebem 42501; pessoa de outra loja recebe P0002 (a comanda/item "não existe"). Nenhuma permissão nova.
+- **Escrita:** só pelas funções `security definer` com `search_path` vazio, sem `anon`; nada de escrita direta em `orders`/`order_items` pelo navegador. Auxiliares privados sem `execute` para `authenticated`.
+- **Regras no servidor:** comanda aberta, rodada não paga nem cancelada, quantidade nunca abaixo do já pago por itens, conta nunca menor que o já pago, motivo obrigatório na correção (3–200) e opcional nas transferências.
+- **Concorrência:** `FOR UPDATE` em comandas (origem e destino em ordem fixa), pedidos e itens; `pg_advisory_xact_lock` por loja para os cartões de comanda (o mesmo do `open_tab`).
+- **Trilha:** cada mudança gera evento com quem fez, quando, origem, destino, itens, valores e motivo; o cancelamento de rodada também entra no histórico do pedido.
+- **Financeiro:** nada é gravado; só rodadas não pagas mudam, então nenhuma receita é criada ou duplicada.
+- **Isolamento:** destino buscado só na loja da comanda; item de outra comanda/loja é recusado (P0002).

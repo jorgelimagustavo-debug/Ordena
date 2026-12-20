@@ -147,3 +147,12 @@ Detalhes em `docs/COMANDAS.md` (seção Conta e pagamento).
 - Funções públicas novas: `table_bill`, `add_table_payment`, `refund_table_payment`, `set_table_discount`, `set_table_service_fee`, `settle_table`, `save_table_billing_settings`. Privadas novas: `table_bill_numbers`, `table_session_label`, `add_table_payment`, `settle_session`.
 - Substituídas: `close_table` (mesmas chaves; agora paga o saldo e fecha por `settle_session`) e `private.order_payment_to_finance` (idêntica, exceto que não cria a receita por pedido dentro do fechamento da conta, marcado pela configuração de transação `ordena.table_settle`). Delivery e balcão inalterados.
 - Planos, permissões, recursos e `tenant_settings` não mudaram. Nenhuma extensão nova.
+
+## Transferências e correções das comandas (migração 0045, aditiva, no branch — não publicada)
+Detalhes em `docs/COMANDAS.md` (seção Transferências e correções).
+- Nenhuma tabela, coluna, índice, política, permissão, recurso de plano ou extensão nova.
+- `table_session_events_kind_check` ampliado: `items_moved_out`, `items_moved_in`, `item_corrected`, `item_removed`, `round_cancelled`.
+- Funções públicas novas (`security definer`, `search_path` vazio, sem `anon`): `transfer_session(p_session, p_table, p_tab_number, p_reason)`, `move_table_items(p_session, p_items, p_target_session, p_target_table, p_target_tab_number, p_reason)`, `correct_table_item(p_item, p_quantity, p_reason)`.
+- Privadas novas: `tab_for_number`, `transfer_target`, `reason_or_null`, `item_paid_quantity`, `recalc_order_totals`, `assert_bill_not_overpaid`, `order_stock_shift`.
+- Substituídas: `private.table_session_log` (mais o motivo da troca, da configuração de transação `ordena.event_reason`) e `private.table_round_log` (pula a rodada criada por transferência, marcada por `ordena.round_moved`).
+- Pedidos e itens: a parte movida de uma rodada vira um pedido novo (`orders`, número da loja, `source = manual`, `payment_method = tab`, mesmo `status`); `subtotal`/`total` recalculados pelos itens. Estoque com `stock_movements.reason = 'sale'` no pedido de origem/destino, só onde já havia baixa.

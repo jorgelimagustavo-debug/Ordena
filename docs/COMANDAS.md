@@ -288,4 +288,81 @@ Ver `docs/DATABASE_SCHEMA.md`. Resumo:
 - Pagamentos são registro manual; nenhuma maquininha, PIX automático ou conciliação bancária.
 - Estorno só com a comanda aberta (conta fechada não é reaberta).
 - Comprovantes não são documento fiscal (sem NFC-e).
-- Transferir/editar itens continua na fase 3.
+- Transferir/editar itens: feito na fase 3 (abaixo).
+
+## Transferências e correções (fase 3, migração 0045)
+
+Status: **no branch `feat/comandas-transferencias`, não publicado** (aguardando aprovação).
+
+### Trocar a comanda de lugar ("Trocar de mesa")
+- Leva a comanda inteira — rodadas, pagamentos, desconto, taxa e histórico — para uma **mesa livre** ou para um
+  **número de comanda livre** (reaproveita o cartão ou cria "Comanda NN", com a mesma trava do "Nova comanda").
+- Motivo opcional (3 a 200 letras); fica na linha do tempo junto com origem e destino.
+- Destino ocupado é recusado: para juntar duas mesas, use "Mover itens". A mesa de destino perde o status manual
+  (reservada/limpeza) e a de origem fica livre. `transfer_table` (fase 1) continua existindo, igual.
+
+### Mover itens ("Mais ações → Mover itens")
+- Escolhe os itens (e a quantidade de cada) e o destino: **comanda aberta**, **mesa livre** (a mesa é aberta) ou
+  **número de comanda**. Motivo opcional.
+- Rodada levada inteira muda de comanda (mesmo pedido, mesmo número). Parte de uma rodada vira uma **rodada nova no
+  destino**, com o mesmo status na cozinha (não volta para a fila nem é reimpressa) e a nota "Itens transferidos de …".
+- Só itens de rodadas **não pagas**; a quantidade já paga numa divisão por itens fica na comanda de origem.
+- A conta de origem nunca fica menor que o já pago (senão: "Estorne um pagamento antes").
+
+### Corrigir itens ("Mais ações → Corrigir itens")
+- Diminui a quantidade ou remove um item, com **motivo obrigatório**. Aumentar = lançar rodada nova.
+- Nunca abaixo do que já foi pago por itens; rodada paga ou cancelada não muda.
+- Remover o **único item** de uma rodada cancela a rodada (com o motivo no histórico do pedido).
+
+### Estoque, Financeiro e concorrência
+- **Estoque:** só onde já houve baixa (rodada confirmada em loja com controle de estoque). Mover parte de uma rodada
+  passa a baixa da origem para o destino; corrigir devolve a diferença; cancelar a rodada devolve o resto pela regra que
+  já existia. O total baixado sempre bate com o que ficou nas comandas.
+- **Financeiro:** nada é gravado. Só rodadas não pagas mudam, e a receita continua nascendo uma vez por pagamento
+  (fase 2) — nada é duplicado.
+- **Concorrência:** comanda, pedidos e itens travados com `FOR UPDATE` (origem e destino em ordem fixa); cartões de
+  comanda com o mesmo `pg_advisory_xact_lock` do `open_tab`. Duas pessoas mexendo na mesma comanda esperam uma a outra
+  e a segunda vê o estado já atualizado.
+
+### Quem faz o quê (fase 3)
+| Ação | Garçom | Atendente | Gerente / Proprietário | Cozinha |
+|---|---|---|---|---|
+| Trocar a comanda de mesa/comanda | não | não | sim | não |
+| Mover itens | não | não | sim | não |
+| Corrigir ou remover itens | não | não | sim | não |
+| Trocar o responsável (já existia) | não | não | sim | não |
+
+Tudo com `tables.manage`, que já existia. Nenhuma permissão nova; o Garçom continua sem Financeiro e sem contato de clientes.
+
+### Linha do tempo (novos eventos)
+"Trocada de X para Y · motivo", "Itens enviados para Y: 2x Água · motivo", "Itens recebidos de X: …",
+"Chopp corrigido de 3 para 2 (rodada #12) · −R$ 10,00 · motivo", "Porção removido (rodada #12) · …" e
+"Rodada #9 cancelada (2x Chopp) · …", sempre com quem fez e a hora.
+
+### Banco (0045, aditiva)
+- Sem tabela, coluna, permissão, recurso de plano ou extensão nova.
+- Check de `table_session_events.kind` ampliado: `items_moved_out`, `items_moved_in`, `item_corrected`, `item_removed`,
+  `round_cancelled`.
+- Funções públicas novas: `transfer_session`, `move_table_items`, `correct_table_item`. Privadas novas: `tab_for_number`,
+  `transfer_target`, `reason_or_null`, `item_paid_quantity`, `recalc_order_totals`, `assert_bill_not_overpaid`,
+  `order_stock_shift`.
+- Substituídas: `private.table_session_log` (igual, mais o motivo da troca de mesa) e `private.table_round_log` (igual,
+  mas não registra "rodada lançada" para a rodada criada por uma transferência).
+
+### Testes
+- `supabase/tests/99_table_transfers.sql` (88 asserções): aditiva, privilégios, Garçom/Atendente/Cozinha negados, outra
+  loja (P0002), troca para mesa e para comanda (nova e reaproveitada), destino ocupado/desativado/igual, motivo, mover
+  rodada inteira e parte (status, notas, valores), para comanda aberta, mesa livre, mesa ocupada e número de comanda,
+  item pago que não sai, guarda de saldo, correção e remoção (com e sem motivo, rodada cancelada, histórico do pedido),
+  estoque coerente em todos os passos, Financeiro sem receita nova, comanda fechada, travas e outras lojas intactas.
+- `src/lib/tableTransfer.test.ts` (11 testes): destinos, número de comanda, motivo, itens movíveis/corrigíveis, prévia
+  da guarda de saldo e textos da linha do tempo.
+- `scripts/e2e-transferencias.mjs` (39 verificações, só Supabase local, loja MASTER com estoque): Garçom no celular
+  (sem ações; servidor recusa), dono no celular troca de mesa com motivo, dono no computador move a rodada inteira para
+  uma mesa livre e 1 de 4 chopes para a Comanda 15, correção e remoção com motivo, item pago que não sai, estoque,
+  Financeiro, histórico na tela, isolamento e encerramento de todas as comandas.
+
+### Limitações da fase 3
+- Não junta duas comandas abertas numa só de uma vez (mover os itens resolve; a comanda vazia pode ser liberada).
+- Itens de rodada paga (fechamento rápido antigo) não mudam; estorne antes, se a comanda ainda estiver aberta.
+- Corrigir só diminui; aumento é sempre uma rodada nova (vai para a cozinha).
