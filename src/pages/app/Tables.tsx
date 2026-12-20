@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { ArrowLeft, ArrowRightLeft, BellRing, CalendarClock, Check, ClipboardList, HandCoins, History, Minus, Pencil, Plus, Receipt, Search, Settings2, Trash2, UserRound, Users, UtensilsCrossed } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, BellRing, CalendarClock, Check, ClipboardList, HandCoins, History, Minus, Pencil, Plus, Printer, Receipt, Search, Settings2, Trash2, UserRound, Users, UtensilsCrossed } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
-import { money, ORDER_STATUS, PAYMENT_METHODS, paymentLabel } from '@/lib/format'
+import { money, ORDER_STATUS, paymentLabel } from '@/lib/format'
 import { displayPrice, matches, missingGroup, optionPrice, toggleChoice, type SfGroup, type SfProduct } from '@/lib/storefront'
-import { activeRounds, addLine, blockingRounds, boardStats, eventText, historyRange, historyTotals, labelIssue, linesCount, linesTotal, matchBoard,
+import { activeRounds, addLine, boardStats, eventText, historyRange, historyTotals, labelIssue, linesCount, linesTotal, matchBoard,
   openedFor, phoneIssue, quickLabels, roundPayload, sessionStatus, setQuantity, splitBoard, tabNumberIssue, tableState, tableStatus, tableSummary,
   SESSION_STATUS, TABLE_STATUS, type BoardTable, type HistoryPeriod, type HistoryRow, type ManualStatus, type SessionDetail, type TabLine } from '@/lib/tables'
 import { Alert, Badge, Button, cn, Empty, Field, Input, Menu, Modal, PageHeader, SegmentedControl, Select, SkeletonList, Stat, Textarea, confirmAction } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 import { upcomingByTable, type Reservation, type ReservationDay } from '@/lib/reservations'
 import { ReservationsView } from './Reservations'
+import { BillDialog, BillSummary, PaperPicker, ServiceFeeSettings, useBill, useBillPrinter } from './TableBill'
 
 interface MenuCombo { id: string; name: string; price: number; sold_out_today?: boolean; items: { name: string; quantity: number }[] | null }
 interface TableMenu { categories: { id: string; name: string }[]; products: SfProduct[]; combos: MenuCombo[] }
@@ -49,6 +50,7 @@ function TablesInner() {
   const [creating, setCreating] = useState(false)
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [managing, setManaging] = useState(false)
+  const [feeSettings, setFeeSettings] = useState(false)
   const reloadBoard = board.reload
 
   // Atualização ao vivo: comandas (abrir/fechar/transferir/pedir conta), status manual das mesas e das rodadas.
@@ -88,6 +90,7 @@ function TablesInner() {
     <div>
       <PageHeader title="Comandas e mesas" subtitle={subtitle}
         actions={<>
+          {canManage && <Button variant="secondary" onClick={() => setFeeSettings(true)}><Receipt className="size-4" aria-hidden />Taxa de serviço</Button>}
           {canManage && <Button variant="secondary" onClick={() => setManaging(true)}><Settings2 className="size-4" aria-hidden />Gerenciar mesas</Button>}
           {canLaunch && <Button onClick={() => setCreating(true)}><Plus className="size-4" aria-hidden />Nova comanda</Button>}
         </>} />
@@ -126,6 +129,7 @@ function TablesInner() {
       {creating && <NewService tables={tables} staff={staff.data ?? []} onClose={() => setCreating(false)} onOpened={opened} />}
       {openFor && <OpenTable table={openFor} staff={staff.data ?? []} onClose={() => setOpenFor(null)} onOpened={opened} onStatus={() => { setOpenFor(null); reloadBoard() }} />}
       {sessionId && <SessionPanel id={sessionId} tick={tick} tables={items} staff={staff.data ?? []} onClose={() => setSessionId(null)} onChanged={reloadBoard} />}
+      {feeSettings && <ServiceFeeSettings onClose={() => setFeeSettings(false)} />}
       {managing && <ManageTables sectors={sectors.data ?? []} onSectors={sectors.reload} onClose={() => { setManaging(false); reloadBoard() }} />}
       {!canLaunch && !canManage && tables.length > 0 && <p className="mt-4 text-sm text-stone-500">Seu perfil pode acompanhar as mesas, mas não abrir comandas.</p>}
       <span className="sr-only" aria-live="polite">{stats.ready ? `${stats.ready} rodada(s) pronta(s) para servir` : ''}</span>
@@ -443,6 +447,7 @@ function SessionPanel({ id, tick, tables, staff, onClose, onChanged }:
             <p className="text-right"><span className="block text-xs text-stone-500">Total da comanda</span>
               <span className="tabular text-2xl font-bold text-ink" data-testid="total-mesa">{money(d.total)}</span></p>
           </div>
+          {hasRounds && <SessionBill sessionId={id} version={d} open={open} />}
           {open && d.payment_requested_at && (
             <Alert tone="warning" title="Conta pedida">{canManage ? 'O cliente pediu a conta: confira os itens e use "Fechar conta".' : `Pedida às ${hhmm(d.payment_requested_at)}. O caixa ou o gerente fecha a conta.`}</Alert>)}
           {!d.rounds.length ? <Empty icon={UtensilsCrossed} title="Nenhuma rodada ainda">{canLaunch && open ? 'Toque em "Lançar itens" para enviar o primeiro pedido para a cozinha.' : 'Ainda não há pedidos nesta comanda.'}</Empty> : (
@@ -490,7 +495,7 @@ function SessionPanel({ id, tick, tables, staff, onClose, onChanged }:
         </>
       )}
       {composing && d?.table && <RoundComposer sessionId={id} label={d.table.label} onClose={() => setComposing(false)} onSent={() => { setComposing(false); refresh() }} />}
-      {closing && d && <CloseBill detail={d} onClose={() => setClosing(false)} onClosed={() => { setClosing(false); refresh(); onClose() }} />}
+      {closing && d && <BillDialog sessionId={id} title={`Fechar conta · ${d.table?.label ?? ''}`} onClose={() => setClosing(false)} onChanged={refresh} onClosed={() => { setClosing(false); refresh(); onClose() }} />}
       {moving && d && <MoveTable detail={d} tables={tables} onClose={() => setMoving(false)} onMoved={() => { setMoving(false); refresh() }} />}
       {editing && d && <EditSession detail={d} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); refresh() }} />}
       {assigning && d && <AssignResponsible detail={d} staff={staff} onClose={() => setAssigning(false)} onSaved={() => { setAssigning(false); refresh() }} />}
@@ -798,50 +803,22 @@ function ProductOptions({ product, onBack, onAdd }: { product: SfProduct; onBack
   )
 }
 
-function CloseBill({ detail, onClose, onClosed }: { detail: SessionDetail; onClose: () => void; onClosed: () => void }) {
-  const run = useAction()
-  const methods = detail.payment_methods ?? []
-  const [method, setMethod] = useState<string>(methods.length === 1 ? methods[0] : '')
-  const [saving, setSaving] = useState(false)
-  const blocking = blockingRounds(detail)
-  const empty = activeRounds(detail).length === 0
-  async function close() {
-    if (empty && !(await confirmAction({ title: `Liberar ${detail.table?.label ?? 'a mesa'}?`, message: 'A comanda não tem pedidos e será cancelada.', confirmLabel: 'Liberar mesa' }))) return
-    setSaving(true)
-    const r = await run(() => supabase.rpc('close_table', { p_session: detail.id, p_payment_method: empty ? null : method }),
-      empty ? 'Mesa liberada' : 'Conta fechada')
-    setSaving(false)
-    if (r) onClosed()
-  }
+/** Pago e saldo da comanda + pré-conta (todos com tables.view; o servidor não manda pagamentos a quem não fecha conta). */
+function SessionBill({ sessionId, version, open }: { sessionId: string; version: unknown; open: boolean }) {
+  const q = useBill(sessionId, [version])
+  const printer = useBillPrinter()
+  const b = q.data
+  if (!b) return null
+  const showSummary = b.discount > 0 || b.service_fee > 0 || b.paid > 0 || !open
   return (
-    <Modal open onClose={onClose} title={empty ? `Liberar ${detail.table?.label ?? 'mesa'}` : `Fechar conta · ${detail.table?.label ?? ''}`}
-      footer={<Button className="min-h-11 flex-1 sm:flex-none" loading={saving} disabled={!empty && (!method || blocking.length > 0)} onClick={close}>
-        {empty ? 'Liberar mesa' : `Fechar conta · ${money(detail.total)}`}</Button>}>
-      {empty ? <p className="text-sm text-stone-600">Esta comanda não tem pedidos. Liberar a mesa cancela a comanda sem gerar cobrança.</p> : (
-        <>
-          <div className="flex items-baseline justify-between rounded-card bg-stone-50 p-3">
-            <span className="text-sm text-stone-600">{activeRounds(detail).length} {activeRounds(detail).length > 1 ? 'rodadas' : 'rodada'}</span>
-            <span className="tabular text-2xl font-bold">{money(detail.total)}</span>
-          </div>
-          {blocking.length > 0 && (
-            <Alert tone="warning" title="Ainda há rodadas na cozinha">
-              {blocking.length > 1 ? `${blocking.length} rodadas ainda não ficaram prontas` : 'Uma rodada ainda não ficou pronta'}. A conta pode ser fechada quando tudo estiver pronto ou servido.
-            </Alert>
-          )}
-          <fieldset>
-            <legend className="mb-2 text-sm font-semibold">Forma de pagamento</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {methods.map((k) => (
-                <button key={k} type="button" aria-pressed={method === k} onClick={() => setMethod(k)}
-                  className={cn('min-h-12 rounded-control border px-3 text-sm font-medium', method === k ? 'border-ink bg-ink text-white' : 'border-line bg-white text-stone-700')}>
-                  {PAYMENT_METHODS[k] ?? k}</button>
-              ))}
-            </div>
-          </fieldset>
-          <p className="text-xs text-stone-500">Rodadas prontas são marcadas como servidas, e cada uma entra no financeiro como paga.</p>
-        </>
-      )}
-    </Modal>
+    <section aria-label="Conta" className="space-y-2">
+      {showSummary && <BillSummary bill={b} compact />}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="secondary" className="min-h-11" onClick={() => printer.printDoc(open ? 'prebill' : 'closing', sessionId)}>
+          <Printer className="size-4" aria-hidden />{open ? 'Imprimir pré-conta' : 'Imprimir fechamento'}</Button>
+        <PaperPicker value={printer.paper} onChange={printer.setPaper} />
+      </div>
+    </section>
   )
 }
 
