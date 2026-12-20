@@ -212,13 +212,17 @@ select public.update_order_status(test.get('cm_r2')::uuid, 'ready');
 call test.login('cm.man@t.local');
 select test.ok('gerente fecha a comanda: total 36 em 2 rodadas', public.close_table(test.get('cm_t1s')::uuid, 'card') @> '{"status": "closed", "total": 36, "rounds": 2}');
 call test.su();
-select test.ok('financeiro: uma receita por rodada paga, pela regra existente (sem duplicar)',
-  (select count(*) = 2 and sum(amount) = 36 from public.financial_transactions ft join public.orders o on o.id = ft.order_id
-    where o.table_session_id = test.get('cm_t1s')::uuid and ft.type = 'income'));
+-- fase 2 (0044): o fechamento registra UM pagamento do saldo e UMA receita ligada a ele; as rodadas não geram outra
+select test.ok('financeiro: uma única receita (36) ligada ao pagamento da comanda, nenhuma por rodada (sem duplicar)',
+  (select count(*) = 1 and sum(ft.amount) = 36 from public.financial_transactions ft join public.table_payments p on p.id = ft.table_payment_id
+    where p.session_id = test.get('cm_t1s')::uuid and ft.type = 'income' and ft.status = 'confirmed')
+  and not exists (select 1 from public.financial_transactions ft join public.orders o on o.id = ft.order_id
+    where o.table_session_id = test.get('cm_t1s')::uuid)
+  and (select bool_and(payment_status = 'paid') from public.orders where table_session_id = test.get('cm_t1s')::uuid and status <> 'cancelled'));
 call test.login('cm.wai@t.local');
 select test.ok('linha do tempo completa da comanda, em ordem',
   test.cm_events('cm_t1s') = array['opened', 'round_added', 'round_added', 'bill_requested', 'bill_request_cancelled', 'bill_requested',
-                                    'info_updated', 'responsible_changed', 'closed']);
+                                    'info_updated', 'responsible_changed', 'payment_added', 'closed']);
 select test.ok('evento traz quem fez (nome da equipe) e nunca telefone',
   (select e->>'by' = 'Garçom Gui' from jsonb_array_elements(public.table_session_detail(test.get('cm_t1s')::uuid)->'events') e where e->>'kind' = 'opened')
   and not exists (select 1 from public.table_session_events where data::text like '%41988887777%' or data::text like '%41977770000%'));
