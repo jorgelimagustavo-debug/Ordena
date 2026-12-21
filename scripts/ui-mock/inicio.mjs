@@ -117,7 +117,7 @@ console.log('— Android, com pedidos')
 {
   const { ctx, page, errs } = await open('busy', android)
   const main = page.locator('main')
-  ok('topo: nome da loja e "Loja aberta"', (await main.locator('h1').innerText()).includes('Pizzaria Bella Massa') && (await page.getByTestId('status-loja').innerText()) === 'Loja aberta')
+  ok('topo: título Início, nome da loja e "Loja aberta"', (await main.locator('h1').textContent()) === 'Início' && (await main.innerText()).includes('Pizzaria Bella Massa') && (await page.getByTestId('status-loja').innerText()) === 'Loja aberta')
   const qa = page.getByRole('group', { name: 'Ações rápidas' })
   ok('ações rápidas: Novo pedido, Ver pedidos, Compartilhar loja', (await qa.innerText()).replace(/\s+/g, ' ').trim() === 'Novo pedido Ver pedidos Compartilhar loja' && (await qa.locator('a, button').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().right <= innerWidth))), await qa.innerText())
   ok('"Novo pedido" abre o lançamento (?novo=1)', (await qa.getByRole('link', { name: 'Novo pedido' }).getAttribute('href')).endsWith('/pedidos?novo=1'))

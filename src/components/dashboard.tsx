@@ -151,7 +151,8 @@ export function SalesChart({ days, caption }: { days: DayPoint[]; caption: strin
   return (
     <div>
       {empty && <p className="mb-2 text-sm text-stone-500">Ainda não há vendas nesse período. Assim que os pedidos chegarem, o gráfico se preenche sozinho.</p>}
-      <div className={cn('flex h-44 items-end', long ? 'gap-[3px]' : 'gap-2 sm:gap-3')} aria-hidden data-testid="grafico-vendas">
+      {/* role img + nome: o mesmo contrato do gráfico antigo; os valores ficam na tabela para leitor de tela logo abaixo */}
+      <div role="img" aria-label={caption} className={cn('flex h-44 items-end', long ? 'gap-[3px]' : 'gap-2 sm:gap-3')} data-testid="grafico-vendas">
         {days.map((d, i) => (
           <div key={d.day} className="group flex h-full min-w-0 flex-1 flex-col items-center gap-1.5">
             <div className="relative flex w-full flex-1 items-end">

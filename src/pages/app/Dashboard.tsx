@@ -154,10 +154,9 @@ function Home() {
       {/* Cabeçalho: nome e situação da loja; no computador, período e atalhos */}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="min-w-0">
-            <span className="block text-xs font-semibold uppercase tracking-wide text-stone-500">Início</span>
-            <span className="block truncate text-2xl font-bold tracking-tight text-ink lg:text-[26px]">{t.tenant.name}</span>
-          </h1>
+          {/* o título da página continua "Início" (contrato dos E2E); o nome da loja vem logo abaixo, em destaque */}
+          <h1 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Início</h1>
+          <p className="truncate text-2xl font-bold tracking-tight text-ink lg:text-[26px]">{t.tenant.name}</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <StoreStatus isOpen={d.is_open} paused={pause.paused} pausedLabel={pause.label} />
             <span className="hidden text-xs text-stone-500 sm:inline">Atualiza em tempo real</span>
@@ -215,7 +214,7 @@ function Home() {
 
         <Panel className="lg:col-span-2 lg:col-start-1 lg:row-start-2" title={`Vendas · ${period === '30d' ? 'últimos 30 dias' : 'últimos 7 dias'}`} labelledBy="vendas-grafico"
           actions={<span className="tabular text-xs text-stone-500 sm:text-sm">Total <span className="font-semibold text-ink">{money(totals(series).sales)}</span><span className="hidden sm:inline"> · {totals(series).orders} pedidos</span></span>}>
-          <SalesChart days={series} caption={`Vendas por dia: ${period === '30d' ? 'últimos 30 dias' : 'últimos 7 dias'}`} />
+          <SalesChart days={series} caption={`Gráfico de vendas dos ${period === '30d' ? 'últimos 30 dias' : 'últimos 7 dias'}`} />
         </Panel>
 
         {recentPanel && <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-3">{recentPanel}</div>}
