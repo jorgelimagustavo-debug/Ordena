@@ -10,7 +10,7 @@ Divisão das ondas proposta pela auditoria; decisões da Onda 1 confirmadas pelo
 - [x] Integridade: nada alterado; assinatura do banco de produção igual (`62d30a5…`).
 - [x] Decisões do proprietário para a Onda 1 recebidas (número híbrido, assinatura paralela, fila em tabela).
 
-## Onda 1 — Base comercial, schema e telas (branch `feat/nexa-wave-1`, 21/12/2026) — no branch, não publicada
+## Onda 1 — Base comercial, schema e telas (branch `feat/nexa-wave-1`, 21/12/2026) — PUBLICADA em 21/12/2026 (vendas fechadas)
 Decisões do proprietário aplicadas: WhatsApp **híbrido** (fase 1: número próprio por loja, `direct_cloud_api`, conexão
 assistida; NEXA MASTER num número administrativo separado, `master_admin`; fase 2: `embedded_signup` já previsto no schema);
 assinatura **paralela** com preço versionado (R$ 99,90/mês inicial, editável pelo MASTER, congelado no ciclo pago);
@@ -54,7 +54,23 @@ assinatura **paralela** com preço versionado (R$ 99,90/mês inicial, editável 
 ### O que a Onda 1 NÃO faz (por decisão)
 - Não envia nem recebe mensagens no WhatsApp; "Respostas automáticas" fica travado até haver conexão validada (Onda 2).
 - Não consome a fila (o worker é da Onda 2/3); os eventos ficam registrados.
-- Não altera produção: migração, funções e telas só no branch.
+- Não abre vendas: `accepting_new = false` e franquias nulas até o MASTER definir; Edge Functions do NEXA não implantadas.
+
+### Publicação em produção (21/12/2026, aprovada pelo proprietário)
+- [x] Backup: `git bundle` `pre-nexa1-a132747.bundle` (verificado) e retrato do banco antes/depois em `ordena-backups/`.
+- [x] Migração 0047 aplicada (aditiva): 47 migrações (`20261221154834`); 10 tabelas `nexa_*` com RLS; rotina
+  `ordena_nexa_process` (`7,22,37,52 * * * *`) ativa. Conferido objeto a objeto contra o banco local testado: 36 funções
+  (corpo e permissões), 76 restrições, 118 colunas, 9 políticas e 35 índices idênticos.
+- [x] Estado comercial: versão 1 publicada (R$ 99,90, franquias nulas), `accepting_new = false` → **vendas fechadas**;
+  0 assinaturas/cobranças/admins; nenhuma permissão `nexa.*` concedida a cargo algum.
+- [x] Nada antigo mudou: funções, índices, políticas, gatilhos e colunas fora do NEXA com hash idêntico ao anterior;
+  `subscriptions`, `billing_checkouts`, planos, preços, `morge`, `teste-basic-d2b941`, Garçom (0 membros), ORDENA Insight,
+  pedidos e Financeiro intactos. Assinatura do banco: `62d30a54…` → `bc91b97c863e221195cda4046365f428`.
+- [x] `main` e `fase-h-wip` em `a132747`; deploy Vercel `dpl_7mtVujckyhkacDVBpz1oeUQzqD8P` READY; bundle 116 arquivos
+  (+2 pedaços sob demanda), sem segredos; PostHog e n8n continuam desligados; navegação sem erros.
+- [ ] **Não implantadas (por decisão):** Edge Functions `nexa-billing-checkout` e `nexa-billing-webhook` ficam só no
+  repositório até alinhar `MP_WEBHOOK_SECRET` e definir as franquias. `mercadopago-webhook`, `billing-checkout` e
+  `service_apply_checkout` não foram tocados.
 
 ### Pendências externas (dependem do proprietário)
 - [ ] **Mercado Pago:** alinhar `MP_WEBHOOK_SECRET` com a aplicação do `MP_ACCESS_TOKEN` (mesma pendência do billing atual)

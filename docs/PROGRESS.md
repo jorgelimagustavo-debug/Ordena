@@ -1770,7 +1770,7 @@ Publicação dos e-mails, 18/12/2026:
 - Documentos: `docs/nexa/ARCHITECTURE_AND_BILLING.md`, `docs/nexa/DATABASE_AND_SECURITY.md` e `docs/nexa/PROGRESS.md`.
 - Feito só com leitura (banco local e consultas de leitura em produção). Nenhuma mudança no app, no banco, nas migrações ou na produção; assinatura do banco de produção `62d30a5…`, igual à anterior.
 
-## ORDENA NEXA — Onda 1: base comercial, schema e telas (branch `feat/nexa-wave-1`), 21/12/2026 — no branch, não publicada
+## ORDENA NEXA — Onda 1: base comercial, schema e telas (branch `feat/nexa-wave-1`), 21/12/2026 — PUBLICADA (vendas fechadas)
 - Migração `0047_nexa_commercial_base` (aditiva): 10 tabelas `nexa_*` com RLS, assinatura paralela ao plano principal
   (sem chave estrangeira para `subscriptions`/`billing_checkouts`/`plans`), preço versionado (R$ 99,90/mês inicial),
   8 estados, carência/atraso/suspensão, franquias mensais congeladas, WhatsApp sem token (`direct_cloud_api`,
@@ -1780,5 +1780,10 @@ Publicação dos e-mails, 18/12/2026:
 - Edge Functions novas (não implantadas): `nexa-billing-checkout` e `nexa-billing-webhook`. Billing atual intocado.
 - Telas sob demanda: `/app/<loja>/nexa` (ORDENA NEXA) e `/master/nexa` (GESTÃO NEXA).
 - Testes: `test:db` 1692/1692; vitest 620/620 (UTC e São Paulo); tipos OK; ESLint 0 erros/39 avisos (igual à base);
-  E2E local `scripts/e2e-nexa.mjs` 26/26 em 2 rodadas, com limpeza. Produção não foi tocada.
+  E2E local `scripts/e2e-nexa.mjs` 26/26 em 2 rodadas, com limpeza.
+- **Publicação (21/12/2026):** 0047 aplicada (47 migrações, `20261221154834`), idêntica ao banco local objeto a objeto;
+  `main`/`fase-h-wip` em `a132747`; deploy `dpl_7mtVujckyhkacDVBpz1oeUQzqD8P` READY. Assinatura do banco
+  `62d30a54…` → `bc91b97c…`; tudo fora do NEXA com hash idêntico ao anterior (planos, preços, `morge`,
+  `teste-basic-d2b941`, Garçom 0 membros, Insight, billing). Vendas fechadas (`accepting_new = false`, franquias nulas);
+  Edge Functions do NEXA não implantadas; PostHog e n8n desligados.
 - Detalhes, limites e pendências externas: `docs/nexa/PROGRESS.md`.
