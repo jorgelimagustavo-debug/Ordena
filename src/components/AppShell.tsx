@@ -2,13 +2,14 @@ import type { ComponentType } from 'react'
 import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { BarChart3, Bike, Boxes, ChefHat, ClipboardList, CreditCard, FlaskConical, Gift, HeartHandshake,
   LayoutDashboard, LogOut, MessageCircle, Package, Percent, Settings, ShieldCheck, Store, Tag, Rocket, TrendingUp, Users,
-  Wallet, ClipboardCheck, UtensilsCrossed, Route, Radar, CalendarClock } from 'lucide-react'
+  Wallet, ClipboardCheck, UtensilsCrossed, Route, Radar, CalendarClock, Bot } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { useTenant } from '@/lib/tenant'
 import { PanelShell } from './PanelShell'
 import { Logo, LogoMark } from '@/components/Logo'
 import { PayablesReminderProvider, usePayablesReminders } from '@/lib/payablesReminders'
 import { pendingTotal, reminderText } from '@/lib/payables'
+import { nexaHiddenForRole } from '@/lib/nexa'
 
 export type NavGroup = 'Operação do Dia' | 'Gestão' | 'Configurações e Conta'
 interface NavItem { to: string; label: string; icon: ComponentType<{ className?: string }>; perm: string; feature?: string; group?: NavGroup }
@@ -42,6 +43,8 @@ export const NAV: NavItem[] = [
   { to: 'configuracoes', label: 'Configurações', icon: Settings, perm: 'settings.view', group: 'Configurações e Conta' },
   { to: 'equipe', label: 'Equipe', icon: ShieldCheck, perm: 'employees.view', feature: 'employee_management', group: 'Configurações e Conta' },
   { to: 'assinatura', label: 'Plano e assinatura', icon: CreditCard, perm: 'subscription.view', group: 'Configurações e Conta' },
+  // adicional pago, à parte do plano: sem recurso de plano; Garçom, Cozinha e Entregador nunca veem
+  { to: 'nexa', label: 'ORDENA NEXA', icon: Bot, perm: 'nexa.view', group: 'Configurações e Conta' },
 ]
 // atalhos da barra inferior do celular, na ordem de prioridade (só os liberados pelo perfil e pelo plano).
 // Redesign do Início: até 3 atalhos + "Menu" (que abre o menu completo). Dono/gerente: Início, Pedidos, Cozinha, Menu.
@@ -59,7 +62,7 @@ function Shell() {
   const nav = useNavigate()
   const base = `/app/${t.tenant.slug}`
   // item aparece se o perfil tem a permissão; se o plano não libera, aparece com cadeado
-  const items = NAV.filter((i) => t.hasPermission(i.perm)).map((i) => ({ ...i, to: i.to ? `${base}/${i.to}` : base, end: i.to === '',
+  const items = NAV.filter((i) => t.hasPermission(i.perm) && !(i.perm.startsWith('nexa.') && nexaHiddenForRole(t.tenant.base_role))).map((i) => ({ ...i, to: i.to ? `${base}/${i.to}` : base, end: i.to === '',
     locked: !!i.feature && !t.hasFeature(i.feature), key: i.to,
     ...(i.to === 'contas-a-pagar' && pendingTotal(reminders) > 0 ? { badge: pendingTotal(reminders), badgeLabel: reminderText(reminders) } : {}) }))
   const groups = [{ items: items.filter((i) => !i.group) }, ...NAV_GROUPS.map((g) => ({ label: g, items: items.filter((i) => i.group === g) }))]

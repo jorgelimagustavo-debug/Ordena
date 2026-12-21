@@ -9,6 +9,7 @@ import { MotionProvider } from '@/components/motion'
 import { RouteAnalytics } from '@/components/RouteAnalytics'
 import { ActionProvider } from '@/components/gates'
 import { AppShell } from '@/components/AppShell'
+import { useNexaMaster } from '@/lib/nexaMaster'
 
 const Home = lazy(() => import('@/pages/public/Home'))
 const Stores = lazy(() => import('@/pages/public/Stores'))
@@ -51,6 +52,7 @@ const Divulgacao = lazy(() => import('@/pages/app/Divulgacao'))
 const Wizard = lazy(() => import('@/pages/app/Wizard'))
 const Subscription = lazy(() => import('@/pages/app/Subscription'))
 const DesignSystem = lazy(() => import('@/pages/app/DesignSystem'))
+const Nexa = lazy(() => import('@/pages/app/Nexa'))
 
 const MasterShell = lazy(() => import('@/pages/master/MasterShell'))
 const MasterDashboard = lazy(() => import('@/pages/master/MasterDashboard'))
@@ -60,6 +62,7 @@ const MasterPlans = lazy(() => import('@/pages/master/Plans'))
 const MasterSimulator = lazy(() => import('@/pages/master/Simulator'))
 const MasterAudit = lazy(() => import('@/pages/master/Audit'))
 const MasterSettings = lazy(() => import('@/pages/master/PlatformSettings'))
+const MasterNexa = lazy(() => import('@/pages/master/NexaAdmin'))
 
 // Link de e-mail inválido/expirado que caiu fora das telas de autenticação (ex.: /onboarding ou a página inicial):
 // leva ao login, que explica o problema e oferece reenviar a confirmação.
@@ -91,11 +94,17 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
-function RequirePlatform({ children }: { children: ReactNode }) {
+function RequireMaster({ children }: { children: ReactNode }) {
   const { ctx, loading } = useAuth()
+  const loc = useLocation()
+  const nexa = useNexaMaster(!loading && !!ctx && !ctx.platform_role)
   if (loading || !ctx) return <Spinner />
   // A interface apenas esconde; o banco recusa qualquer RPC administrativa de não-admins.
-  if (!ctx.platform_role) return <Navigate to="/app" replace />
+  if (ctx.platform_role) return <>{children}</>
+  // Equipe do NEXA MASTER (permissão independente) sem papel na plataforma: só a GESTÃO NEXA
+  if (nexa === null) return <Spinner />
+  if (!nexa) return <Navigate to="/app" replace />
+  if (loc.pathname.replace(/\/+$/, '') !== '/master/nexa') return <Navigate to="/master/nexa" replace />
   return <>{children}</>
 }
 
@@ -174,11 +183,12 @@ export default function App() {
                   <Route path="configurar" element={<Wizard />} />
                   <Route path="configuracoes" element={<SettingsPage />} />
                   <Route path="assinatura" element={<Subscription />} />
+                  <Route path="nexa" element={<Nexa />} />
                   {/* referência interna do design system: fora do menu, sem dados */}
                   <Route path="design-system" element={<DesignSystem />} />
                 </Route>
               </Route>
-              <Route path="/master" element={<RequireAuth><RequirePlatform><MasterShell /></RequirePlatform></RequireAuth>}>
+              <Route path="/master" element={<RequireAuth><RequireMaster><MasterShell /></RequireMaster></RequireAuth>}>
                 <Route index element={<MasterDashboard />} />
                 <Route path="estabelecimentos" element={<MasterTenants />} />
                 <Route path="estabelecimentos/:id" element={<MasterTenantDetail />} />
@@ -186,6 +196,7 @@ export default function App() {
                 <Route path="simulador" element={<MasterSimulator />} />
                 <Route path="auditoria" element={<MasterAudit />} />
                 <Route path="configuracoes" element={<MasterSettings />} />
+                <Route path="nexa" element={<MasterNexa />} />
               </Route>
               <Route path="/:slug" element={<Storefront />} />
             </Routes>

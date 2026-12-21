@@ -2,6 +2,10 @@
 [functions.mercadopago-webhook]
 verify_jwt = false
 
+# ORDENA NEXA: webhook próprio do Mercado Pago (assinatura x-signature validada na função).
+[functions.nexa-billing-webhook]
+verify_jwt = false
+
 # Ponte n8n: a vitrine (sem login) também avisa; a função confere o chamador por conta própria (requireUser onde
 # precisa) e fica desligada (204, sem ler o banco) enquanto N8N_WEBHOOK_URL/N8N_WEBHOOK_SECRET não existirem.
 [functions.n8n-bridge]

@@ -1769,3 +1769,16 @@ Publicação dos e-mails, 18/12/2026:
 ## ORDENA NEXA — Onda 0: auditoria (branch `feat/nexa-auditoria`), 21/12/2026 — só documentação
 - Documentos: `docs/nexa/ARCHITECTURE_AND_BILLING.md`, `docs/nexa/DATABASE_AND_SECURITY.md` e `docs/nexa/PROGRESS.md`.
 - Feito só com leitura (banco local e consultas de leitura em produção). Nenhuma mudança no app, no banco, nas migrações ou na produção; assinatura do banco de produção `62d30a5…`, igual à anterior.
+
+## ORDENA NEXA — Onda 1: base comercial, schema e telas (branch `feat/nexa-wave-1`), 21/12/2026 — no branch, não publicada
+- Migração `0047_nexa_commercial_base` (aditiva): 10 tabelas `nexa_*` com RLS, assinatura paralela ao plano principal
+  (sem chave estrangeira para `subscriptions`/`billing_checkouts`/`plans`), preço versionado (R$ 99,90/mês inicial),
+  8 estados, carência/atraso/suspensão, franquias mensais congeladas, WhatsApp sem token (`direct_cloud_api`,
+  `embedded_signup`, `master_admin`), auditoria e fila em tabela com idempotência; permissões `nexa.*` sem concessão
+  automática (Garçom, Cozinha e Entregador sempre recusados); NEXA MASTER independente; rotina `ordena_nexa_process`.
+- Acesso pago só com pagamento confirmado (`private.nexa_apply_payment`); contratar só cria cobrança pendente.
+- Edge Functions novas (não implantadas): `nexa-billing-checkout` e `nexa-billing-webhook`. Billing atual intocado.
+- Telas sob demanda: `/app/<loja>/nexa` (ORDENA NEXA) e `/master/nexa` (GESTÃO NEXA).
+- Testes: `test:db` 1692/1692; vitest 620/620 (UTC e São Paulo); tipos OK; ESLint 0 erros/39 avisos (igual à base);
+  E2E local `scripts/e2e-nexa.mjs` 26/26 em 2 rodadas, com limpeza. Produção não foi tocada.
+- Detalhes, limites e pendências externas: `docs/nexa/PROGRESS.md`.
