@@ -1787,3 +1787,13 @@ Publicação dos e-mails, 18/12/2026:
   `teste-basic-d2b941`, Garçom 0 membros, Insight, billing). Vendas fechadas (`accepting_new = false`, franquias nulas);
   Edge Functions do NEXA não implantadas; PostHog e n8n desligados.
 - Detalhes, limites e pendências externas: `docs/nexa/PROGRESS.md`.
+
+## ORDENA NEXA — Onda 2: WhatsApp oficial, fila e NEXA AI CORE (branch `feat/nexa-wave-2`), 21/12/2026 — NÃO publicada
+- Migração `0048_nexa_whatsapp_ai_core` (aditiva, RLS): conversas, mensagens (wamid único), consumo de IA por modalidade,
+  transbordos humanos; fila com claim `SKIP LOCKED`, backoff e dead letter; funções de serviço só para `service_role`.
+- Edge Functions novas (não implantadas): `nexa-whatsapp-webhook` (desafio + HMAC), `nexa-queue-worker` e
+  `nexa-whatsapp-send` (chamada interna com segredo). AI CORE agnóstico de provedor com adapter Gemini, ferramentas
+  fechadas de leitura, bloqueio de preço sem base e de confirmação de pagamento (comprovante sempre vai para humano).
+- Tela `/app/<loja>/nexa`: indicadores reais de conexão e consumo (texto/áudio/imagem); pedidos e Central na Onda 3.
+- Testes: `test:db` 1780/1780; vitest 657/657 (UTC e São Paulo); tipos OK; ESLint 0 erros/39 avisos; `deno check` OK.
+- Sem `pgmq`/`pg_net`, billing atual intocado, `accepting_new = false`. Credenciais Meta/LLM: `docs/nexa/PROGRESS.md`.

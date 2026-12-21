@@ -144,3 +144,29 @@ export function validateOffer(price: string, conv: string, ai: string): { ok: tr
 export function nexaPendingTotal(i: NexaAdminOverview['indicators']) {
   return Math.round((Number(i.pending_checkouts) + Number(i.overdue_amount)) * 100) / 100
 }
+
+// ---- Onda 2: canal WhatsApp e consumo real de IA (nexa_channel_overview) ----------------------------------------------
+export interface NexaChannelOverview {
+  month: string
+  connection: { status: string; mode: string; display_phone: string | null; verified_at: string | null; last_error: string | null; last_inbound_at: string | null } | null
+  ai_usage: { text: number; audio: number; image: number }
+  conversations: { ai_active: number; human_active: number; open_handoffs: number }
+  messages_month: { received: number; sent_by_ai: number; failed: number }
+}
+
+/** Linhas do card de indicadores: só números que vieram do banco (sem estimativa nem dado fictício). */
+export function nexaChannelRows(c: NexaChannelOverview) {
+  return {
+    usage: [
+      { key: 'text', label: 'Respostas de texto', value: c.ai_usage.text },
+      { key: 'audio', label: 'Áudios entendidos', value: c.ai_usage.audio },
+      { key: 'image', label: 'Fotos analisadas', value: c.ai_usage.image },
+    ],
+    messages: [
+      { key: 'received', label: 'Mensagens recebidas', value: c.messages_month.received },
+      { key: 'sent', label: 'Enviadas pelo atendente', value: c.messages_month.sent_by_ai },
+      { key: 'failed', label: 'Falhas de envio', value: c.messages_month.failed },
+    ],
+    empty: c.ai_usage.text + c.ai_usage.audio + c.ai_usage.image + c.messages_month.received === 0,
+  }
+}

@@ -36,3 +36,13 @@ content_path = "./supabase/templates/email_change.html"
 [auth.email.template.reauthentication]
 subject = "Seu código de confirmação do Ordena"
 content_path = "./supabase/templates/reauthentication.html"
+
+# NEXA Onda 2: a Meta chama o webhook sem JWT (a origem é validada por HMAC); worker e envio exigem o segredo interno.
+[functions.nexa-whatsapp-webhook]
+verify_jwt = false
+
+[functions.nexa-queue-worker]
+verify_jwt = false
+
+[functions.nexa-whatsapp-send]
+verify_jwt = false

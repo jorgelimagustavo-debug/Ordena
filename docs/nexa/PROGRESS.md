@@ -76,19 +76,80 @@ assinatura **paralela** com preço versionado (R$ 99,90/mês inicial, editável 
 - [ ] **Mercado Pago:** alinhar `MP_WEBHOOK_SECRET` com a aplicação do `MP_ACCESS_TOKEN` (mesma pendência do billing atual)
   e cadastrar a URL do `nexa-billing-webhook` quando publicado; validar um pagamento sandbox ponta a ponta do NEXA.
 - [ ] **Franquias:** definir conversas e respostas automáticas por mês na GESTÃO NEXA antes de abrir as vendas.
-- [ ] **Meta:** credenciais listadas abaixo (para a Onda 2).
+- [ ] **Meta e LLM:** credenciais listadas abaixo (checklist da Onda 2).
 - [ ] **Limpeza pré-cobrança real:** excluir a função temporária `mp-diagnostic` (continua fora de qualquer fluxo novo).
 
-## Onda 2 — WhatsApp oficial (Meta Cloud API) com atendimento humano
-- [ ] `nexa-whatsapp-webhook` (verificação, HMAC, idempotência por `wamid`, fila).
-- [ ] Conexão do número da loja; token no Vault; `whatsapp_mode = cloud_api`.
-- [ ] Caixa de conversas (humano), janela de 24 h, modelos aprovados, opt-out.
-- [ ] Retenção e expurgo; exportar/apagar por telefone.
+## Onda 2 — WhatsApp oficial, fila e NEXA AI CORE (branch `feat/nexa-wave-2`, 21/12/2026) — NÃO publicada
+Escopo entregue no branch (nada aplicado em produção, nenhuma função implantada, `accepting_new` continua `false`).
 
-## Onda 3 — Agente de IA
-- [ ] `nexa-worker` com ferramentas fechadas (cardápio, carrinho, `place_order`, status, transbordo).
-- [ ] Orçamento por loja e global (reserva/liquidação); franquias aplicadas.
-- [ ] Bateria adversarial de prompt injection; métricas sem dados pessoais.
+### Banco — migração `0048_nexa_whatsapp_ai_core` (só aditiva, RLS em tudo)
+- Tabelas: `nexa_conversations` (uma por número de cliente e conta; `ai_active`/`human_active`/`closed`, lock humano
+  com expiração), `nexa_messages` (`wa_message_id` único: deduplicação; texto/áudio/imagem; status
+  `received/queued/sent/delivered/read/failed`, só avança), `nexa_ai_usage` (provedor, modelo, modalidade, tokens, custo
+  estimado) e `nexa_human_handoffs` (um aberto por conversa).
+- Ajustes: `nexa_settings.ai_debounce_seconds` (4 s) e `human_lock_minutes` (30); `nexa_tenant_settings.catalog_images_enabled`
+  e `audio_reply_enabled` (**desligados** por padrão); `phone_number_id` único; fila com `conversation_id` e
+  `dead_lettered_at` (`available_at` = próxima tentativa; `dead` = dead letter).
+- Fila: `service_nexa_claim_events_by_kind` (`FOR UPDATE SKIP LOCKED`, tentativas, backoff exponencial até 60 min,
+  processamento esquecido volta ou vai para dead letter).
+- Serviço (só `service_role`): `ingest_inbound` (resolve `phone_number_id` → loja, deduplica por wamid, debounce),
+  `apply_status`, `begin_ai_reply` (lock humano, debounce, já respondida, assinatura ativa, WhatsApp conectado, resposta
+  automática ligada, franquia — ao estourar abre transbordo), `abort_ai_reply` (devolve a franquia), `finish_ai_reply`
+  (imagens validadas no banco: produto ativo da loja com foto, máx. 3), `outbound` (janela de 24 h, IA nunca fala por cima
+  de humano, token lido do Vault), `mark_sent`, `media_access` e `service_nexa_tool` (lista fechada: `get_store_info`,
+  `get_menu_categories`, `search_menu`, `get_order_status` — só pedidos do telefone da conversa, 30 dias, sem endereço —
+  e `request_human_handoff`; qualquer outra ferramenta = 42501).
+- Loja: `nexa_channel_overview` (`nexa.view`, sem custo) e `nexa_conversation_set_mode` (`nexa.manage`). Gestão:
+  `nexa_admin_ai_usage` (consumo e custo por loja). Garçom, Cozinha e Entregador sempre recusados.
+- Sem `pgmq`, sem `pg_net`, sem tocar em `subscriptions`, `billing_checkouts`, `service_apply_checkout` e billing atual.
+
+### Edge Functions (não implantadas; `verify_jwt = false` no `config.toml`, cada uma valida a origem)
+- `nexa-whatsapp-webhook`: GET responde o desafio só com `hub.verify_token` correto; POST exige `X-Hub-Signature-256`
+  (HMAC-SHA256 do corpo bruto com o App Secret, comparação em tempo constante, corpo ≤ 1 MB), grava e responde 200; sem
+  App Secret configurado responde 503 (nada é aceito). Aciona o worker em segundo plano depois do debounce.
+- `nexa-queue-worker`: só chamada interna (`x-nexa-internal`); consome `whatsapp.message_received`, baixa áudio/foto da
+  Meta (tipo e tamanho checados, nada gravado em disco), roda o AI CORE e enfileira o envio; depois consome os envios.
+  Sem provedor de IA configurado devolve a franquia e não responde.
+- `nexa-whatsapp-send`: só chamada interna; envia pela Cloud API e grava `sent`/`failed`; 429/5xx/rede voltam para a fila.
+- Módulos puros testáveis em `_shared`: `nexa-whatsapp.ts` (HMAC, desafio, parser, envio, mídia), `nexa-ai-core.ts`,
+  `nexa-ai-gemini.ts` (adapter) e `nexa-worker.ts` (orquestração com banco e fetch injetados).
+
+### NEXA AI CORE (`_shared/nexa-ai-core.ts`)
+- Agnóstico de provedor: interfaces `ChatAdapter`, `AudioAdapter`, `VisionAdapter`; o Gemini é só um adapter.
+- Multimodal: áudio é transcrito; foto é descrita; **comprovante (Pix ou outro) nunca aprova pagamento** — pela legenda,
+  pela análise da imagem ou se a IA tentar confirmar pagamento, a resposta vira texto fixo + transbordo humano.
+- Saída: texto; fotos do catálogo só com a opção ligada e só de produtos com foto vistos na busca; flag de resposta em
+  áudio só com a opção ligada (a síntese de voz fica para depois — hoje a flag só é registrada).
+- Anti-invenção: preço citado que não veio das ferramentas bloqueia a resposta (vai o link do cardápio).
+- Prompt injection: regras mestras acima de tudo, texto do cliente delimitado e neutralizado, regras da loja como dados
+  JSON, argumentos das ferramentas reduzidos ao formato esperado, no máximo 4 etapas; erro = resposta de contingência +
+  transbordo.
+- Consumo por modalidade (texto/áudio/imagem) registrado em `nexa_ai_usage`; custo só com tabela de preços configurada.
+
+### Tela
+- `/app/<loja>/nexa`: card "Atendimento no WhatsApp" com conexão, conversas (IA/equipe/transbordos) e consumo real do
+  mês por tipo; nenhum número estimado. Texto explícito de que **montagem de pedidos e a Central de atendimento completa
+  ficam para a Onda 3**.
+
+### Testes
+- `test:db`: 1780/1780 (`99_nexa_wave2.sql`: 88 asserções — isolamento entre lojas, papéis restritos, deduplicação,
+  debounce, franquia, lock humano, ferramentas, imagens, janela de 24 h, status, fila SKIP LOCKED e dead letter).
+- vitest: 657/657 em UTC e em São Paulo (37 novos em `src/lib/nexaWave2.test.ts`: HMAC, desafio, wamid, envio, mídia,
+  sanitização, ferramentas fechadas, preços sem base, bloqueio de pagamento, comprovante, adapters multimodais, fallback,
+  custo, imagens e worker com banco falso).
+- `deno check` das 3 funções; smoke local do webhook (desafio, 401 sem/errada assinatura, 200 com assinatura) e do worker
+  (403 sem segredo) contra o stack local. Bundle do frontend sem SDK/endpoint de Meta ou LLM.
+
+### Limitações conhecidas (por decisão desta onda)
+- Sem `pg_net`/cron: o worker é acionado pelo webhook; retentativas de envio/resposta acontecem na próxima mensagem
+  recebida (ou chamando o worker com o segredo interno). Agendamento automático: decisão da próxima onda.
+- Mensagens fora da janela de 24 h (modelos aprovados), opt-out, retenção/expurgo e caixa de conversas humana: Onda 3.
+
+## Onda 3 — Pedidos pelo WhatsApp e Central de atendimento
+- [ ] Montagem de pedidos (`place_order` com confirmação), carrinho na conversa.
+- [ ] Central de atendimento completa (caixa de conversas, resposta humana, assumir/devolver).
+- [ ] Modelos aprovados fora da janela de 24 h, opt-out, retenção e expurgo; resposta em áudio (síntese).
+- [ ] Agendamento do worker (cron/pg_net, se aprovado) e bateria adversarial ampliada.
 
 ## Decisões que dependem do proprietário
 1. **Modelo de número:** cada loja conecta o **próprio** número (Embedded Signup; o ORDENA vira Tech Provider da Meta)
@@ -101,20 +162,28 @@ assinatura **paralela** com preço versionado (R$ 99,90/mês inicial, editável 
 
 ## Credenciais e aprovações externas necessárias
 
-### Meta (WhatsApp Business Platform)
+### Meta (WhatsApp Business Platform) — checklist da Onda 2
 - [ ] Conta empresarial (Business Manager) da ORDENA **verificada**.
-- [ ] App da Meta (tipo Business) com o produto WhatsApp; **App ID** e **App Secret** (`META_APP_SECRET`, assina os webhooks).
-- [ ] **Verify token** do webhook (`META_VERIFY_TOKEN`, valor escolhido por nós) e URL do `nexa-whatsapp-webhook` cadastrada.
-- [ ] **Usuário do sistema** com token permanente e permissões `whatsapp_business_messaging` e `whatsapp_business_management`.
-- [ ] Para número por loja: cadastro como **Tech Provider**, **Embedded Signup** configurado e **App Review** com acesso avançado.
-- [ ] Por número: **WABA ID**, **Phone Number ID**, nome de exibição aprovado, forma de pagamento da Meta no WABA.
-- [ ] Modelos de mensagem aprovados (confirmação de pedido, status, recuperação).
+- [ ] App da Meta (tipo Business) com o produto WhatsApp; **App Secret** no secret `NEXA_WA_APP_SECRET` (assina os webhooks).
+- [ ] **Verify token** escolhido por nós (≥ 16 caracteres) no secret `NEXA_WA_VERIFY_TOKEN`; URL
+      `https://<projeto>.supabase.co/functions/v1/nexa-whatsapp-webhook` cadastrada com o campo `messages` assinado.
+- [ ] **Usuário do sistema** com token permanente (`whatsapp_business_messaging` e `whatsapp_business_management`). O token
+      fica **no Vault** do Supabase; a conta da loja guarda só o `token_secret_id` (nunca no código nem no frontend).
+- [ ] Por número: **WABA ID** e **Phone Number ID** gravados em `nexa_whatsapp_accounts`, status `connected`, nome de
+      exibição aprovado e forma de pagamento da Meta no WABA.
+- [ ] Para número por loja: **Tech Provider**, **Embedded Signup** e **App Review** com acesso avançado.
 - [ ] Números de **teste** da Meta para QA (nunca números reais de clientes).
+- [ ] Opcional: `NEXA_WA_GRAPH_VERSION` (padrão `v21.0`).
 
 ### Provedor de LLM
-- [ ] Chave de API em secret da Edge Function (Gemini já existe; outro provedor = nova chave).
-- [ ] Teto de gasto definido no painel do provedor e no ORDENA.
-- [ ] Contrato/termos de tratamento de dados e política de retenção do provedor aceitos.
+- [ ] `GEMINI_API_KEY` (ou `NEXA_AI_API_KEY`) e `NEXA_AI_MODEL` como secrets das Edge Functions; opcional
+      `NEXA_AI_MEDIA_MODEL` (áudio/foto) e `NEXA_AI_PROVIDER` (padrão `gemini`). Sem chave/modelo a IA não responde.
+- [ ] `NEXA_AI_PRICE_TABLE` (JSON, centavos por 1 milhão de tokens por modelo) para o custo estimado da GESTÃO NEXA.
+- [ ] Teto de gasto no painel do provedor; termos de tratamento de dados e retenção aceitos.
+
+### Interno
+- [ ] `NEXA_INTERNAL_SECRET` (≥ 24 caracteres, aleatório) — liga webhook → worker → envio. `APP_PUBLIC_URL` para o link do
+      cardápio nas respostas.
 
 ### Mercado Pago (pendências que já bloqueiam o billing atual)
 - [ ] Alinhar `MP_WEBHOOK_SECRET` com a aplicação dona do `MP_ACCESS_TOKEN` e validar um pagamento sandbox ponta a ponta.

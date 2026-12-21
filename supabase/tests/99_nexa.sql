@@ -18,9 +18,13 @@ begin
 end $$;
 
 -- 0. Aditiva, fechada e separada do plano principal -------------------------------------------------------
-select test.ok('10 tabelas nexa_* com RLS ligada',
+select test.ok('10 tabelas nexa_* da Onda 1 com RLS ligada (e todas as nexa_* com RLS)',
   (select count(*) = 10 and bool_and(relrowsecurity) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public' and c.relkind = 'r' and c.relname like 'nexa\_%'));
+    where n.nspname = 'public' and c.relkind = 'r'
+      and c.relname in ('nexa_master_admins', 'nexa_offer_versions', 'nexa_settings', 'nexa_subscriptions', 'nexa_checkouts',
+                        'nexa_tenant_settings', 'nexa_usage_months', 'nexa_whatsapp_accounts', 'nexa_audit_log', 'nexa_event_queue'))
+  and (select bool_and(relrowsecurity) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relkind = 'r' and c.relname like 'nexa\_%'));
 select test.ok('cliente não grava direto em nenhuma tabela nexa_*; visitante não lê',
   (select bool_and(not has_table_privilege('authenticated', c.oid, 'insert') and not has_table_privilege('authenticated', c.oid, 'update')
                    and not has_table_privilege('authenticated', c.oid, 'delete') and not has_table_privilege('anon', c.oid, 'select'))

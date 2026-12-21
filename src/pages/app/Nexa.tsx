@@ -6,8 +6,8 @@ import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
 import { date, money } from '@/lib/format'
 import {
-  NEXA_STATE, NEXA_TONE, nexaActions, nexaHiddenForRole, nexaStateText, normalizePhone, usageMeter, WHATSAPP_STATUS,
-  type NexaOverview, type NexaSettings,
+  NEXA_STATE, NEXA_TONE, nexaActions, nexaChannelRows, nexaHiddenForRole, nexaStateText, normalizePhone, usageMeter, WHATSAPP_STATUS,
+  type NexaChannelOverview, type NexaOverview, type NexaSettings,
 } from '@/lib/nexa'
 import { Alert, Badge, Button, Card, confirmAction, Field, Input, LoadError, Modal, PageHeader, PageSkeleton, Select, Switch, Textarea, useToast } from '@/components/ui'
 import { useAction } from '@/components/gates'
@@ -126,12 +126,16 @@ function Inner() {
         <Card title="O que já está pronto">
           <ul className="list-disc space-y-1 pl-5 text-sm text-stone-700">
             <li>Contratação, pagamento, renovação e cancelamento do NEXA.</li>
-            <li>Configuração inicial do atendente.</li>
-            <li>Pedido de conexão assistida do número da loja.</li>
+            <li>Configuração inicial do atendente e pedido de conexão assistida do número.</li>
+            <li>Atendimento automático preparado para o WhatsApp oficial: entende texto, áudio e foto e responde só com o cardápio, os horários e o status de pedido reais da loja.</li>
+            <li>Passa para uma pessoa da equipe quando o cliente pede ou quando o assunto é pagamento.</li>
           </ul>
-          <p className="mt-2 text-xs text-stone-500">As respostas automáticas no WhatsApp entram depois que a conexão do seu número estiver validada com a Meta.</p>
+          <p className="mt-2 text-xs text-stone-500">As respostas automáticas começam depois que a conexão do seu número estiver validada com a Meta.</p>
+          <p className="mt-2 text-xs text-stone-500"><span className="font-medium text-stone-700">Próxima etapa:</span> montagem de pedidos pelo WhatsApp e a Central de atendimento completa.</p>
         </Card>
       </div>
+
+      <ChannelCard tenantId={tid} />
 
       {d.can_manage ? <SettingsCard ov={d} reload={ov.reload} /> : (
         <Card title="Configuração inicial"><p className="text-sm text-stone-500">Somente quem tem permissão para configurar o NEXA altera o atendente.</p></Card>
@@ -191,6 +195,37 @@ function WhatsAppCard({ ov, reload }: { ov: NexaOverview; reload: () => void }) 
       ) : (
         <p className="mt-3 text-xs text-stone-500">{ov.has_access ? 'Somente quem configura o NEXA pede a conexão.' : 'Disponível depois da contratação confirmada.'}</p>
       )}
+    </Card>
+  )
+}
+
+/** Indicadores reais do canal (conexão e consumo do mês por tipo de mensagem). Falha aqui não derruba a página. */
+function ChannelCard({ tenantId }: { tenantId: string }) {
+  const ch = useData<NexaChannelOverview>(() => supabase.rpc('nexa_channel_overview', { p_tenant: tenantId }), [tenantId])
+  if (ch.error && !ch.data) return <Card title="Atendimento no WhatsApp"><LoadError message={ch.error} onRetry={ch.reload} /></Card>
+  if (!ch.data) return <Card title="Atendimento no WhatsApp"><p className="text-sm text-stone-500">Carregando indicadores…</p></Card>
+  const c = ch.data
+  const rows = nexaChannelRows(c)
+  const ws = c.connection ? WHATSAPP_STATUS[c.connection.status] ?? { label: c.connection.status, tone: 'stone' } : null
+  return (
+    <Card title="Atendimento no WhatsApp" actions={<Badge tone={ws?.tone ?? 'stone'}>{ws?.label ?? 'Não conectado'}</Badge>}>
+      <dl className="grid gap-3 text-sm sm:grid-cols-3">
+        <div><dt className="text-stone-500">Conversas com o atendente</dt><dd className="tabular text-lg font-semibold">{c.conversations.ai_active}</dd></div>
+        <div><dt className="text-stone-500">Com a equipe</dt><dd className="tabular text-lg font-semibold">{c.conversations.human_active}</dd></div>
+        <div><dt className="text-stone-500">Pedidos de atendimento humano abertos</dt><dd className="tabular text-lg font-semibold">{c.conversations.open_handoffs}</dd></div>
+      </dl>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Uso da IA no mês</h3>
+          <ul className="mt-1 space-y-1 text-sm">{rows.usage.map((r) => <li key={r.key} className="flex justify-between"><span>{r.label}</span><span className="tabular">{r.value.toLocaleString('pt-BR')}</span></li>)}</ul>
+        </div>
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Mensagens no mês</h3>
+          <ul className="mt-1 space-y-1 text-sm">{rows.messages.map((r) => <li key={r.key} className="flex justify-between"><span>{r.label}</span><span className="tabular">{r.value.toLocaleString('pt-BR')}</span></li>)}</ul>
+        </div>
+      </div>
+      {c.connection?.last_inbound_at && <p className="mt-3 text-xs text-stone-500">Última mensagem de cliente: {date(c.connection.last_inbound_at)}</p>}
+      {rows.empty && <p className="mt-3 text-xs text-stone-500">Ainda não há atendimentos neste mês. Os números aparecem aqui assim que os clientes começarem a conversar com o atendente.</p>}
     </Card>
   )
 }
