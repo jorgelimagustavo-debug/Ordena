@@ -1644,7 +1644,7 @@ Publicação dos e-mails, 18/12/2026:
      - Nenhum dado de teste foi gravado em produção.
   6. **Retratos:** `ordena-backups/post-cozinha-migracao.json` e um retrato final depois do deploy (`post-cozinha-final.json`), idêntico ao pós-migração.
 
-## Redesign do Início e barra lateral em 3 grupos (branch `feat/redesign-inicio`), 21/12/2026 — no branch, não publicado
+## Redesign do Início e barra lateral em 3 grupos (branch `feat/redesign-inicio`), 21/12/2026 — publicado em 21/12/2026
 - **Escopo:** Início novo, com a mesma linguagem nos dois tamanhos.
   - Celular: operação. Ações rápidas, "Aguardando confirmação" em destaque, Pedidos, Vendas, Recebido e Em preparo,
     empty state com "Compartilhar loja pública", gráfico de 7 dias e barra de baixo Início, Pedidos, Cozinha, Menu.
@@ -1669,4 +1669,17 @@ Publicação dos e-mails, 18/12/2026:
   pulados); nav 174/174; ui 70/70; insight 43/43; payables 55/55; staff 49/49; orders 48/48; tables 52/52; cozinha
   47/47; owner 38/39 (conhecida); comandas para no "Histórico com filtros", igual ao `main`. Detalhes em
   `docs/REDESIGN.md`.
-- **Situação:** pronto para merge, aguardando aprovação; push só do branch, sem merge no `main` e sem deploy.
+- **Publicação (21/12/2026, aprovada), seguindo o mesmo ritual das fases anteriores:**
+  1. **Antes:**
+     - o retrato do banco ficou igual ao retrato final da fase 4 das Comandas (`ordena-backups/pre-redesign-baseline.json`);
+     - backup `pre-redesign-5916390.bundle` verificado;
+     - na Vercel só existem `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (PostHog e n8n desligados).
+  2. **Banco:** nenhuma migração (continuam 46, a última é a 0046).
+  3. **Git e deploy:** fast-forward do `main` e do `fase-h-wip` para `439529b`. Deploy de produção `dpl_9QND9S7F4oWTq5WWwsmeQhUFaasN` READY em www.ordenaapp.com.br.
+  4. **Checagens em produção, só leitura:**
+     - **Bundle:** 114 arquivos (eram 110; os novos são pedaços do Início), sem SHAs, nomes de testes, `ordena.test`, `service_role` ou chaves. `posthog` 2, `i.posthog.com` 2 e `sb_secret` 1, iguais à versão anterior (código desligado, sem chave). O n8nBridge continua com 32 bytes. O Início novo está no pedaço `Dashboard-*.js`, e os 3 grupos da barra lateral no `index-*.js`.
+     - **Navegação** (computador e celular): páginas públicas, `/morge`, `/app`, `/app/pedidos`, `/app/mesas` e `/app/cozinha`, com 0 erros de JavaScript. Só `ordenaapp.com.br` e o Supabase recebem requisições; a "ponte" só carrega o arquivo vazio.
+     - **Início logado com o bundle publicado:** o mock do Início rodou contra `ordenaapp.com.br`, com o Supabase todo simulado no navegador (nenhuma chamada ao projeto real e nenhum login real): 42/42, sem erros de JavaScript e sem domínio externo.
+     - Nenhum dado de teste foi gravado em produção.
+  5. **O que não mudou:** morge (loja, configurações, produtos, pedidos, membros, arquivos e permissões), `teste-basic-d2b941`, planos, versões, preços e direitos, o ORDENA Insight, as permissões da morgr (71) e o papel Garçom (só na morgr, 0 membros). Estrutura, funções, pedidos, Financeiro e comandas com os mesmos hashes.
+  6. **Retratos:** `ordena-backups/pre-redesign-baseline.json` e `post-redesign-final.json`, idênticos.

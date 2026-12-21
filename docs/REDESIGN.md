@@ -117,4 +117,15 @@ atualizados no mesmo commit (`e2e-nav`, `tests/e2e/nav.spec.ts`, `e2e-comandas`,
   - Na primeira rodada, o Playwright teve 3 falhas "fetch failed" porque o servidor local de convites não subiu (erro
     no roteiro de teste). Com o servidor no ar, deu 42 ok.
   - Limpeza do QA local: 0 lojas e 0 contas restantes.
-- Situação: pronto para merge, aguardando aprovação. Nenhum deploy feito.
+- Situação: publicado.
+
+## Publicação (21/12/2026)
+
+- Merge por fast-forward do `main` (e do `fase-h-wip`) para `439529b`. Deploy de produção
+  `dpl_9QND9S7F4oWTq5WWwsmeQhUFaasN` READY em www.ordenaapp.com.br. Nenhuma migração.
+- Antes e depois: retrato do banco idêntico (morge, `teste-basic-d2b941`, planos, preços, ORDENA Insight, papel Garçom,
+  pedidos, Financeiro e comandas); backup `pre-redesign-5916390.bundle`; Vercel só com as variáveis do Supabase
+  (PostHog e n8n desligados).
+- Produção, só leitura: bundle sem segredos nem rastros de teste; navegação pública e `/app`, `/app/pedidos`,
+  `/app/mesas` e `/app/cozinha` sem erros de JavaScript; mock do Início contra o bundle publicado 42/42 (Supabase
+  simulado, sem chamada ao projeto real). Nenhum dado de teste gravado.
