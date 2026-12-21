@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 2026-12-20.
+Última atualização: 2026-12-21.
 
 Homologação: Supabase **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1, free) — separado do protótipo "Projeto 02".
 Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), conectado a `jorgelimagustavo-debug/Ordena` (deploy automático a cada push em `main`). Produção: https://ordenaapp.com.br (domínio próprio; `www` redireciona com 308 para o domínio sem www; https://ordena-eosin.vercel.app continua respondendo). Prévias protegidas por login Vercel.
@@ -1703,7 +1703,7 @@ Publicação dos e-mails, 18/12/2026:
      - Nenhum dado de teste foi gravado em produção.
   5. **O que não mudou:** morge, `teste-basic-d2b941`, planos, versões, preços e direitos, ORDENA Insight, permissões da morgr (71) e o papel Garçom (só na morgr, 0 membros). O retrato depois do deploy tem a mesma assinatura (`post-fuso-final.json`).
 
-## Entregador e Financeiro no fuso da loja (branch `fix/fuso-entregador-financeiro`), 21/12/2026 — no branch, não publicado
+## Entregador e Financeiro no fuso da loja (branch `fix/fuso-entregador-financeiro`), 21/12/2026 — publicado em 21/12/2026
 - **Problema (os dois pontos que ficaram de fora da correção do Histórico):**
   - **Entregador:** em "Minhas rotas", o grupo "Rotas de hoje encerradas" comparava as datas com `sameLocalDay`, ou seja, pelo dia do aparelho. O servidor (`courier_my_deliveries`) não filtra por dia: devolve as entregas ativas e as dos últimos 2 dias, e quem decide "hoje" é a tela. Com o aparelho fora do fuso da loja, uma rota fechada às 20h de Brasília (23h UTC) sumia de "hoje" às 22h de Brasília num aparelho em UTC, porque lá já era o dia seguinte.
   - **Financeiro:** o período padrão (início do mês até hoje) misturava `new Date(ano, mês, 1)` (relógio do aparelho) com `isoDate` (`toISOString`, em UTC). Já o servidor (`financial_summary`) compara `created_at at time zone tenants.timezone`. Num aparelho em UTC, depois das 21h de Brasília o "até" virava o dia seguinte; em 31/12 às 22h de Brasília, o "de" e o "até" iam para 1º de janeiro e o mês aparecia vazio. A data sugerida para um lançamento novo também podia sair com o dia seguinte.
@@ -1718,3 +1718,12 @@ Publicação dos e-mails, 18/12/2026:
   - **Limite do E2E:** o `e2e-routes` também passa no `main` (53/53), porque fecha a rota e confere na mesma hora: o defeito só aparece quando o fechamento e a consulta ficam em lados opostos da meia-noite do aparelho. Esse caso é coberto pelos testes unitários, não pelo E2E.
 - **Achados fora do escopo (não corrigidos):** `src/pages/app/Dispatch.tsx:40` (`startOfToday` com `setHours(0)` do aparelho em "Concluídas hoje" e no resumo da Central de Despacho) e `src/pages/app/Reports.tsx:28-29` (período padrão com `isoDate`, em UTC) têm o mesmo tipo de problema.
 - **Não mudou:** banco, migrações (continuam 46), permissões, planos, preços, morge, `teste-basic-d2b941`, ORDENA Insight, PostHog e n8n (desligados).
+- **Publicação (20/12/2026 23h45, horário de Brasília, aprovada):**
+  1. **Antes:** retrato do banco com a assinatura `62d30a5…`, a mesma da publicação anterior (`ordena-backups/pre-fuso2-baseline.json`); backup `pre-fuso2-00f94c8.bundle` verificado; na Vercel só existem `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (PostHog e n8n desligados).
+  2. **Banco:** nenhuma migração (continuam 46, a última é a 0046).
+  3. **Git e deploy:** fast-forward do `main` e do `fase-h-wip` para `a516aa9`. Deploy de produção `dpl_EVvb3nJRMkdR7MNzwY4ewBrXYq8k` READY em www.ordenaapp.com.br.
+  4. **Checagens em produção, só leitura:**
+     - **Bundle:** 114 arquivos, sem SHAs, nomes de testes, `ordena.test`, `service_role` ou chaves; `posthog` 2, `i.posthog.com` 2 e `sb_secret` 1, iguais à versão anterior; n8nBridge com 32 bytes. Os pedaços `CourierPanel-*.js` e `Financial-*.js` leem `tenants.timezone`, com `America/Sao_Paulo` quando o fuso não vem.
+     - **Navegação** (computador e celular): páginas públicas, `/morge`, `/app`, `/app/financeiro`, `/app/minhas-entregas` e `/app/entregas`, com 0 erros de JavaScript. Só `ordenaapp.com.br` e o Supabase recebem requisições. Sem login, as telas do app levam à entrada: a checagem cobre o carregamento do código publicado; o comportamento logado foi validado nos testes locais.
+     - Nenhum dado de teste foi gravado em produção.
+  5. **O que não mudou:** morge, `teste-basic-d2b941`, planos, versões, preços e direitos, ORDENA Insight, permissões da morgr (71) e o papel Garçom (só na morgr, 0 membros). O retrato depois do deploy tem a mesma assinatura (`post-fuso2-final.json`).
