@@ -97,11 +97,23 @@ describe('ORDENA Comandas: linha do tempo e histórico', () => {
     expect(e('closed', { total: 36, payment_method: 'card' })).toBe('Conta fechada · R$ 36.00')
     expect(e('cancelled')).toBe('Comanda cancelada (sem pedidos)')
   })
-  it('período em datas locais', () => {
-    const d = new Date(2026, 11, 19, 23, 30)
-    expect(historyRange('today', d)).toEqual({ from: '2026-12-19', to: '2026-12-19' })
-    expect(historyRange('7d', d)).toEqual({ from: '2026-12-13', to: '2026-12-19' })
-    expect(historyRange('30d', new Date(2027, 0, 5))).toEqual({ from: '2026-12-07', to: '2027-01-05' })
+  it('período em datas no fuso da loja', () => {
+    const sp = 'America/Sao_Paulo'
+    const d = Date.UTC(2026, 11, 19, 15, 0) // 12h em Brasília
+    expect(historyRange('today', sp, d)).toEqual({ from: '2026-12-19', to: '2026-12-19' })
+    expect(historyRange('7d', sp, d)).toEqual({ from: '2026-12-13', to: '2026-12-19' })
+    expect(historyRange('30d', sp, Date.UTC(2027, 0, 5, 15))).toEqual({ from: '2026-12-07', to: '2027-01-05' })
+  })
+  it('virada do dia: 22h em Brasília (01h UTC do dia seguinte) continua sendo "hoje" da loja', () => {
+    const sp = 'America/Sao_Paulo'
+    const late = Date.UTC(2026, 11, 22, 1, 0) // 21/12 22:00 em Brasília
+    expect(historyRange('today', sp, late)).toEqual({ from: '2026-12-21', to: '2026-12-21' })
+    expect(historyRange('7d', sp, late)).toEqual({ from: '2026-12-15', to: '2026-12-21' })
+    expect(historyRange('today', sp, Date.UTC(2026, 11, 22, 2, 59))).toEqual({ from: '2026-12-21', to: '2026-12-21' }) // 23:59
+    expect(historyRange('today', sp, Date.UTC(2026, 11, 22, 3, 0))).toEqual({ from: '2026-12-22', to: '2026-12-22' }) // 00:00
+    expect(historyRange('today', 'UTC', late)).toEqual({ from: '2026-12-22', to: '2026-12-22' })
+    // virada de mês e de ano no fuso da loja
+    expect(historyRange('30d', sp, Date.UTC(2027, 0, 1, 2, 0))).toEqual({ from: '2026-12-02', to: '2026-12-31' })
   })
   it('totais: só as encerradas somam', () => {
     const r = (status: HistoryRow['status'], total: number) => ({ status, total } as HistoryRow)

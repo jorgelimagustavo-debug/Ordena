@@ -1683,3 +1683,14 @@ Publicação dos e-mails, 18/12/2026:
      - Nenhum dado de teste foi gravado em produção.
   5. **O que não mudou:** morge (loja, configurações, produtos, pedidos, membros, arquivos e permissões), `teste-basic-d2b941`, planos, versões, preços e direitos, o ORDENA Insight, as permissões da morgr (71) e o papel Garçom (só na morgr, 0 membros). Estrutura, funções, pedidos, Financeiro e comandas com os mesmos hashes.
   6. **Retratos:** `ordena-backups/pre-redesign-baseline.json` e `post-redesign-final.json`, idênticos.
+
+## Comandas: filtro "hoje" do Histórico no fuso da loja (branch `fix/comandas-fuso-historico`), 20/12/2026 — no branch, não publicado
+- **Problema:** em "Comandas e mesas › Histórico", o período (Hoje, 7 ou 30 dias) era calculado com o relógio do aparelho (`historyRange` usava `getFullYear/getMonth/getDate`). O servidor (`service_history`) compara as datas no fuso da loja (`opened_at at time zone tenants.timezone`). Com o aparelho em UTC, depois das 21h de Brasília "hoje" virava o dia seguinte e o histórico do dia aparecia vazio. Era a falha do `e2e-comandas` em "Histórico com filtros", que também acontecia no `main`.
+- **Correção (só no app):** `historyRange(period, timeZone, now)` passa a usar `todayIn`/`addDays`, os helpers de fuso que o Resumo do dia já usa (`src/lib/shiftReport.ts`). A tela lê `tenants.timezone`, que qualquer membro da loja já pode ler pela política atual, e usa `America/Sao_Paulo` quando o fuso não vem, o mesmo padrão do servidor. Nada muda no banco, nas migrações, nas permissões, nos planos ou nos preços, nem em morge, `teste-basic-d2b941`, ORDENA Insight, PostHog e n8n.
+- **Testes (local):**
+  - typecheck (app, E2E e Storybook) limpo; ESLint com 0 erros e 39 avisos;
+  - vitest 591/591, com o processo em UTC e em `America/Sao_Paulo`. Teste novo para a virada do dia: 22h em Brasília (01h UTC) continua "hoje" da loja, 23h59 também, 00h já é o dia seguinte, e a virada de mês e de ano funciona;
+  - `e2e-comandas` com o banco local, às 22h44 de Brasília: no `main` para em "Histórico com filtros" (38 passos ok); no branch, **54/54**, até o fim;
+  - `e2e-tables` 52/52 no branch.
+- **Observação, fora do escopo:** `src/lib/courierRoute.ts:189` (rotas "de hoje" do entregador) e `src/pages/app/Financial.tsx:25` (início do mês no Financeiro) também usam a data do aparelho. Vale revisar numa próxima correção.
+- **Situação:** push só do branch; sem merge no `main` e sem deploy até aprovação.

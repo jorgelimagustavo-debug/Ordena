@@ -3,6 +3,7 @@
 import { billEventText } from './tableBill'
 import { transferEventText } from './tableTransfer'
 import { kitchenEventText } from './kitchenTicket'
+import { addDays, todayIn } from './shiftReport'
 
 export interface BoardSession { id: string; opened_at: string; guests: number | null; rounds: number; total: number
   pending: number; ready: number; last_round_at: string | null
@@ -212,12 +213,13 @@ export interface HistoryRow { id: string; status: 'open' | 'closed' | 'cancelled
   customer_name: string | null; guests: number | null; responsible: string | null; opened_at: string; closed_at: string | null
   payment_method: string | null; rounds: number; total: number }
 
-/** Período do histórico em datas locais (AAAA-MM-DD): hoje, 7 ou 30 dias. */
+/** Período do histórico em datas (AAAA-MM-DD) no fuso da loja: hoje, 7 ou 30 dias. O servidor (service_history)
+ *  compara as datas também no fuso da loja; usar o relógio do navegador trocava o dia depois das 21h de Brasília
+ *  quando o aparelho estava em UTC. */
 export type HistoryPeriod = 'today' | '7d' | '30d'
-export function historyRange(period: HistoryPeriod, today: Date): { from: string; to: string } {
-  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (period === 'today' ? 0 : period === '7d' ? 6 : 29))
-  return { from: iso(start), to: iso(today) }
+export function historyRange(period: HistoryPeriod, timeZone: string, now: number | Date = Date.now()): { from: string; to: string } {
+  const to = todayIn(timeZone, typeof now === 'number' ? now : now.getTime())
+  return { from: addDays(to, period === 'today' ? 0 : period === '7d' ? -6 : -29), to }
 }
 
 /** Resumo do histórico filtrado: quantas encerradas e quanto somaram. */

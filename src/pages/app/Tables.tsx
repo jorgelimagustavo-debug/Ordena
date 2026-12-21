@@ -28,7 +28,6 @@ interface StaffMember { id: string; name: string; role: string; base_role: strin
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const dayTime = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 const clockNow = () => Date.now()
-const today = () => new Date()
 const STATE_CARD = { free: 'border-line bg-white', open: 'border-brand-300 bg-brand-50/40', ready: 'border-success-400 bg-success-50' }
 const FREE_CARD: Record<string, string> = { reserved: 'border-info-300 bg-info-50/60', cleaning: 'border-warning-300 bg-warning-50/60' }
 type View = 'overview' | 'tabs' | 'tables' | 'reservations' | 'history'
@@ -594,7 +593,10 @@ function HistoryView({ staff, tick, onOpen }: { staff: StaffMember[]; tick: numb
   const [term, setTerm] = useState('')
   const [search, setSearch] = useState('')
   useEffect(() => { const h = setTimeout(() => setSearch(term), 300); return () => clearTimeout(h) }, [term])
-  const range = useMemo(() => historyRange(period, today()), [period])
+  // "Hoje" no fuso da loja (o mesmo que o servidor usa), não no do aparelho.
+  const tzq = useData<{ timezone: string | null }>(() => supabase.from('tenants').select('timezone').eq('id', tid).single(), [tid])
+  const tz = tzq.data?.timezone || 'America/Sao_Paulo'
+  const range = useMemo(() => historyRange(period, tz), [period, tz])
   const list = useData<HistoryRow[]>(() => supabase.rpc('service_history', { p_tenant: tid, p_from: range.from, p_to: range.to, p_kind: kind || null,
     p_status: status || null, p_responsible: responsible || null, p_search: search.trim() || null, p_limit: 200 }), [tid, range.from, range.to, kind, status, responsible, search])
   const reload = list.reload
