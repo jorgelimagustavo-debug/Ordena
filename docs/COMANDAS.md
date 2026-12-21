@@ -18,7 +18,7 @@ Tela: **Operação › Comandas e mesas** (`/app/<loja>/mesas`, mesma rota de an
 | 1.5 Reservas de Mesa | Reserva por dia e horário no fuso da loja, horários e mesas livres, mesa automática ou escolhida, trava de conflito, Sentar (vira comanda), não veio, cancelar, link wa.me opcional | **Publicada em 20/12/2026** (migração 0043) |
 | 2. Conta e pagamento | Pagamentos parciais e com várias formas, divisão de conta, desconto, taxa de serviço (desligada por padrão, configurável por loja), pré-conta e comprovante, receita no Financeiro por pagamento | **Publicada em 20/12/2026** (migração 0044) |
 | 3. Itens e transferências | Transferir itens entre comandas, remover/editar itens com motivo, tudo na linha do tempo | **Publicada em 20/12/2026** (migração 0045) |
-| 4. Cozinha e impressão | "Entregue ao cliente" por rodada, impressão só dos itens novos (80 mm / 58 mm), ticket com mesa/comanda, rodada e responsável | **Pronta no branch `feat/comandas-cozinha`**, aguardando aprovação (migração 0046) |
+| 4. Cozinha e impressão | "Entregue ao cliente" por rodada, impressão só dos itens novos (80 mm / 58 mm), ticket com mesa/comanda, rodada e responsável | **Publicada em 21/12/2026** (migração 0046) |
 
 Decisões aprovadas pelo proprietário (19/12/2026):
 1. Receita no Financeiro ligada a cada pagamento da conta, sem duplicar a rodada; delivery e balcão inalterados (fase 2). Na fase 1 continua a regra atual: cada rodada paga vira uma receita.

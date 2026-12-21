@@ -1602,7 +1602,7 @@ Publicação dos e-mails, 18/12/2026:
      - Nenhum dado de teste foi gravado em produção.
   6. **Retratos:** `ordena-backups/post-transferencias-migracao.json` e um retrato final depois do deploy, idêntico ao pós-migração.
 
-## ORDENA Comandas — fase 4: cozinha e impressão (branch `feat/comandas-cozinha`), 21/12/2026 — pronta no branch, não publicada
+## ORDENA Comandas — fase 4: cozinha e impressão (branch `feat/comandas-cozinha`), 21/12/2026 — publicada em 21/12/2026
 - **Escopo:** "Entregue ao cliente" por rodada, impressão da cozinha só com os itens novos (80 mm e 58 mm), ticket com mesa/comanda, rodada e responsável, e reimpressão registrada. Detalhes em `docs/COMANDAS.md`.
 - **Banco:** migração 0046 (`20261226010000_ordena_0046_kitchen_print.sql`), exclusivamente aditiva, com RLS estrito por loja e sem extensões novas. Sem mudança em planos, preços, permissões, ORDENA Insight, PostHog ou n8n. O Garçom acompanha e marca entrega conforme a permissão, sem Financeiro e sem contato de clientes.
 - **Telas:** `pages/app/KitchenPrint.tsx`, `Tables.tsx`, `src/lib/kitchenTicket.ts`, `tables.ts` e `printing.ts`. Nenhum arquivo de despacho foi alterado.
@@ -1619,4 +1619,27 @@ Publicação dos e-mails, 18/12/2026:
   - Contas a pagar: 54/55, mesma falha intermitente;
   - Comandas: para no mesmo "Histórico com filtros". O filtro "hoje" usa a data UTC do navegador, e depois das 21h de Brasília o dia já virou;
   - assistente: 27/29 no `main` (a prévia do link depende da Vercel; "sem forma de pagamento").
-- **Situação:** pronta no branch `feat/comandas-cozinha`, sem merge no `main`, sem migração em produção e sem deploy, aguardando aprovação.
+- **Publicação (21/12/2026, aprovada), seguindo o mesmo ritual das fases anteriores:**
+  1. **Antes:**
+     - o retrato do banco ficou igual ao retrato final da fase 3 (`ordena-backups/pre-cozinha-baseline.json`, idêntico a `post-transferencias-final.json`);
+     - backup `pre-cozinha-a8d5799.bundle` verificado;
+     - na Vercel só existem `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (PostHog e n8n desligados).
+  2. **Migração:** 0046 aplicada com o arquivo exato do commit `9f2180f` (md5 `8b75783c…`; versão `20261221004108`, 46 migrações).
+     - As 7 funções novas: 6 têm o mesmo hash md5 do banco local do `test:db` (ALL OK, 1576). A sétima, `private.kitchen_print_since`, guarda o momento da aplicação (21/12/2026 00:41 UTC), então o hash difere de propósito: rodadas lançadas antes disso não contam como "novas".
+     - As outras 295 funções ficaram idênticas (`9085a43…`, o mesmo hash de antes). Funções 295→302.
+     - Fora da tabela nova, políticas (134), índices (232), colunas (717) e gatilhos (118) ficaram idênticos. Entraram 1 política, 4 índices, 6 colunas e os 2 gatilhos novos em `orders`. RLS em 69 tabelas, nenhuma sem RLS. O check de eventos só ganhou `round_served` e `kitchen_printed`. Nenhuma extensão nova (6).
+     - Privilégios: `kitchen_print_rounds` e `round_service_state` sem `anon` e com `authenticated`; as 5 privadas sem `anon` e sem `authenticated`. `table_round_prints`: só SELECT para `authenticated` (por `tables.view`), nada para `anon`, e começa vazia.
+     - Pedidos, comandas, Financeiro e eventos com o mesmo hash de antes (nenhum dado alterado).
+  3. **O que não mudou:**
+     - morge (loja, configurações, produtos, pedidos, membros, entregadores, arquivos e permissões);
+     - `teste-basic-d2b941`;
+     - planos, versões, preços e direitos;
+     - permissões da morgr (71) e papel Garçom só na morgr, com 0 membros;
+     - o ORDENA Insight continua liberado em todos os planos (nenhum arquivo dele mudou; direitos inalterados).
+  4. **Git e deploy:** fast-forward do `main` e do `fase-h-wip` para `9f2180f`. Deploy de produção `dpl_9gwdGzUJnMoTz9aDFssTz5n5qQqT` READY em www.ordenaapp.com.br.
+  5. **Checagens em produção, só leitura:**
+     - **Bundle:** 110 arquivos, sem SHAs, nomes de testes, `ordena.test`, `service_role` ou chaves. `posthog` 2, `i.posthog.com` 2 e `sb_secret` 1, iguais à versão anterior (código desligado, sem chave). O n8nBridge continua com 32 bytes. A tela nova está no pedaço `Tables-*.js`.
+     - **Navegação** (computador e celular): páginas públicas, `/morge`, `/app/mesas` e `/app/cozinha`, com 0 erros de JavaScript. Só `ordenaapp.com.br` e o Supabase recebem requisições; a "ponte" só carrega o arquivo vazio.
+     - **Acesso anônimo:** `kitchen_print_rounds`, `round_service_state` e `serve_table_round` respondem 401/42501; as 5 privadas nem são expostas (404). Ler `table_round_prints` ou `table_session_events` dá 401/42501.
+     - Nenhum dado de teste foi gravado em produção.
+  6. **Retratos:** `ordena-backups/post-cozinha-migracao.json` e um retrato final depois do deploy (`post-cozinha-final.json`), idêntico ao pós-migração.
