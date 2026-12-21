@@ -48,7 +48,9 @@ if ((must(await owner.from('dining_tables').select('id').eq('tenant_id', TID), '
 must(await owner.from('tenant_settings').update({ min_order_value: 0, payment_methods: ['pix', 'cash'], is_open_override: null }).eq('tenant_id', TID).select(), 'configurações')
 const cat = must(await owner.from('categories').insert({ tenant_id: TID, name: 'Cozinha QA' }).select().single(), 'categoria')
 const prod = async (name, price) => must(await owner.from('products').insert({ tenant_id: TID, category_id: cat.id, name, price, is_active: true }).select().single(), name)
-const burger = await prod('Burger QA Cozinha', 32), suco = await prod('Suco QA Cozinha', 9), fritas = await prod('Fritas QA Cozinha', 18)
+const burger = await prod('Burger QA Cozinha', 32)
+await prod('Suco QA Cozinha', 9) // usado pelo nome nas rodadas
+const fritas = await prod('Fritas QA Cozinha', 18)
 const tables = must(await owner.from('dining_tables').insert([1, 2].map((n) => ({ tenant_id: TID, label: `Mesa ${n}`, sort_order: n, capacity: 4 }))).select('id, label'), 'mesas')
 const T = Object.fromEntries(tables.map((x) => [x.label, x.id]))
 const fin0 = (must(await owner.from('financial_transactions').select('id').eq('tenant_id', TID), 'financeiro')).length
