@@ -50,6 +50,17 @@ export const addDays = (date: string, n: number) => {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
 }
 
+/** Últimos `days` dias até hoje (inclusive), em datas 'YYYY-MM-DD' no fuso da loja. */
+export function lastDays(days: number, timeZone: string, now = Date.now()): { from: string; to: string } {
+  const to = todayIn(timeZone, now); return { from: addDays(to, -(days - 1)), to }
+}
+
+/** Instantes (ISO, UTC) da meia-noite de hoje à meia-noite de amanhã no fuso da loja. */
+export function storeTodayRange(timeZone: string, now = Date.now()): { from: string; to: string } {
+  const day = todayIn(timeZone, now)
+  return { from: new Date(zonedToUtc(day, '00:00', timeZone)).toISOString(), to: new Date(zonedToUtc(addDays(day, 1), '00:00', timeZone)).toISOString() }
+}
+
 export const validTime = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s)
 
 /** Janela [de, até) do dia inteiro ou do turno. Turno que termina "antes" de começar vira a madrugada do dia seguinte. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, monthToDate, shiftReportHtml, shiftWindow, summarize, todayIn, tzOffsetMs, validTime, zonedToUtc, type ShiftOrder } from './shiftReport'
+import { addDays, lastDays, monthToDate, storeTodayRange, shiftReportHtml, shiftWindow, summarize, todayIn, tzOffsetMs, validTime, zonedToUtc, type ShiftOrder } from './shiftReport'
 
 const SP = 'America/Sao_Paulo'
 
@@ -124,5 +124,39 @@ describe('monthToDate (período padrão do Financeiro)', () => {
   })
   it('dia 1º no fuso da loja', () => {
     expect(monthToDate(sp, Date.UTC(2026, 10, 1, 3, 30))).toEqual({ from: '2026-11-01', to: '2026-11-01' })
+  })
+})
+
+describe('lastDays (período padrão dos Relatórios)', () => {
+  const sp = 'America/Sao_Paulo'
+  it('últimos 30 dias até hoje no fuso da loja', () => {
+    expect(lastDays(30, sp, Date.UTC(2026, 11, 20, 15))).toEqual({ from: '2026-11-21', to: '2026-12-20' })
+  })
+  it('virada do dia às 22h em Brasília (01h UTC): o "até" continua o dia da loja', () => {
+    expect(lastDays(30, sp, Date.UTC(2026, 11, 21, 1))).toEqual({ from: '2026-11-21', to: '2026-12-20' })
+    expect(lastDays(30, 'UTC', Date.UTC(2026, 11, 21, 1))).toEqual({ from: '2026-11-22', to: '2026-12-21' })
+  })
+  it('virada do ano: 31/12 22h em Brasília ainda é 31/12; meia-noite já é 2027', () => {
+    expect(lastDays(30, sp, Date.UTC(2027, 0, 1, 1))).toEqual({ from: '2026-12-02', to: '2026-12-31' })
+    expect(lastDays(30, sp, Date.UTC(2027, 0, 1, 3))).toEqual({ from: '2026-12-03', to: '2027-01-01' })
+  })
+  it('1 dia é só hoje', () => {
+    expect(lastDays(1, sp, Date.UTC(2026, 2, 1, 2))).toEqual({ from: '2026-02-28', to: '2026-02-28' })
+  })
+})
+
+describe('storeTodayRange (Concluídas hoje e resumo do Despacho)', () => {
+  const sp = 'America/Sao_Paulo'
+  it('meia-noite a meia-noite de Brasília, em UTC', () => {
+    expect(storeTodayRange(sp, Date.UTC(2026, 11, 20, 15))).toEqual({ from: '2026-12-20T03:00:00.000Z', to: '2026-12-21T03:00:00.000Z' })
+  })
+  it('virada do dia: às 22h em Brasília (01h UTC) ainda é o dia da loja', () => {
+    expect(storeTodayRange(sp, Date.UTC(2026, 11, 21, 1))).toEqual({ from: '2026-12-20T03:00:00.000Z', to: '2026-12-21T03:00:00.000Z' })
+    // no relógio UTC seria outro dia, e as saídas das 20h de Brasília ficariam de fora
+    expect(storeTodayRange('UTC', Date.UTC(2026, 11, 21, 1)).from).toBe('2026-12-21T00:00:00.000Z')
+  })
+  it('virada de mês e ano', () => {
+    expect(storeTodayRange(sp, Date.UTC(2027, 0, 1, 2, 59))).toEqual({ from: '2026-12-31T03:00:00.000Z', to: '2027-01-01T03:00:00.000Z' })
+    expect(storeTodayRange(sp, Date.UTC(2027, 0, 1, 3))).toEqual({ from: '2027-01-01T03:00:00.000Z', to: '2027-01-02T03:00:00.000Z' })
   })
 })

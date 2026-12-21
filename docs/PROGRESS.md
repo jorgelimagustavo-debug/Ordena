@@ -1727,3 +1727,17 @@ Publicação dos e-mails, 18/12/2026:
      - **Navegação** (computador e celular): páginas públicas, `/morge`, `/app`, `/app/financeiro`, `/app/minhas-entregas` e `/app/entregas`, com 0 erros de JavaScript. Só `ordenaapp.com.br` e o Supabase recebem requisições. Sem login, as telas do app levam à entrada: a checagem cobre o carregamento do código publicado; o comportamento logado foi validado nos testes locais.
      - Nenhum dado de teste foi gravado em produção.
   5. **O que não mudou:** morge, `teste-basic-d2b941`, planos, versões, preços e direitos, ORDENA Insight, permissões da morgr (71) e o papel Garçom (só na morgr, 0 membros). O retrato depois do deploy tem a mesma assinatura (`post-fuso2-final.json`).
+
+## Central de Despacho e Relatórios no fuso da loja (branch `fix/fuso-despacho-relatorios`), 21/12/2026 — no branch, não publicado
+- **Problema (os dois últimos pontos com a data do aparelho):**
+  - **Central de Despacho:** "Concluídas hoje", o resumo do dia (`delivery_runs_summary`) e os avisos abertos hoje partiam de `startOfToday()`, a meia-noite do aparelho (`setHours(0)`). O servidor recebe esses limites como instantes (timestamptz) e não corrige o fuso, então o "hoje" era o dia do aparelho. Exemplo: num aparelho em UTC, às 22h de Brasília "hoje" começava às 21h de Brasília, e as saídas concluídas antes disso sumiam da lista e do resumo; num aparelho adiantado em relação à loja, entravam saídas da véspera.
+  - **Relatórios:** o período padrão (últimos 30 dias) usava `isoDate`, em UTC. O servidor (`report_sales`) compara as datas no fuso da loja (`created_at at time zone tenants.timezone`). Depois das 21h de Brasília, o "até" virava o dia seguinte e o "de" andava um dia.
+- **Correção (só no app, sem banco, migrações ou permissões):**
+  - `src/lib/shiftReport.ts`: novos `lastDays(dias, fuso)` (datas dos últimos N dias no fuso da loja, com `todayIn`/`addDays`) e `storeTodayRange(fuso)` (meia-noite a meia-noite do dia da loja, em instantes UTC, com `zonedToUtc`).
+  - `Dispatch.tsx` e `Reports.tsx` leem `tenants.timezone` (qualquer membro da loja lê `tenants` pela política `is_tenant_member`) e usam `America/Sao_Paulo` quando o fuso não vem, como o servidor. Nos Relatórios, o período que a pessoa escolhe continua valendo; só o padrão usa o fuso da loja.
+- **Testes (local):**
+  - typecheck (app, E2E e Storybook) limpo; ESLint com 0 erros e 39 avisos (os mesmos de antes);
+  - vitest **603/603**, com o processo em UTC e em `America/Sao_Paulo`. Testes novos: `lastDays` às 22h de Brasília (01h UTC), em 31/12 às 22h (ainda 2026) e à meia-noite de 1º/1 (já 2027); `storeTodayRange` às 22h de Brasília (o dia começa às 03h UTC do dia da loja) e na virada de mês e de ano;
+  - E2E com o banco local, à 00h01 de Brasília: `e2e-dispatch` 132/132 (inclui a saída em "Concluídas hoje"), `e2e-owner` 38/39 (Relatórios abrem e carregam sem erro; a falha é a conhecida da "barra de hoje") e `e2e-routes` 53/53. Limpeza no fim: 0 lojas e 0 contas de QA.
+  - **Limite do E2E:** como nas correções anteriores, o E2E fecha a saída e confere na mesma hora, então não reproduz a virada do dia; esse caso é coberto pelos testes unitários.
+- **Não mudou:** banco, migrações (continuam 46), permissões, planos, preços, morge, `teste-basic-d2b941`, ORDENA Insight, PostHog e n8n (desligados).

@@ -24,6 +24,7 @@ import {
 import { FeatureGate, useAction } from '@/components/gates'
 import { SortableList } from '@/components/ui/sortable'
 import { RUN_SELECT, toRun, type RunRow } from '@/components/DeliveryRuns'
+import { storeTodayRange } from '@/lib/shiftReport'
 
 interface Courier { id: string; name: string; is_active: boolean; tenant_user_id: string | null }
 type DRow = { id: string; status: string; courier_id: string; run_id: string | null; run_position: number | null }
@@ -37,7 +38,6 @@ const ORDER_SELECT = 'id, number, customer_name, customer_phone, address, zone_i
 const one = (o: POrder) => (Array.isArray(o.deliveries) ? o.deliveries[0] : o.deliveries) ?? null
 const hhmm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—')
 const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`
-const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d }
 const norm = (s: string) => s.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 type StatusFilter = 'ready' | 'preparing' | 'all'
@@ -55,6 +55,9 @@ function DispatchInner() {
   const tid = t.tenant.tenant_id
   const canManage = t.can('deliveries.manage')
 
+  // "Hoje" é o dia da loja (tenants.timezone), não o do aparelho; sem fuso, o mesmo padrão do servidor.
+  const tzq = useData<{ timezone: string | null }>(() => supabase.from('tenants').select('timezone').eq('id', tid).single(), [tid])
+  const tz = tzq.data?.timezone || 'America/Sao_Paulo'
   const couriers = useData<Courier[]>(() => supabase.from('couriers').select('id, name, is_active, tenant_user_id').eq('tenant_id', tid).order('name'), [tid])
   const orders = useData<POrder[]>(() => supabase.from('orders').select(ORDER_SELECT).eq('tenant_id', tid).eq('fulfillment', 'delivery')
     .in('status', ['confirmed', 'preparing', 'ready', 'out_for_delivery']).order('created_at'), [tid])
@@ -63,12 +66,12 @@ function DispatchInner() {
   const runs = useData<RunRow[]>(() => supabase.from('delivery_runs').select(RUN_SELECT).eq('tenant_id', tid)
     .in('status', ['open', 'dispatched', 'partial']).order('created_at'), [tid])
   const closed = useData<RunRow[]>(() => supabase.from('delivery_runs').select(RUN_SELECT).eq('tenant_id', tid).eq('status', 'closed')
-    .gte('closed_at', startOfToday().toISOString()).order('closed_at', { ascending: false }).limit(30), [tid])
+    .gte('closed_at', storeTodayRange(tz).from).order('closed_at', { ascending: false }).limit(30), [tid, tz])
   const settings = useData<{ max_stops: number; allow_next_while_out: boolean }>(() => supabase.rpc('get_dispatch_settings', { p_tenant: tid }), [tid])
-  const summary = useData<Summary>(() => { const from = startOfToday(); const to = new Date(from.getTime() + 86400000)
-    return supabase.rpc('delivery_runs_summary', { p_tenant: tid, p_from: from.toISOString(), p_to: to.toISOString() }) }, [tid])
+  const summary = useData<Summary>(() => { const day = storeTodayRange(tz)
+    return supabase.rpc('delivery_runs_summary', { p_tenant: tid, p_from: day.from, p_to: day.to }) }, [tid, tz])
   const notices = useData<{ run_id: string; order_id: string }[]>(() => supabase.from('delivery_run_events').select('run_id, order_id')
-    .eq('tenant_id', tid).eq('event_type', 'notice_opened').gte('created_at', startOfToday().toISOString()), [tid])
+    .eq('tenant_id', tid).eq('event_type', 'notice_opened').gte('created_at', storeTodayRange(tz).from), [tid, tz])
 
   const [selected, setSelected] = useState<string[]>([])
   const [bairro, setBairro] = useState('')

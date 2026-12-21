@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
-import { FULFILLMENT, isoDate, money, paymentLabel } from '@/lib/format'
+import { FULFILLMENT, money, paymentLabel } from '@/lib/format'
+import { lastDays } from '@/lib/shiftReport'
 import { Card, Input, LoadError, PageHeader, SkeletonList, Stat } from '@/components/ui'
 import { FeatureGate, LockedFeature } from '@/components/gates'
 
@@ -24,9 +25,16 @@ export default function Reports() {
 
 function Inner() {
   const t = useTenant()
-  const today = new Date()
-  const [from, setFrom] = useState(isoDate(new Date(today.getTime() - 29 * 86400000)))
-  const [to, setTo] = useState(isoDate(today))
+  const tid = t.tenant.tenant_id
+  // Período padrão: últimos 30 dias no fuso da loja (o servidor compara as datas no mesmo fuso).
+  const tzq = useData<{ timezone: string | null }>(() => supabase.from('tenants').select('timezone').eq('id', tid).single(), [tid])
+  const tz = tzq.data?.timezone || 'America/Sao_Paulo'
+  const [picked, setPicked] = useState<{ from?: string; to?: string }>({})
+  const range = lastDays(30, tz)
+  const from = picked.from ?? range.from
+  const to = picked.to ?? range.to
+  const setFrom = (v: string) => setPicked((p) => ({ ...p, from: v }))
+  const setTo = (v: string) => setPicked((p) => ({ ...p, to: v }))
   const { data, loading, error, reload } = useData<Rep>(() => supabase.rpc('report_sales', { p_tenant: t.tenant.tenant_id, p_from: from, p_to: to }), [t.tenant.tenant_id, from, to])
   function csv() {
     if (!data) return
