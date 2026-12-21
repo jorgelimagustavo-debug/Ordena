@@ -39,6 +39,12 @@ export function todayIn(timeZone: string, now = Date.now()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now))
 }
 
+/** Do dia 1º do mês até hoje ('YYYY-MM-DD'), no fuso da loja. */
+export function monthToDate(timeZone: string, now = Date.now()): { from: string; to: string } {
+  const to = todayIn(timeZone, now)
+  return { from: `${to.slice(0, 8)}01`, to }
+}
+
 export const addDays = (date: string, n: number) => {
   const [y, m, d] = date.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)

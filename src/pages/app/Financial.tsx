@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useTenant } from '@/lib/tenant'
 import { useData } from '@/lib/useData'
-import { date, isoDate, money, PAYMENT_METHODS } from '@/lib/format'
+import { date, money, PAYMENT_METHODS } from '@/lib/format'
+import { monthToDate, todayIn } from '@/lib/shiftReport'
 import { Badge, Button, Card, confirmAction, Empty, Field, Input, LoadError, Modal, PageHeader, Select, SkeletonList, Stat, Table } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 
@@ -21,9 +22,15 @@ function Inner() {
   const t = useTenant()
   const run = useAction()
   const tid = t.tenant.tenant_id
-  const today = new Date()
-  const [from, setFrom] = useState(isoDate(new Date(today.getFullYear(), today.getMonth(), 1)))
-  const [to, setTo] = useState(isoDate(today))
+  // Período padrão (do dia 1º até hoje) e data de lançamento no fuso da loja, o mesmo que o servidor usa.
+  const tzq = useData<{ timezone: string | null }>(() => supabase.from('tenants').select('timezone').eq('id', tid).single(), [tid])
+  const tz = tzq.data?.timezone || 'America/Sao_Paulo'
+  const [picked, setPicked] = useState<{ from?: string; to?: string }>({})
+  const month = monthToDate(tz)
+  const from = picked.from ?? month.from
+  const to = picked.to ?? month.to
+  const setFrom = (v: string) => setPicked((p) => ({ ...p, from: v }))
+  const setTo = (v: string) => setPicked((p) => ({ ...p, to: v }))
   const sum = useData<Summary>(() => supabase.rpc('financial_summary', { p_tenant: tid, p_from: from, p_to: to }), [tid, from, to])
   const txs = useData<Tx[]>(() => supabase.from('financial_transactions').select('*').eq('tenant_id', tid).gte('due_date', from).lte('due_date', to)
     .order('due_date', { ascending: false }).limit(500), [tid, from, to])
@@ -33,7 +40,7 @@ function Inner() {
     if (!edit) return
     const { data: u } = await supabase.auth.getUser()
     const payload = { tenant_id: tid, type: edit.type, category: edit.category || 'geral', description: edit.description, amount: Number(edit.amount),
-      payment_method: edit.payment_method || null, status: edit.status ?? 'pending', due_date: edit.due_date || isoDate(new Date()),
+      payment_method: edit.payment_method || null, status: edit.status ?? 'pending', due_date: edit.due_date || todayIn(tz),
       confirmed_at: edit.status === 'confirmed' ? new Date().toISOString() : null }
     const r = await run(() => edit.id ? supabase.from('financial_transactions').update(payload).eq('id', edit.id).select()
       : supabase.from('financial_transactions').insert({ ...payload, created_by: u.user?.id }).select(), 'Lançamento salvo')
@@ -88,7 +95,7 @@ function Inner() {
           <Field label="Descrição"><Input value={edit.description ?? ''} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Valor (R$)"><Input type="number" step="0.01" min="0.01" value={edit.amount ?? ''} onChange={(e) => setEdit({ ...edit, amount: Number(e.target.value) })} /></Field>
-            <Field label="Data"><Input type="date" value={edit.due_date ?? isoDate(new Date())} onChange={(e) => setEdit({ ...edit, due_date: e.target.value })} /></Field>
+            <Field label="Data"><Input type="date" value={edit.due_date ?? todayIn(tz)} onChange={(e) => setEdit({ ...edit, due_date: e.target.value })} /></Field>
             <Field label="Categoria"><Input value={edit.category ?? ''} placeholder={edit.type === 'expense' ? 'insumos, aluguel…' : 'vendas, outros…'} onChange={(e) => setEdit({ ...edit, category: e.target.value })} /></Field>
             <Field label="Forma"><Select value={edit.payment_method ?? ''} onChange={(e) => setEdit({ ...edit, payment_method: e.target.value })}>
               <option value="">—</option>{Object.entries(PAYMENT_METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="bank_transfer">Transferência</option></Select></Field>

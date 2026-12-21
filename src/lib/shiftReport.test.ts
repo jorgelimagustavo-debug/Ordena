@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, shiftReportHtml, shiftWindow, summarize, todayIn, tzOffsetMs, validTime, zonedToUtc, type ShiftOrder } from './shiftReport'
+import { addDays, monthToDate, shiftReportHtml, shiftWindow, summarize, todayIn, tzOffsetMs, validTime, zonedToUtc, type ShiftOrder } from './shiftReport'
 
 const SP = 'America/Sao_Paulo'
 
@@ -106,5 +106,23 @@ describe('comprovante de fechamento', () => {
     expect(html).toContain('Loja &lt;QA&gt;')
     expect(html).toContain('size:80mm')
     expect(shiftReportHtml(s, { storeName: 'L', paper: 'a4', windowLabel: 'x' })).toContain('size:A4')
+  })
+})
+
+describe('monthToDate (período padrão do Financeiro)', () => {
+  const sp = 'America/Sao_Paulo'
+  it('do dia 1º até hoje no fuso da loja', () => {
+    expect(monthToDate(sp, Date.UTC(2026, 11, 20, 15))).toEqual({ from: '2026-12-01', to: '2026-12-20' })
+  })
+  it('virada do dia às 22h em Brasília (01h UTC): continua o dia da loja', () => {
+    expect(monthToDate(sp, Date.UTC(2026, 11, 21, 1))).toEqual({ from: '2026-12-01', to: '2026-12-20' })
+  })
+  it('virada do mês e do ano: 31/12 22h em Brasília ainda é dezembro; meia-noite já é janeiro', () => {
+    expect(monthToDate(sp, Date.UTC(2027, 0, 1, 1))).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+    expect(monthToDate(sp, Date.UTC(2027, 0, 1, 3))).toEqual({ from: '2027-01-01', to: '2027-01-01' })
+    expect(monthToDate('UTC', Date.UTC(2027, 0, 1, 1))).toEqual({ from: '2027-01-01', to: '2027-01-01' })
+  })
+  it('dia 1º no fuso da loja', () => {
+    expect(monthToDate(sp, Date.UTC(2026, 10, 1, 3, 30))).toEqual({ from: '2026-11-01', to: '2026-11-01' })
   })
 })

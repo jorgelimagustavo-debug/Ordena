@@ -11,7 +11,7 @@ import { Alert, Badge, Button, buttonClass, cn, Empty, Field, Input, Modal, Page
 import { CHECK_PARAM, orderedStops, parseDispatchCode, stopAddress, type Occurrence, type Run, type RunStop } from '@/lib/dispatch'
 import {
   addressProblemText, checkStopAddress, composeRoutes, COURIER_RUN_STATUS, googleMapsUrl, lookupStop, OCCURRENCE_OPTIONS, routeProgressText,
-  routeSummary, sameLocalDay, stopActive, stopOutcome, wazeUrl, type MyDelivery, type MyDeliveryLink, type MyRunRow, type StoreArea,
+  routeSummary, sameStoreDay, stopActive, stopOutcome, wazeUrl, type MyDelivery, type MyDeliveryLink, type MyRunRow, type StoreArea,
 } from '@/lib/courierRoute'
 import { FeatureGate, useAction } from '@/components/gates'
 import { notify } from '@/lib/notify'
@@ -44,6 +44,9 @@ function CourierInner() {
     return { data: { deliveries, links: (l.data ?? []) as MyDeliveryLink[], runs: (r.data ?? []) as MyRunRow[] }, error: null }
   }, [tid])
   // cidade/UF da loja completam o endereço do pedido para o app de mapas (o checkout não pede cidade)
+  // "Hoje" no fuso da loja, não no do aparelho.
+  const tzq = useData<{ timezone: string | null }>(() => supabase.from('tenants').select('timezone').eq('id', tid).single(), [tid])
+  const tz = tzq.data?.timezone || 'America/Sao_Paulo'
   const area = useData<StoreArea>(() => supabase.from('tenant_settings').select('city, state').eq('tenant_id', tid).maybeSingle(), [tid])
   useEffect(() => {
     // RLS: o entregador só recebe eventos das próprias entregas e saídas
@@ -59,7 +62,7 @@ function CourierInner() {
   const routes = runs.filter((r) => (r.status === 'dispatched' || r.status === 'partial') && r.stops.some(stopActive))
     .sort((a, b) => Number(b.status === 'dispatched') - Number(a.status === 'dispatched') || (a.dispatched_at ?? '').localeCompare(b.dispatched_at ?? ''))
   const onStreet = runs.some((r) => r.status === 'dispatched')
-  const finished = runs.filter((r) => !routes.includes(r) && r.status !== 'open' && sameLocalDay(r.closed_at ?? r.dispatched_at ?? r.created_at))
+  const finished = runs.filter((r) => !routes.includes(r) && r.status !== 'open' && sameStoreDay(r.closed_at ?? r.dispatched_at ?? r.created_at, tz))
   const openSingles = singles.filter((d) => stopActive(d))
   const inRuns = new Set(runs.flatMap((r) => r.stops.map((s) => s.delivery_id)))
   const done = (data?.deliveries ?? []).filter((d) => !stopActive(d) && !inRuns.has(d.id))

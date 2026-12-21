@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addressProblemText, checkStopAddress, composeRoutes, googleMapsUrl, isOccurrence, lookupStop, OCCURRENCE_OPTIONS, routeProgressText, routeSummary,
-  sameLocalDay, stopOutcome, wazeUrl, type MyDelivery,
+  sameStoreDay, stopOutcome, wazeUrl, type MyDelivery,
 } from './courierRoute'
 import { dispatchCode, type Run, type RunStop } from './dispatch'
 
@@ -155,11 +155,20 @@ describe('composeRoutes: junta entregas e saídas visíveis ao entregador', () =
   })
 })
 
-describe('sameLocalDay', () => {
-  it('compara no fuso do aparelho', () => {
-    const now = new Date(2026, 11, 12, 22, 0)
-    expect(sameLocalDay(new Date(2026, 11, 12, 1, 0).toISOString(), now)).toBe(true)
-    expect(sameLocalDay(new Date(2026, 11, 11, 23, 59).toISOString(), now)).toBe(false)
-    expect(sameLocalDay(null, now)).toBe(false)
+describe('sameStoreDay', () => {
+  const sp = 'America/Sao_Paulo'
+  it('compara no fuso da loja', () => {
+    const now = Date.UTC(2026, 11, 12, 15, 0) // 12/12 12h em Brasília
+    expect(sameStoreDay('2026-12-12T04:00:00Z', sp, now)).toBe(true) // 01h em Brasília
+    expect(sameStoreDay('2026-12-12T02:59:00Z', sp, now)).toBe(false) // 11/12 23h59 em Brasília
+    expect(sameStoreDay(null, sp, now)).toBe(false)
+    expect(sameStoreDay('não é data', sp, now)).toBe(false)
+  })
+  it('virada do dia: às 22h em Brasília (01h UTC) a rota das 20h ainda é de hoje', () => {
+    const late = Date.UTC(2026, 11, 13, 1, 0) // 12/12 22h em Brasília
+    expect(sameStoreDay('2026-12-12T23:00:00Z', sp, late)).toBe(true) // 12/12 20h
+    expect(sameStoreDay('2026-12-13T00:30:00Z', sp, late)).toBe(true) // 12/12 21h30
+    expect(sameStoreDay('2026-12-12T02:00:00Z', sp, late)).toBe(false) // 11/12 23h
+    expect(sameStoreDay('2026-12-12T23:00:00Z', 'UTC', late)).toBe(false) // no relógio UTC já é outro dia
   })
 })

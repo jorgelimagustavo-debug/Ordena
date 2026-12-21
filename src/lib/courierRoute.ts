@@ -3,6 +3,7 @@
 // Sem GPS, sem rastreamento e sem cálculo de distância ou rota: o ORDENA só entrega o endereço cadastrado
 // ao app de mapas que o entregador escolher; a ordem das paradas é sempre a definida pela loja.
 import { parseDispatchCode } from './dispatchCode'
+import { todayIn } from './shiftReport'
 import { OCCURRENCE, orderedStops, type Occurrence, type Run, type RunStop } from './dispatch'
 
 type Addr = Record<string, string | null | undefined> | null | undefined
@@ -182,9 +183,9 @@ export function composeRoutes(deliveries: MyDelivery[], links: MyDeliveryLink[],
   return { runs: out, singles }
 }
 
-/** Mesmo dia no fuso do aparelho. */
-export function sameLocalDay(iso: string | null | undefined, now: Date = new Date()): boolean {
+/** Mesmo dia no fuso da loja (não no do aparelho): depois das 21h de Brasília, um aparelho em UTC já está no dia seguinte. */
+export function sameStoreDay(iso: string | null | undefined, timeZone: string, now: number = Date.now()): boolean {
   if (!iso) return false
-  const d = new Date(iso)
-  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
+  const t = Date.parse(iso)
+  return !Number.isNaN(t) && todayIn(timeZone, t) === todayIn(timeZone, now)
 }
