@@ -1662,4 +1662,11 @@ Publicação dos e-mails, 18/12/2026:
   orders 48/48; tables 52/52; dispatch 132/132; owner 38/39 (falha conhecida "barra de hoje", igual ao `main`);
   wizard 28/29 (prévia do link depende da Vercel; o `main` dá 27/29); comandas para no "Histórico com filtros" também
   no `main` (filtro "hoje" pela data UTC do navegador depois das 21h de Brasília). Detalhes em `docs/REDESIGN.md`.
-- **Situação:** push só do branch; sem merge no `main` e sem deploy até aprovação.
+- **Revalidação sobre o `main` com a Fase 4 publicada (21/12/2026):** rebase sobre `5916390`, sem conflito de código
+  (só `PROGRESS.md`). A Fase 4 não criou rota nem item de menu: a cozinha e a impressão ficam em "Comandas e mesas" e
+  em "Cozinha", os dois em Operação do Dia. Erro de lint herdado do `main` corrigido em `e2e-cozinha.mjs` (variável sem
+  uso). Resultados: typecheck limpo; ESLint 0 erros e 39 avisos; vitest 590/590; mock 42/42; Playwright 42 ok (6
+  pulados); nav 174/174; ui 70/70; insight 43/43; payables 55/55; staff 49/49; orders 48/48; tables 52/52; cozinha
+  47/47; owner 38/39 (conhecida); comandas para no "Histórico com filtros", igual ao `main`. Detalhes em
+  `docs/REDESIGN.md`.
+- **Situação:** pronto para merge, aguardando aprovação; push só do branch, sem merge no `main` e sem deploy.

@@ -93,3 +93,28 @@ atualizados no mesmo commit (`e2e-nav`, `tests/e2e/nav.spec.ts`, `e2e-comandas`,
   com nome "Gráfico de vendas dos últimos 7 dias"); os dois foram restaurados.
 - Sem mudança no banco, nas permissões, nos planos, nos preços, no ORDENA Insight, no PostHog ou no n8n. Nada
   publicado: só o branch `feat/redesign-inicio` foi enviado.
+
+## Revalidação sobre o `main` com a Fase 4 publicada (21/12/2026)
+
+- O branch foi rebaseado sobre o `main` atual (`5916390`: Comandas fase 4 em produção, migração 0046). Só dois arquivos
+  eram mexidos pelos dois lados: `docs/PROGRESS.md` (as duas entradas mantidas) e `scripts/e2e-tables.mjs` (juntou
+  sozinho: a Fase 4 mudou os passos de impressão, o redesign só o nome do grupo "Operação do Dia").
+- **Sem conflito com cozinha e impressão:** a Fase 4 não criou rota nem item de menu. A impressão incremental, o
+  "Entregue ao cliente" e a impressão automática vivem dentro de `Tables.tsx` (Comandas e mesas), e `/app/cozinha`
+  continua o mesmo item. Na barra lateral nova, "Comandas e mesas" e "Cozinha" ficam em Operação do Dia, e a barra de
+  baixo do celular mantém Início, Pedidos, Cozinha e Menu. O Início não lê nem grava nada das tabelas novas da 0046.
+- Erro de lint herdado do `main`: `scripts/e2e-cozinha.mjs` tinha uma variável sem uso (`suco`), que deixava o
+  `main` com 1 erro de ESLint. A variável foi removida neste branch (o produto continua sendo criado).
+- Resultados (build do branch rebaseado, banco local com a 0046):
+  - typecheck (app, E2E e Storybook) limpo; ESLint 0 erros e 39 avisos; vitest 590/590 (576 + 14 da cozinha);
+  - mock do Início 42/42;
+  - Playwright 42 ok (6 pulados); `e2e-nav` 174/174; `e2e-ui` 70/70; `e2e-insight` 43/43 (Radar no Início);
+    `e2e-payables` 55/55; `e2e-staff` 49/49; `e2e-orders` 48/48; `e2e-tables` 52/52; **`e2e-cozinha` 47/47**
+    (impressão incremental, reimpressão, "Entregue ao cliente" e `/app/cozinha` com o menu novo);
+  - `e2e-owner` 38/39: a falha conhecida "barra de hoje", a mesma do `main`;
+  - `e2e-comandas`: 38 passos ok e parada em "Histórico com filtros", a mesma falha do `main` (filtro "hoje" pela
+    data UTC do navegador; a bateria rodou depois das 21h de Brasília).
+  - Na primeira rodada, o Playwright teve 3 falhas "fetch failed" porque o servidor local de convites não subiu (erro
+    no roteiro de teste). Com o servidor no ar, deu 42 ok.
+  - Limpeza do QA local: 0 lojas e 0 contas restantes.
+- Situação: pronto para merge, aguardando aprovação. Nenhum deploy feito.
