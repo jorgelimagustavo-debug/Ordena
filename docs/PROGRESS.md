@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 2026-12-21.
+Última atualização: 2026-12-20.
 
 Homologação: Supabase **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1, free) — separado do protótipo "Projeto 02".
 Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), conectado a `jorgelimagustavo-debug/Ordena` (deploy automático a cada push em `main`). Produção: https://ordenaapp.com.br (domínio próprio; `www` redireciona com 308 para o domínio sem www; https://ordena-eosin.vercel.app continua respondendo). Prévias protegidas por login Vercel.
@@ -1703,7 +1703,7 @@ Publicação dos e-mails, 18/12/2026:
      - Nenhum dado de teste foi gravado em produção.
   5. **O que não mudou:** morge, `teste-basic-d2b941`, planos, versões, preços e direitos, ORDENA Insight, permissões da morgr (71) e o papel Garçom (só na morgr, 0 membros). O retrato depois do deploy tem a mesma assinatura (`post-fuso-final.json`).
 
-## Entregador e Financeiro no fuso da loja (branch `fix/fuso-entregador-financeiro`), 21/12/2026 — publicado em 21/12/2026
+## Entregador e Financeiro no fuso da loja (branch `fix/fuso-entregador-financeiro`), 20/12/2026 — publicado em 20/12/2026 (horário de Brasília)
 - **Problema (os dois pontos que ficaram de fora da correção do Histórico):**
   - **Entregador:** em "Minhas rotas", o grupo "Rotas de hoje encerradas" comparava as datas com `sameLocalDay`, ou seja, pelo dia do aparelho. O servidor (`courier_my_deliveries`) não filtra por dia: devolve as entregas ativas e as dos últimos 2 dias, e quem decide "hoje" é a tela. Com o aparelho fora do fuso da loja, uma rota fechada às 20h de Brasília (23h UTC) sumia de "hoje" às 22h de Brasília num aparelho em UTC, porque lá já era o dia seguinte.
   - **Financeiro:** o período padrão (início do mês até hoje) misturava `new Date(ano, mês, 1)` (relógio do aparelho) com `isoDate` (`toISOString`, em UTC). Já o servidor (`financial_summary`) compara `created_at at time zone tenants.timezone`. Num aparelho em UTC, depois das 21h de Brasília o "até" virava o dia seguinte; em 31/12 às 22h de Brasília, o "de" e o "até" iam para 1º de janeiro e o mês aparecia vazio. A data sugerida para um lançamento novo também podia sair com o dia seguinte.
