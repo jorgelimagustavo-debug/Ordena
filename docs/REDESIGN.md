@@ -54,17 +54,42 @@ Regras de dados (nada inventado):
 Contratos mantidos para os testes: título "Início", link "Resumo do dia e fechamento", aviso do Contas a pagar,
 texto "ORDENA Radar" com até 3 alertas (`radar-alert-*`) e o link "Abrir o ORDENA Insight".
 
-## 3. Próximas etapas propostas (não feitas)
+## 3. Barra lateral em 3 grupos (feito)
 
-1. **Barra lateral do computador em 3 grupos** (Operação do dia, Gestão, Configurações e conta): muda os grupos
-   conferidos em `e2e-nav` e `tests/e2e/nav.spec.ts`. Fazer junto com a atualização desses testes.
-2. Levar `Panel`, `Metric` e `StoreStatus` para Pedidos, Cozinha, Resumo do dia e Relatórios.
-3. Cartão "Agora na operação" (mesas ocupadas, comandas abertas, entregas em rota e reservas), com leituras próprias
+| Grupo | Itens (só aparecem com a permissão; recurso fora do plano aparece com cadeado) |
+|---|---|
+| (sem grupo) | Início |
+| **Operação do Dia** | Pedidos, Comandas e mesas, Cozinha, Central de Despacho, Entregas, Minhas entregas |
+| **Gestão** | Resumo do dia, ORDENA Insight, Relatórios, Análises, Financeiro, Contas a pagar, Cardápio, Combos, Estoque, Promoções, Cupons, Clientes, CONNECT CRM, WhatsApp e divulgação |
+| **Configurações e Conta** | Configurar loja, Configurações, Equipe, Plano e assinatura |
+
+Rótulos, rotas e permissões de cada item continuam os mesmos; mudou só o grupo e a ordem. O rodapé continua com
+"Ver loja pública", "Painel MASTER" (só equipe da plataforma) e "Sair". Os testes que conferem grupos foram
+atualizados no mesmo commit (`e2e-nav`, `tests/e2e/nav.spec.ts`, `e2e-comandas`, `e2e-tables`, `e2e-payables`).
+
+## 4. Próximas etapas propostas (não feitas)
+
+1. Levar `Panel`, `Metric` e `StoreStatus` para Pedidos, Cozinha, Resumo do dia e Relatórios.
+2. Cartão "Agora na operação" (mesas ocupadas, comandas abertas, entregas em rota e reservas), com leituras próprias
    e protegidas pela RLS.
-4. Fonte: hoje é Manrope (marca). Trocar para Inter/SF é uma decisão de marca, porque muda todas as telas.
+3. Fonte: continua Manrope (decisão desta etapa). Trocar para Inter/SF muda todas as telas.
 
-## Verificação
+## Verificação (local, 21/12/2026)
 
-- `scripts/ui-mock/inicio.mjs`: Supabase todo simulado, Android (Pixel 7) e computador (1440 px), com pedidos e com
-  o dia zerado. São 42 verificações e capturas de tela.
-- `src/lib/dashboard.test.ts`: 9 testes.
+- typecheck (app, E2E e Storybook) limpo; ESLint com 39 avisos (o mesmo número do `main`); vitest 576/576 (9 novos).
+- `scripts/ui-mock/inicio.mjs` (Supabase todo simulado; Android Pixel 7 e computador 1440 px, com pedidos e com o dia
+  zerado): 42/42.
+- Banco local (Supabase CLI), build do branch:
+  - Playwright 42 ok (6 pulados); `e2e-nav` 174/174 (3 grupos); `e2e-ui` 70/70; `e2e-shift` 32/32;
+    `e2e-insight` 43/43 (cartão do Radar no Início com 3 alertas e link do Insight); `e2e-payables` 55/55 (aviso no
+    Início e link "Ver contas a pagar"); `e2e-staff` 49/49 (cozinha e entregador na barra de baixo); `e2e-orders`
+    48/48; `e2e-tables` 52/52; `e2e-dispatch` 132/132;
+  - `e2e-owner` 38/39: a falha é a conhecida "barra de hoje", a mesma do `main`;
+  - `e2e-wizard` 28/29: falha a prévia do link (depende da função de borda da Vercel, que não existe no
+    preview local). No `main`, o mesmo teste dá 27/29;
+  - `e2e-comandas` para em "Histórico com filtros" também no `main`: o filtro "hoje" usa a data do navegador
+    (UTC) e a bateria rodou depois das 21h de Brasília. Não tem relação com o redesign.
+- O primeiro E2E com o banco achou dois contratos que o Início novo tinha quebrado (título "Início" exato e gráfico
+  com nome "Gráfico de vendas dos últimos 7 dias"); os dois foram restaurados.
+- Sem mudança no banco, nas permissões, nos planos, nos preços, no ORDENA Insight, no PostHog ou no n8n. Nada
+  publicado: só o branch `feat/redesign-inicio` foi enviado.

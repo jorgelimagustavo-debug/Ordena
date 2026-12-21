@@ -1643,3 +1643,23 @@ Publicação dos e-mails, 18/12/2026:
      - **Acesso anônimo:** `kitchen_print_rounds`, `round_service_state` e `serve_table_round` respondem 401/42501; as 5 privadas nem são expostas (404). Ler `table_round_prints` ou `table_session_events` dá 401/42501.
      - Nenhum dado de teste foi gravado em produção.
   6. **Retratos:** `ordena-backups/post-cozinha-migracao.json` e um retrato final depois do deploy (`post-cozinha-final.json`), idêntico ao pós-migração.
+
+## Redesign do Início e barra lateral em 3 grupos (branch `feat/redesign-inicio`), 21/12/2026 — no branch, não publicado
+- **Escopo:** Início novo, com a mesma linguagem nos dois tamanhos.
+  - Celular: operação. Ações rápidas, "Aguardando confirmação" em destaque, Pedidos, Vendas, Recebido e Em preparo,
+    empty state com "Compartilhar loja pública", gráfico de 7 dias e barra de baixo Início, Pedidos, Cozinha, Menu.
+  - Computador: gestão. Período Hoje/7/30 dias, 5 métricas, "O que precisa de atenção agora" com o ORDENA Radar,
+    últimos pedidos, "Ver loja pública" e "Painel MASTER".
+  - Barra lateral em 3 grupos: Operação do Dia, Gestão, Configurações e Conta.
+  - Detalhes, estrutura de componentes e próximas etapas em `docs/REDESIGN.md`.
+- **Regras:** sem dado inventado ("—" quando falta); a lista de pedidos mostra só o primeiro nome, nunca o telefone;
+  7 e 30 dias só com `reports.view`; "Novo pedido" abre `Pedidos?novo=1` só com `orders.create`. O Garçom continua sem
+  Financeiro e sem contato de clientes (o Início não muda nada para quem não tem `dashboard.view`). Fonte Manrope mantida.
+- **Banco e regras:** nenhuma migração; permissões, planos, preços, morge, `teste-basic-d2b941`, ORDENA Insight, PostHog
+  e n8n intocados.
+- **Testes (local):** typecheck limpo; ESLint 39 avisos (igual); vitest 576/576 (9 novos); mock do Início 42/42;
+  Playwright 42 ok (6 pulados); nav 174/174; ui 70/70; shift 32/32; insight 43/43; payables 55/55; staff 49/49;
+  orders 48/48; tables 52/52; dispatch 132/132; owner 38/39 (falha conhecida "barra de hoje", igual ao `main`);
+  wizard 28/29 (prévia do link depende da Vercel; o `main` dá 27/29); comandas para no "Histórico com filtros" também
+  no `main` (filtro "hoje" pela data UTC do navegador depois das 21h de Brasília). Detalhes em `docs/REDESIGN.md`.
+- **Situação:** push só do branch; sem merge no `main` e sem deploy até aprovação.
