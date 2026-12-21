@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 2026-12-20.
+Última atualização: 2026-12-21.
 
 Homologação: Supabase **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1, free) — separado do protótipo "Projeto 02".
 Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), conectado a `jorgelimagustavo-debug/Ordena` (deploy automático a cada push em `main`). Produção: https://ordenaapp.com.br (domínio próprio; `www` redireciona com 308 para o domínio sem www; https://ordena-eosin.vercel.app continua respondendo). Prévias protegidas por login Vercel.
@@ -1728,7 +1728,7 @@ Publicação dos e-mails, 18/12/2026:
      - Nenhum dado de teste foi gravado em produção.
   5. **O que não mudou:** morge, `teste-basic-d2b941`, planos, versões, preços e direitos, ORDENA Insight, permissões da morgr (71) e o papel Garçom (só na morgr, 0 membros). O retrato depois do deploy tem a mesma assinatura (`post-fuso2-final.json`).
 
-## Central de Despacho e Relatórios no fuso da loja (branch `fix/fuso-despacho-relatorios`), 21/12/2026 — no branch, não publicado
+## Central de Despacho e Relatórios no fuso da loja (branch `fix/fuso-despacho-relatorios`), 21/12/2026 — publicado em 21/12/2026 (horário de Brasília)
 - **Problema (os dois últimos pontos com a data do aparelho):**
   - **Central de Despacho:** "Concluídas hoje", o resumo do dia (`delivery_runs_summary`) e os avisos abertos hoje partiam de `startOfToday()`, a meia-noite do aparelho (`setHours(0)`). O servidor recebe esses limites como instantes (timestamptz) e não corrige o fuso, então o "hoje" era o dia do aparelho. Exemplo: num aparelho em UTC, às 22h de Brasília "hoje" começava às 21h de Brasília, e as saídas concluídas antes disso sumiam da lista e do resumo; num aparelho adiantado em relação à loja, entravam saídas da véspera.
   - **Relatórios:** o período padrão (últimos 30 dias) usava `isoDate`, em UTC. O servidor (`report_sales`) compara as datas no fuso da loja (`created_at at time zone tenants.timezone`). Depois das 21h de Brasília, o "até" virava o dia seguinte e o "de" andava um dia.
@@ -1741,3 +1741,12 @@ Publicação dos e-mails, 18/12/2026:
   - E2E com o banco local, à 00h01 de Brasília: `e2e-dispatch` 132/132 (inclui a saída em "Concluídas hoje"), `e2e-owner` 38/39 (Relatórios abrem e carregam sem erro; a falha é a conhecida da "barra de hoje") e `e2e-routes` 53/53. Limpeza no fim: 0 lojas e 0 contas de QA.
   - **Limite do E2E:** como nas correções anteriores, o E2E fecha a saída e confere na mesma hora, então não reproduz a virada do dia; esse caso é coberto pelos testes unitários.
 - **Não mudou:** banco, migrações (continuam 46), permissões, planos, preços, morge, `teste-basic-d2b941`, ORDENA Insight, PostHog e n8n (desligados).
+- **Publicação (21/12/2026 00h05, horário de Brasília, aprovada):**
+  1. **Antes:** retrato do banco com a assinatura `62d30a5…`, a mesma da publicação anterior (`ordena-backups/pre-fuso3-baseline.json`); backup `pre-fuso3-3e73863.bundle` verificado; na Vercel só existem `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (PostHog e n8n desligados).
+  2. **Banco:** nenhuma migração (continuam 46, a última é a 0046).
+  3. **Git e deploy:** fast-forward do `main` e do `fase-h-wip` para `2c70767`. Deploy de produção `dpl_HV18EiDsEmarozBw1FvLY9KWe5ha` READY em www.ordenaapp.com.br.
+  4. **Checagens em produção, só leitura:**
+     - **Bundle:** 114 arquivos, sem SHAs, nomes de testes, `ordena.test`, `service_role` ou chaves; `posthog` 2, `i.posthog.com` 2 e `sb_secret` 1, iguais à versão anterior; n8nBridge com 32 bytes. Os pedaços `Dispatch-*.js` e `Reports-*.js` leem `tenants.timezone` (com `America/Sao_Paulo` quando o fuso não vem), importam os helpers do pedaço `shiftReport-*.js` e não têm mais `setHours`.
+     - **Navegação** (computador e celular): páginas públicas, `/morge`, `/app`, `/app/despacho`, `/app/relatorios` e `/app/entregas`, com 0 erros de JavaScript. Só `ordenaapp.com.br` e o Supabase recebem requisições. Sem login, as telas do app levam à entrada: a checagem cobre o carregamento do código publicado; o comportamento logado foi validado nos testes locais.
+     - Nenhum dado de teste foi gravado em produção.
+  5. **O que não mudou:** morge, `teste-basic-d2b941`, planos, versões, preços e direitos, ORDENA Insight, permissões da morgr (71) e o papel Garçom (só na morgr, 0 membros). O retrato depois do deploy tem a mesma assinatura (`post-fuso3-final.json`).
