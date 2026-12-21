@@ -1684,7 +1684,7 @@ Publicação dos e-mails, 18/12/2026:
   5. **O que não mudou:** morge (loja, configurações, produtos, pedidos, membros, arquivos e permissões), `teste-basic-d2b941`, planos, versões, preços e direitos, o ORDENA Insight, as permissões da morgr (71) e o papel Garçom (só na morgr, 0 membros). Estrutura, funções, pedidos, Financeiro e comandas com os mesmos hashes.
   6. **Retratos:** `ordena-backups/pre-redesign-baseline.json` e `post-redesign-final.json`, idênticos.
 
-## Comandas: filtro "hoje" do Histórico no fuso da loja (branch `fix/comandas-fuso-historico`), 20/12/2026 — no branch, não publicado
+## Comandas: filtro "hoje" do Histórico no fuso da loja (branch `fix/comandas-fuso-historico`), 20/12/2026 — publicado em 20/12/2026
 - **Problema:** em "Comandas e mesas › Histórico", o período (Hoje, 7 ou 30 dias) era calculado com o relógio do aparelho (`historyRange` usava `getFullYear/getMonth/getDate`). O servidor (`service_history`) compara as datas no fuso da loja (`opened_at at time zone tenants.timezone`). Com o aparelho em UTC, depois das 21h de Brasília "hoje" virava o dia seguinte e o histórico do dia aparecia vazio. Era a falha do `e2e-comandas` em "Histórico com filtros", que também acontecia no `main`.
 - **Correção (só no app):** `historyRange(period, timeZone, now)` passa a usar `todayIn`/`addDays`, os helpers de fuso que o Resumo do dia já usa (`src/lib/shiftReport.ts`). A tela lê `tenants.timezone`, que qualquer membro da loja já pode ler pela política atual, e usa `America/Sao_Paulo` quando o fuso não vem, o mesmo padrão do servidor. Nada muda no banco, nas migrações, nas permissões, nos planos ou nos preços, nem em morge, `teste-basic-d2b941`, ORDENA Insight, PostHog e n8n.
 - **Testes (local):**
@@ -1693,4 +1693,12 @@ Publicação dos e-mails, 18/12/2026:
   - `e2e-comandas` com o banco local, às 22h44 de Brasília: no `main` para em "Histórico com filtros" (38 passos ok); no branch, **54/54**, até o fim;
   - `e2e-tables` 52/52 no branch.
 - **Observação, fora do escopo:** `src/lib/courierRoute.ts:189` (rotas "de hoje" do entregador) e `src/pages/app/Financial.tsx:25` (início do mês no Financeiro) também usam a data do aparelho. Vale revisar numa próxima correção.
-- **Situação:** push só do branch; sem merge no `main` e sem deploy até aprovação.
+- **Publicação (20/12/2026, horário de Brasília, aprovada):**
+  1. **Antes:** retrato do banco com a assinatura `62d30a5…`, a mesma de depois do redesign (`ordena-backups/pre-fuso-baseline.json`); backup `pre-fuso-28f0662.bundle` verificado; na Vercel só existem `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (PostHog e n8n desligados).
+  2. **Banco:** nenhuma migração (continuam 46).
+  3. **Git e deploy:** fast-forward do `main` e do `fase-h-wip` para `f8bb11a`. Deploy de produção `dpl_FC8H8nPuFDhUm8R2JqNaYVDTMQKo` READY em www.ordenaapp.com.br.
+  4. **Checagens em produção, só leitura:**
+     - **Bundle:** 114 arquivos, sem SHAs, nomes de testes, `ordena.test`, `service_role` ou chaves; `posthog` 2, `i.posthog.com` 2 e `sb_secret` 1, iguais à versão anterior; n8nBridge com 32 bytes. A correção está no pedaço `Tables-*.js`, que lê `tenants.timezone`.
+     - **Navegação** (computador e celular): páginas públicas, `/morge`, `/app`, `/app/mesas` e `/app/cozinha`, com 0 erros de JavaScript. Só `ordenaapp.com.br` e o Supabase recebem requisições. Sem login, `/app/mesas` leva à tela de entrada: a checagem cobre o carregamento do código publicado, não o Histórico logado, que foi validado no E2E local (54/54).
+     - Nenhum dado de teste foi gravado em produção.
+  5. **O que não mudou:** morge, `teste-basic-d2b941`, planos, versões, preços e direitos, ORDENA Insight, permissões da morgr (71) e o papel Garçom (só na morgr, 0 membros). O retrato depois do deploy tem a mesma assinatura (`post-fuso-final.json`).
