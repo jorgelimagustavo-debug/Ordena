@@ -1601,3 +1601,22 @@ Publicação dos e-mails, 18/12/2026:
      - **Acesso anônimo:** `transfer_session`, `move_table_items`, `correct_table_item` e `transfer_table` respondem 401/42501; as privadas nem são expostas (404).
      - Nenhum dado de teste foi gravado em produção.
   6. **Retratos:** `ordena-backups/post-transferencias-migracao.json` e um retrato final depois do deploy, idêntico ao pós-migração.
+
+## ORDENA Comandas — fase 4: cozinha e impressão (branch `feat/comandas-cozinha`), 21/12/2026 — pronta no branch, não publicada
+- **Escopo:** "Entregue ao cliente" por rodada, impressão da cozinha só com os itens novos (80 mm e 58 mm), ticket com mesa/comanda, rodada e responsável, e reimpressão registrada. Detalhes em `docs/COMANDAS.md`.
+- **Banco:** migração 0046 (`20261226010000_ordena_0046_kitchen_print.sql`), exclusivamente aditiva, com RLS estrito por loja e sem extensões novas. Sem mudança em planos, preços, permissões, ORDENA Insight, PostHog ou n8n. O Garçom acompanha e marca entrega conforme a permissão, sem Financeiro e sem contato de clientes.
+- **Telas:** `pages/app/KitchenPrint.tsx`, `Tables.tsx`, `src/lib/kitchenTicket.ts`, `tables.ts` e `printing.ts`. Nenhum arquivo de despacho foi alterado.
+- **Testes (local):**
+  - `test:db`: ALL OK, 1576 asserções (60 novas em `99_kitchen_print.sql`);
+  - vitest: 581/581 (14 novos em `kitchenTicket.test.ts`);
+  - `e2e-cozinha`: 47/47;
+  - typecheck limpo; ESLint com 39 avisos, o mesmo número de antes.
+- **Bateria completa local:** Playwright 42 ok (6 pulados) e 605/605, orders 48/48, staff 49/49, routes 53/53, owner 38/39 (a falha conhecida "barra de hoje"), nav 180/180, ui 70/70, menu 45/45, CRM 82/82, reservas 51/51, tables 52/52, conta 49/49, transferências 39/39, cozinha 47/47.
+  - **Despacho:** na bateria falhou um passo de arrasto ("arrastar no quadro com o mouse"); rodado sozinho deu 131/132 (outro passo de arrasto, "subir no quadro: nova ordem no servidor") e, de novo, **132/132**. No `main`, a mesma suíte deu 132/132. A falha é intermitente, de arrasto, e a fase 4 não toca no despacho.
+  - **Contas a pagar:** 54/55 ("conta cancelada sai das atrasadas").
+  - **Comandas:** 38 passos ok e parada em "Histórico com filtros".
+- **Comparação com o `main`** (worktree separado, mesmo banco local): as falhas restantes também ocorrem lá e não vêm da fase 4:
+  - Contas a pagar: 54/55, mesma falha intermitente;
+  - Comandas: para no mesmo "Histórico com filtros". O filtro "hoje" usa a data UTC do navegador, e depois das 21h de Brasília o dia já virou;
+  - assistente: 27/29 no `main` (a prévia do link depende da Vercel; "sem forma de pagamento").
+- **Situação:** pronta no branch `feat/comandas-cozinha`, sem merge no `main`, sem migração em produção e sem deploy, aguardando aprovação.
