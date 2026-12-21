@@ -78,9 +78,13 @@ for (const [dev, opt] of [['iphone', devices['iPhone 13']], ['desktop', { viewpo
     await page.goto(`${BASE}/app/${SLUG}`)
     const img = main.getByRole('img', { name: 'Gráfico de vendas dos últimos 7 dias' })
     await img.waitFor({ timeout: 20000 })
-    // hoje tem vendas: a barra de hoje (a última) é a maior e precisa aparecer de verdade, não com 2 px
+    // hoje tem vendas: a barra de hoje (a última) é a maior e precisa aparecer de verdade, não com 3 px (o mínimo)
+    // pré-condição conferida no servidor: sem vendas hoje, a falha é da loja de teste, não do gráfico
+    const week = (await sb.rpc('dashboard_summary', { p_tenant: mem.tenant_id })).data?.last_7_days ?? []
+    const salesToday = Number(week.at(-1)?.sales ?? 0)
     const h = await img.evaluate((e) => { const bars = [...e.querySelectorAll('[title]')]; return { top: e.getBoundingClientRect().height, last: bars.at(-1).getBoundingClientRect().height } })
-    ok('Início com vendas: barra de hoje aparece no gráfico', h.last > h.top * 0.5, JSON.stringify(h))
+    ok('Início com vendas: barra de hoje aparece no gráfico', salesToday > 0 && h.last > h.top * 0.5,
+      salesToday > 0 ? JSON.stringify(h) : 'pré-condição: a loja não tem vendas hoje (no banco local, rode qa-local.mjs seed-sales antes)')
   }
   if (dev === 'desktop') {
     // falha simulada só no navegador: a tela mostra o problema e se recupera com "Tentar de novo"

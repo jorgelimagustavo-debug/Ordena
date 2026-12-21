@@ -59,6 +59,10 @@ LOCAL_SUPABASE_URL=http://127.0.0.1:54321 LOCAL_SUPABASE_PUBLISHABLE_KEY=<chave 
 LOCAL_DB_URL=<DB_URL local> QA_DIR=/caminho/fora/do/repo \
 node tests/e2e/helpers/qa-local.mjs provision l1     # imprime QA_SLUG e QA_OWNER_FILE
 ```
+Para o `e2e-owner ... com-dados`, a loja precisa ter vendas **hoje** (a loja local nasce vazia). Semeie antes, pelo
+caminho do app (o dono configura pela RLS e o pedido entra pela vitrine pública, com `place_order`):
+`QA_OWNER_FILE=<arquivo do dono> node tests/e2e/helpers/qa-local.mjs seed-sales <QA_SLUG>`. Sem isso, o passo
+"barra de hoje" falha com a mensagem de pré-condição, não como defeito do gráfico.
 Rode com `BASE_URL`, `ENV_FILE` (do stack local), `QA_SLUG` e `QA_OWNER_FILE`. Para limpar:
 `node tests/e2e/helpers/qa-local.mjs cleanup`. O script recusa qualquer endereço que não seja localhost/127.0.0.1.
 

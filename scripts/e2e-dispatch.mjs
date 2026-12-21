@@ -41,12 +41,33 @@ const ok = (n, c, x) => { if (c) { pass++; console.log('  ✔', n) } else { fail
 // Arraste (Camada 3, dnd kit) pela alça "Arrastar …": mouse em passos até o centro do item de destino.
 // mouse/teclado crus não esperam o botão ficar ativo como o click(): a tela desativa a lista enquanto grava a ação anterior
 const enabled = async (handle) => { await handle.waitFor({ timeout: 15000 }); const end = Date.now() + 15000; while (Date.now() < end && !(await handle.isEnabled())) await new Promise((r) => setTimeout(r, 200)) }
+// O mouse cru do Playwright não rola a página como o click(): se a alça está abaixo da borda da janela (depende de onde a
+// ação anterior deixou a rolagem), o botão é apertado fora da tela e o arraste nem começa. Por isso: centraliza a alça,
+// espera a rede assentar e a posição ficar parada, mede logo antes de apertar e confere no
+// anúncio do dnd kit que o arraste começou.
+const center = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
+async function settledBox(pg, el) {
+  await pg.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => undefined)
+  let prev = null
+  for (let i = 0; i < 40; i++) {
+    const b = await el.boundingBox()
+    if (b && prev && Math.abs(b.y - prev.y) < 1 && Math.abs(b.x - prev.x) < 1) return b
+    prev = b; await pg.waitForTimeout(100)
+  }
+  return prev
+}
+const dndLive = (pg) => pg.evaluate(() => [...document.querySelectorAll('[id^="DndLiveRegion"]')].map((e) => e.textContent).join(' '))
 async function dragByMouse(pg, handle, target) {
   await enabled(handle); await target.waitFor({ timeout: 15000 })
-  const h = await handle.boundingBox(); const t = await target.boundingBox()
-  await pg.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await pg.mouse.down()
-  for (let i = 1; i <= 12; i++) { await pg.mouse.move(h.x + h.width / 2, h.y + h.height / 2 + ((t.y + t.height / 2) - (h.y + h.height / 2)) * i / 12); await pg.waitForTimeout(16) }
+  await handle.evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'nearest' }))
+  // o alvo é medido uma vez, antes de apertar: durante o arraste o dnd kit desloca os itens para abrir espaço
+  const t = center(await settledBox(pg, target)); const h = center(await settledBox(pg, handle))
+  await pg.mouse.move(h.x, h.y); await pg.mouse.down()
+  await pg.mouse.move(h.x, h.y + Math.sign(t.y - h.y) * 6) // passa dos 4 px de ativação, já na direção do alvo
+  const started = await dndLive(pg).then((x) => /vai para|pegou/.test(x))
+  for (let i = 1; i <= 12; i++) { await pg.mouse.move(h.x, h.y + (t.y - h.y) * i / 12); await pg.waitForTimeout(16) }
   await pg.waitForTimeout(150); await pg.mouse.up(); await pg.waitForTimeout(300)
+  return started
 }
 // Teclado: Espaço pega, setas movem, Espaço solta (ou Esc cancela).
 async function dragByKeys(pg, handle, keys) {
@@ -267,8 +288,8 @@ ok('revisão: reordenar antes de criar (2, 1, 3)', JSON.stringify(revOrder) === 
   await dragByKeys(desk, h3, ['ArrowUp', 'Space'])
   ok('revisão: arrastar pelo teclado (2, 3, 1)', JSON.stringify(await nums()) === JSON.stringify([D2, D3, D1].map((o) => o.number)), JSON.stringify(await nums()))
   ok('revisão: anúncio em português para leitor de tela', flat(await rev.innerText()).includes(`pedido #${D3.number} ficou na posição 2 de 3`))
-  await dragByMouse(desk, h3, revList.getByRole('listitem').nth(2))
-  ok('revisão: arrastar com o mouse de volta (2, 1, 3)', JSON.stringify(await nums()) === JSON.stringify([D2, D1, D3].map((o) => o.number)), JSON.stringify(await nums()))
+  const began = await dragByMouse(desk, h3, revList.getByRole('listitem').nth(2))
+  ok('revisão: arrastar com o mouse de volta (2, 1, 3)', JSON.stringify(await nums()) === JSON.stringify([D2, D1, D3].map((o) => o.number)), JSON.stringify({ ordem: await nums(), arrasteComecou: began }))
 }
 ok('revisão: totais com a cobrar e troco', flat(await rev.innerText()).includes('3 paradas') && flat(await rev.innerText()).includes('troco a levar'))
 await revSel.selectOption({ label: 'Entregador Saída QA · Livre' })
@@ -290,8 +311,9 @@ await runBox.getByRole('button', { name: `Descer o pedido #${D1.number}` }).clic
 ok('descer de volta: (2, 1, 3)', JSON.stringify(await until(async () => { const p = await pos(); return p[0] === 2 ? p : null })) === '[2,1,3]')
 { // arraste no quadro: mouse leva o #1 ao topo, teclado devolve; o servidor grava a lista inteira
   const h1 = runBox.getByRole('button', { name: `Arrastar o pedido #${D1.number} para mudar a ordem` })
-  await dragByMouse(desk, h1, runBox.getByRole('listitem', { name: `Parada 1: pedido #${D2.number}` }))
-  ok('arrastar no quadro com o mouse: nova ordem no servidor (1, 2, 3)', JSON.stringify(await until(async () => { const p = await pos(); return p[0] === 1 ? p : null })) === '[1,2,3]')
+  const began = await dragByMouse(desk, h1, runBox.getByRole('listitem', { name: `Parada 1: pedido #${D2.number}` }))
+  const order = await until(async () => { const p = await pos(); return p[0] === 1 ? p : null })
+  ok('arrastar no quadro com o mouse: nova ordem no servidor (1, 2, 3)', JSON.stringify(order) === '[1,2,3]', JSON.stringify({ servidor: await pos(), arrasteComecou: began }))
   await runBox.getByRole('listitem', { name: `Parada 1: pedido #${D1.number}` }).waitFor({ timeout: 15000 })
   await dragByKeys(desk, h1, ['ArrowDown', 'Space'])
   ok('arrastar no quadro pelo teclado: de volta (2, 1, 3)', JSON.stringify(await until(async () => { const p = await pos(); return p[0] === 2 ? p : null })) === '[2,1,3]')
