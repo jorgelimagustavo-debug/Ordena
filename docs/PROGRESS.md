@@ -1765,3 +1765,7 @@ Publicação dos e-mails, 18/12/2026:
   - `e2e-dispatch`: **132/132 em 3 rodadas seguidas** sem latência e **132/132 em 5 rodadas seguidas** com latência aleatória de 0 a 900 ms (antes da correção: 4 de 4 falhas nesse cenário).
   - Limpeza no fim de cada bateria: 0 lojas e 0 contas de QA no banco local.
 - **Não mudou:** app, banco, migrações (continuam 46), permissões, planos, preços, morge, `teste-basic-d2b941`, ORDENA Insight, PostHog e n8n (desligados). Nada foi feito em produção.
+
+## ORDENA NEXA — Onda 0: auditoria (branch `feat/nexa-auditoria`), 21/12/2026 — só documentação
+- Documentos: `docs/nexa/ARCHITECTURE_AND_BILLING.md`, `docs/nexa/DATABASE_AND_SECURITY.md` e `docs/nexa/PROGRESS.md`.
+- Feito só com leitura (banco local e consultas de leitura em produção). Nenhuma mudança no app, no banco, nas migrações ou na produção; assinatura do banco de produção `62d30a5…`, igual à anterior.
