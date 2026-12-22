@@ -130,3 +130,22 @@ describe('Central: textos da tela', () => {
     expect(inboxFilterCounts({ ai: 2, human: 1, closed: 4, handoffs: 1, payment_proofs: 1 })).toEqual({ all: 3, ai: 2, human: 1, handoffs: 1, closed: 4 })
   })
 })
+
+import { HIGHLIGHT_STAGE_LABEL, highlightDismissKey, highlightView } from './nexa'
+describe('Destaque Estratégico do NEXA', () => {
+  it('desligado, nulo ou loja com NEXA: nada aparece', () => {
+    expect(highlightView(null)).toBeNull()
+    expect(highlightView({ sidebar: false, dashboard: false, state: 'active' })).toBeNull()
+  })
+  it('selo e convite nunca prometem contratação com as vendas fechadas', () => {
+    const v = highlightView({ sidebar: true, dashboard: false, stage: 'development', accepting_new: false })!
+    expect(v).toMatchObject({ sidebar: true, dashboard: false, badge: 'EM DESENVOLVIMENTO', cta: 'Conhecer o NEXA' })
+    expect(v.note).toMatch(/sem contratação/)
+    expect(highlightView({ sidebar: false, dashboard: true, stage: 'coming_soon', accepting_new: true })).toMatchObject({ badge: HIGHLIGHT_STAGE_LABEL.coming_soon, cta: 'Conhecer e contratar' })
+    expect(highlightView({ sidebar: true, dashboard: true, stage: 'x' as never })!.badge).toBe('EM DESENVOLVIMENTO')
+  })
+  it('dispensar vale por loja e por selo', () => {
+    expect(highlightDismissKey('t1', 'development')).not.toBe(highlightDismissKey('t1', 'coming_soon'))
+    expect(highlightDismissKey('t1', 'development')).not.toBe(highlightDismissKey('t2', 'development'))
+  })
+})

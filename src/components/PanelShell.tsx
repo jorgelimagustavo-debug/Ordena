@@ -25,6 +25,8 @@ interface Props {
   /** atalhos da barra inferior do celular (até 4; o 5º botão é sempre "Menu") */
   shortcuts: ShellItem[]
   footer: ShellAction[]
+  /** bloco opcional acima do rodapé do menu (ex.: destaque do NEXA); some no trilho do tablet */
+  aside?: ReactNode
   brand: ReactNode
   brandCompact: ReactNode
   title: string
@@ -84,6 +86,7 @@ function NavList({ p, responsive, onNavigate }: { p: Props; responsive: boolean;
           )
         })}
       </div>
+      {p.aside}
       <ul className={cn('space-y-0.5 border-t p-2', c.rule)}>
         {p.footer.map((a) => {
           const inner = <><a.icon className="size-4 shrink-0" aria-hidden /><span className={label}>{a.label}</span></>

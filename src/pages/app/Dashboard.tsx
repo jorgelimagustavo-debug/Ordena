@@ -18,6 +18,8 @@ import { reminderText, reminderTone } from '@/lib/payables'
 import { LimitMeter } from '@/components/gates'
 import { NAV } from '@/components/AppShell'
 import { PreparingBanner } from '@/components/PreparingBanner'
+import { NexaDashboardBanner } from '@/components/NexaHighlight'
+import { nexaHiddenForRole } from '@/lib/nexa'
 import { AlertList } from '@/components/Radar'
 import { useStorePause } from '@/components/StorePause'
 import { useRadar } from '@/lib/useRadar'
@@ -176,6 +178,7 @@ function Home() {
 
       <PreparingBanner />
       <PayablesBanner />
+      {t.hasPermission('nexa.view') && !nexaHiddenForRole(t.tenant.base_role) && <NexaDashboardBanner tenantId={t.tenant.tenant_id} base={base} />}
       {sum.error && <StaleDataAlert message={sum.error} onRetry={sum.reload} />}
 
       {zeroToday && period === 'today' && <EmptyToday url={storeUrl} onShare={share} />}

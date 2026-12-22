@@ -56,6 +56,11 @@ create function test.rv_day(p_date text default 'rv_D') returns jsonb language s
   $$ select public.reservations_day(test.get('rv_T')::uuid, test.get(p_date)::date) $$;
 create function test.rv_item(p_day jsonb, p_id text) returns jsonb language sql stable as
   $$ select r from jsonb_array_elements(p_day->'reservations') r where r->>'id' = test.get(p_id) $$;
+-- Reserva no quadro do dia em que ela começa, no fuso da loja: reservas marcadas em "agora ± minutos" podem cair
+-- no dia anterior ou no seguinte perto da meia-noite, então o teste não pode supor que estão no quadro de hoje.
+create function test.rv_on(p_id text) returns jsonb language sql security definer as $$
+  select test.rv_item(public.reservations_day(r.tenant_id, (r.starts_at at time zone t.timezone)::date), p_id)
+    from public.table_reservations r join public.tenants t on t.id = r.tenant_id where r.id = test.get(p_id)::uuid $$;
 grant execute on all functions in schema test to anon, authenticated;
 
 -- Cenário: loja PRO 24 h (dono, gerente, atendente, garçom, cozinha) e loja BASIC de outra pessoa.
@@ -101,7 +106,8 @@ select test.ok('mesas livres da menor para a maior; sem lugares cadastrados por 
 select test.ok('5 pessoas: só mesas que comportam (e a sem lugares cadastrados)',
   test.rv_labels(test.rv_slot(test.rv_slots(5), '19:00')) = array['Mesa 3', 'Mesa 4']);
 select test.ok('hoje: só horários que ainda não passaram',
-  (select bool_and((s->>'starts_at')::timestamptz > now()) from jsonb_array_elements(test.rv_slots(2, 'rv_today')->'slots') s));
+  -- depois do último horário do dia (23:30) a lista fica vazia: também vale
+  (select coalesce(bool_and((s->>'starts_at')::timestamptz > now()), true) from jsonb_array_elements(test.rv_slots(2, 'rv_today')->'slots') s));
 select test.ok('dia que já passou e além da antecedência (60 dias): sem horários, motivo fora do período',
   jsonb_array_length(test.rv_slots(2, 'rv_yesterday')->'slots') = 0 and test.rv_slots(2, 'rv_yesterday')->>'reason' = 'out_of_range'
   and test.rv_slots(2, 'rv_far')->>'reason' = 'out_of_range' and jsonb_array_length(test.rv_slots(2, 'rv_limit')->'slots') = 48);
@@ -227,10 +233,10 @@ values (test.get('rv_T')::uuid, test.get('rv_mesa3')::uuid, 'Gabi Chegando', '55
 insert into test.ctx select 'rv_'||lower(split_part(customer_name, ' ', 1)), id::text from public.table_reservations
  where tenant_id = test.get('rv_T')::uuid and customer_name in ('Gabi Chegando', 'Hugo', 'Iara', 'Jonas Atrasado');
 call test.login('rv.wai@t.local');
-select test.ok('reserva de hoje pode sentar; atrasada há 20 min aparece como atrasada',
-  (select bool_and((r->>'can_seat')::boolean) from jsonb_array_elements(test.rv_day('rv_today')->'reservations') r)
-  and (test.rv_item(test.rv_day('rv_today'), 'rv_jonas')->>'late')::boolean
-  and not (test.rv_item(test.rv_day('rv_today'), 'rv_gabi')->>'late')::boolean);
+select test.ok('reserva próxima pode sentar; atrasada há 20 min aparece como atrasada',
+  (select bool_and((test.rv_on(k)->>'can_seat')::boolean) from unnest(array['rv_gabi', 'rv_hugo', 'rv_iara', 'rv_jonas']) k)
+  and (test.rv_on('rv_jonas')->>'late')::boolean
+  and not (test.rv_on('rv_gabi')->>'late')::boolean);
 insert into test.ctx values ('rv_gabi_s', public.seat_reservation(test.get('rv_gabi')::uuid)->>'session_id');
 call test.su();
 select test.ok('Sentar abre a comanda da mesa com nome, telefone, pessoas, observação e o garçom como responsável',
@@ -248,7 +254,7 @@ select test.fails('sentar de novo', format($$select public.seat_reservation(%L)$
 select test.fails('reserva que sentou não se cancela', format($$select public.set_reservation_status(%L, 'cancelled')$$, test.get('rv_gabi')), '22023');
 -- Mesa 2 ocupada por uma comanda: Hugo não senta nela; Mesa 4 tem a reserva da Iara no horário.
 select public.open_service(test.get('rv_T')::uuid, test.get('rv_mesa2')::uuid, 2);
-select test.ok('quadro de reservas avisa mesa ocupada', (test.rv_item(test.rv_day('rv_today'), 'rv_hugo')->>'table_busy')::boolean);
+select test.ok('quadro de reservas avisa mesa ocupada', (test.rv_on('rv_hugo')->>'table_busy')::boolean);
 select test.fails('mesa ainda ocupada: não senta', format($$select public.seat_reservation(%L)$$, test.get('rv_hugo')), '23505');
 select test.fails('outra mesa com reserva no horário: recusada', format($$select public.seat_reservation(%L, %L)$$, test.get('rv_hugo'), test.get('rv_mesa4')), '23P01');
 select test.fails('mesa desativada: recusada', format($$select public.seat_reservation(%L, %L)$$, test.get('rv_hugo'), test.get('rv_mesa5')), '22023');
@@ -256,10 +262,10 @@ select test.fails('mesa de outra loja: não encontrada', format($$select public.
 select public.set_reservation_status(test.get('rv_iara')::uuid, 'cancelled');
 select test.ok('com a Iara cancelada, Hugo senta na Mesa 4 e a reserva passa para ela',
   (public.seat_reservation(test.get('rv_hugo')::uuid, test.get('rv_mesa4')::uuid)->>'label') = 'Mesa 4'
-  and (test.rv_item(test.rv_day('rv_today'), 'rv_hugo')->>'table_label') = 'Mesa 4'
-  and (test.rv_item(test.rv_day('rv_today'), 'rv_hugo')->>'status') = 'seated');
+  and (test.rv_on('rv_hugo')->>'table_label') = 'Mesa 4'
+  and (test.rv_on('rv_hugo')->>'status') = 'seated');
 select test.ok('"não veio" depois do horário', (public.set_reservation_status(test.get('rv_jonas')::uuid, 'no_show')->>'status') = 'no_show'
-  and not (test.rv_item(test.rv_day('rv_today'), 'rv_jonas')->>'can_seat')::boolean);
+  and not (test.rv_on('rv_jonas')->>'can_seat')::boolean);
 
 -- 8. Fuso, faixa que passa da meia-noite e loja fechada no dia ----------------------------------
 call test.su();

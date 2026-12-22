@@ -208,6 +208,25 @@ Branch criado a partir de `f5d458b` (`feat/nexa-wave-2`). Sem merge no `main`, s
 - Mídia recebida fica disponível só enquanto a Meta guarda o arquivo; nada é armazenado no ORDENA.
 - Modelos aprovados fora da janela de 24 h, opt-out, retenção/expurgo e resposta em áudio (síntese): próxima onda.
 
+## Destaque Estratégico do NEXA (branch `feat/nexa-wave-3`, 22/12/2026) — NÃO publicado
+- Migração `0050_nexa_highlight` (aditiva): `nexa_settings.highlight_sidebar`, `highlight_dashboard` (**desligados por
+  padrão**) e `highlight_stage` (`development` = EM DESENVOLVIMENTO, `coming_soon` = EM BREVE).
+- `nexa_highlight(loja)`: só para quem tem `nexa.view` na loja (nunca Garçom, Cozinha ou Entregador) e só se a loja
+  não tem NEXA vigente; devolve apenas os interruptores, o selo e se as vendas estão abertas (sem preço nem cobrança).
+- `nexa_admin_set_highlight` (somente administrador do NEXA; leitor não altera), auditado (`highlight_updated`). Não
+  mexe em `accepting_new` nem nas regras.
+- Telas: card discreto no menu lateral (acima de "Ver loja pública"; some no trilho do tablet; aparece na gaveta do
+  celular), banner no Início que a loja pode dispensar (volta se o selo mudar) e o card "Destaque nas lojas" na
+  GESTÃO NEXA. Com as vendas fechadas o convite é "Conhecer o NEXA" e avisa que ainda não há contratação.
+- Validação: `99_nexa_wave3_highlight.sql` (18 asserções); vitest; checagem visual local (desktop e celular, sem estouro;
+  desligado não aparece; loja com NEXA não vê; dispensar funciona; MASTER liga e desliga).
+
+## Teste de reservas determinístico perto da meia-noite
+- `99_reservations.sql` supunha que reservas em "agora ± minutos" caem no quadro de hoje; perto da meia-noite elas
+  caem no dia anterior ou no seguinte. Agora cada reserva é procurada no quadro do dia em que começa (fuso da loja) e
+  "só horários futuros hoje" aceita a lista vazia depois do último horário. Só o teste mudou (nenhuma regra).
+- Conferido simulando o fuso da loja às 00:07 e às 23:38: a versão antiga falha nos dois, a nova passa.
+
 ## Decisões que dependem do proprietário
 1. **Modelo de número:** cada loja conecta o **próprio** número (Embedded Signup; o ORDENA vira Tech Provider da Meta)
    ou um número único do ORDENA para todas as lojas? Recomendo o número da loja.

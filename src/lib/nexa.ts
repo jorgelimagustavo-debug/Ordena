@@ -115,7 +115,8 @@ export function nexaHiddenForRole(baseRole: string | null | undefined) {
 export interface NexaAdminOverview {
   can_edit: boolean
   settings: { accepting_new: boolean; grace_days: number; suspend_after_days: number; overage_policy: 'block' | 'notify'
-    renewal_window_days: number; checkout_expiry_hours: number; updated_at: string }
+    renewal_window_days: number; checkout_expiry_hours: number; updated_at: string
+    highlight_sidebar: boolean; highlight_dashboard: boolean; highlight_stage: NexaHighlightStage }
   versions: { id: string; version: number; price_monthly: number; conversation_quota: number | null; ai_reply_quota: number | null
     status: 'published' | 'archived'; notes: string | null; published_at: string; archived_at: string | null; subscribers: number }[]
   subscribers: { subscription_id: string; tenant_id: string; tenant_name: string; tenant_slug: string; is_test: boolean
@@ -225,3 +226,21 @@ export function inboxFilterCounts(c: NexaInboxCounts): Record<NexaInboxFilter, n
 }
 
 export interface NexaChannelOptions { catalog_images_enabled: boolean; audio_reply_enabled: boolean; order_taking_enabled: boolean; can_manage: boolean }
+
+// ---- Destaque Estratégico (migration 0050) -------------------------------------------------------------------------
+export type NexaHighlightStage = 'development' | 'coming_soon'
+export interface NexaHighlight { sidebar: boolean; dashboard: boolean; stage?: NexaHighlightStage; state?: string; accepting_new?: boolean }
+export const HIGHLIGHT_STAGE_LABEL: Record<NexaHighlightStage, string> = { development: 'EM DESENVOLVIMENTO', coming_soon: 'EM BREVE' }
+
+/** O que mostrar na loja. Nunca promete contratação: com vendas fechadas o convite é só para conhecer. */
+export function highlightView(h: NexaHighlight | null | undefined) {
+  if (!h || (!h.sidebar && !h.dashboard)) return null
+  const stage = h.stage === 'coming_soon' ? 'coming_soon' : 'development'
+  return {
+    sidebar: h.sidebar, dashboard: h.dashboard, stage, badge: HIGHLIGHT_STAGE_LABEL[stage],
+    cta: h.accepting_new ? 'Conhecer e contratar' : 'Conhecer o NEXA',
+    note: h.accepting_new ? 'Contratação à parte do seu plano.' : 'Ainda sem contratação: avisamos quando abrir.',
+  }
+}
+/** Chave para "dispensar" o banner por loja e por selo (um selo novo volta a aparecer). */
+export const highlightDismissKey = (tenantId: string, stage: string) => `ordena.nexa.highlight.${tenantId}.${stage}`

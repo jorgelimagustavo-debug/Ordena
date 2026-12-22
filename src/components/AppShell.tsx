@@ -10,6 +10,7 @@ import { Logo, LogoMark } from '@/components/Logo'
 import { PayablesReminderProvider, usePayablesReminders } from '@/lib/payablesReminders'
 import { pendingTotal, reminderText } from '@/lib/payables'
 import { nexaHiddenForRole } from '@/lib/nexa'
+import { NexaSidebarCard } from '@/components/NexaHighlight'
 
 export type NavGroup = 'Operação do Dia' | 'Gestão' | 'Configurações e Conta'
 interface NavItem { to: string; label: string; icon: ComponentType<{ className?: string }>; perm: string; feature?: string; group?: NavGroup }
@@ -83,6 +84,7 @@ function Shell() {
 
   return (
     <PanelShell navLabel="Menu do estabelecimento" groups={groups} shortcuts={shortcuts} title={t.tenant.name} subtitle={role}
+      aside={t.hasPermission('nexa.view') && !nexaHiddenForRole(t.tenant.base_role) ? <NexaSidebarCard tenantId={t.tenant.tenant_id} base={base} /> : undefined}
       brand={brand} brandCompact={<Link to="/" aria-label="ORDENA" className="grid size-11 place-items-center"><LogoMark className="h-6" /></Link>}
       footer={[
         { label: 'Ver loja pública', icon: Store, href: `/${t.tenant.slug}` },

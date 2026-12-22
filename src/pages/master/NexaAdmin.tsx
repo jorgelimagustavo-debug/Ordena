@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useData } from '@/lib/useData'
 import { date, dateTime, money } from '@/lib/format'
-import { NEXA_STATE, nexaPendingTotal, validateOffer, type NexaAdminOverview } from '@/lib/nexa'
+import { HIGHLIGHT_STAGE_LABEL, NEXA_STATE, nexaPendingTotal, validateOffer, type NexaAdminOverview, type NexaHighlightStage } from '@/lib/nexa'
 import { Alert, Badge, Button, Card, confirmAction, Field, Input, LoadError, Modal, PageHeader, PageSkeleton, Select, Stat, Switch, Table, Textarea, useToast } from '@/components/ui'
 import { useAction } from '@/components/gates'
 
@@ -44,6 +44,7 @@ export default function NexaAdmin() {
       <div className="grid gap-4 lg:grid-cols-2">
         <OfferCard current={current} canEdit={d.can_edit} reload={ov.reload} />
         <RulesCard s={d.settings} hasQuotas={Boolean(current && current.conversation_quota && current.ai_reply_quota)} canEdit={d.can_edit} reload={ov.reload} />
+        <HighlightCard s={d.settings} canEdit={d.can_edit} reload={ov.reload} />
       </div>
 
       <Card title={`Assinantes (${d.subscribers.length})`}>
@@ -154,6 +155,32 @@ function RulesCard({ s, hasQuotas, canEdit, reload }: { s: NexaAdminOverview['se
         </Select></Field>
       </div>
       {canEdit && <div className="mt-4"><Button onClick={save}>Salvar regras</Button></div>}
+    </Card>
+  )
+}
+
+/** Destaque Estratégico: card no menu lateral e banner no Início das lojas sem NEXA. Só comunicação: não abre vendas. */
+function HighlightCard({ s, canEdit, reload }: { s: NexaAdminOverview['settings']; canEdit: boolean; reload: () => void }) {
+  const run = useAction()
+  const [f, setF] = useState({ sidebar: s.highlight_sidebar, dashboard: s.highlight_dashboard, stage: s.highlight_stage })
+  const changed = f.sidebar !== s.highlight_sidebar || f.dashboard !== s.highlight_dashboard || f.stage !== s.highlight_stage
+  async function save() {
+    if ((f.sidebar || f.dashboard) && !(s.highlight_sidebar || s.highlight_dashboard) && !(await confirmAction({ title: 'Mostrar o destaque nas lojas?',
+      message: `As lojas sem NEXA passam a ver o selo "${HIGHLIGHT_STAGE_LABEL[f.stage]}". Isso não abre contratações nem cobra nada.`, confirmLabel: 'Mostrar' }))) return
+    if (await run(() => supabase.rpc('nexa_admin_set_highlight', { p_sidebar: f.sidebar, p_dashboard: f.dashboard, p_stage: f.stage }), 'Destaque salvo')) reload()
+  }
+  return (
+    <Card title="Destaque nas lojas">
+      <p className="mb-3 text-sm text-stone-600">Aparece só para quem pode ver o NEXA na loja (nunca Garçom, Cozinha ou Entregador) e some quando a loja já tem o NEXA. Não abre contratações: isso continua em Regras.</p>
+      <div className="space-y-3">
+        <Switch label="Card no menu lateral" description="Discreto, acima de Sair." checked={f.sidebar} disabled={!canEdit} onChange={(v) => setF({ ...f, sidebar: v })} />
+        <Switch label="Banner no Início" description="A loja pode dispensar; volta se o selo mudar." checked={f.dashboard} disabled={!canEdit} onChange={(v) => setF({ ...f, dashboard: v })} />
+        <Field label="Selo"><Select value={f.stage} disabled={!canEdit} onChange={(e) => setF({ ...f, stage: e.target.value as NexaHighlightStage })}>
+          <option value="development">{HIGHLIGHT_STAGE_LABEL.development}</option>
+          <option value="coming_soon">{HIGHLIGHT_STAGE_LABEL.coming_soon}</option>
+        </Select></Field>
+      </div>
+      {canEdit && <div className="mt-4"><Button onClick={save} disabled={!changed}>Salvar destaque</Button></div>}
     </Card>
   )
 }

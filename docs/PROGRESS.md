@@ -1805,3 +1805,5 @@ Publicação dos e-mails, 18/12/2026:
 - Edge Functions (não implantadas): worker com reagendamento curto, envio imediato pela Central, `nexa-media` nova.
 - Tela `/app/<loja>/nexa`: Central de atendimento e Opções do atendimento (pedidos desligados por padrão).
 - `accepting_new = false`, sem cobrança real, sem `pgmq`/`pg_net` instalados; detalhes em `docs/nexa/PROGRESS.md`.
+- Destaque Estratégico (migração `0050`, desligado por padrão): card no menu, banner no Início e controle na GESTÃO
+  NEXA; só comunicação, sem abrir vendas. Teste `99_reservations` determinístico perto da meia-noite.
