@@ -14,8 +14,12 @@ GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso 
   só após sucesso; espera crescente e no máximo 8 tentativas (`failed`); posse com prazo; varredura a cada chamada,
   reprocessamento protegido pela chave de serviço, `admin_requeue_payment_webhook` e `admin_payment_webhook_health`.
 - Migration `0053_mp_webhook_recovery` (aditiva) e `mercadopago-webhook` alterada. Testes: `test:db` ALL OK
-  (45 asserções novas), `test:billing` 122/122 (32 novas cobrindo os 8 cenários obrigatórios), vitest 656/656,
-  typecheck, ESLint e build ok.
+  (56 asserções novas), `test:billing` 145/145 (55 novas: os 8 cenários obrigatórios e as correções P1–P9 da
+  revisão pré-merge), vitest 656/656, typecheck, ESLint e build ok.
+- Revisão pré-merge (P1–P9): tempo limite e varredura depois da resposta, erros de configuração e falha do
+  `/users/me` viram nova tentativa, recolocar na fila reabre evento com erro, casos em revisão no painel, assinatura
+  feita no teste estornada volta a ser teste, token próprio `MP_REPROCESS_TOKEN`, rótulo "retomado" e privilégios da
+  sequência. Agendamento recomendado: Vercel Cron (se Pro); nada configurado.
 - Publicação e reversão: [MP_WEBHOOK_R2_R3.md](MP_WEBHOOK_R2_R3.md). Ordem: migration primeiro, função depois.
 
 ## Pente-fino, fase 2 — publicação de S3, S6 e S5 em 22/12/2026 (S1 pendente)

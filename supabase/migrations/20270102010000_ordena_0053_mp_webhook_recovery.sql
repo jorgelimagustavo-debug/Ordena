@@ -9,8 +9,8 @@
 --       * private.apply_checkout_reversed trata os dois estados, com trava na cobrança e na assinatura;
 --       * a cobrança aprovada passa a "refunded" (com o tipo: estorno ou chargeback em raw.reversal);
 --       * a assinatura só é suspensa quando é a VIGENTE, foi paga por ESTA cobrança, está ativa/em atraso e
---         nenhum pagamento mais novo foi aprovado depois. Renovação antecipada: devolve só o período pago por
---         esta cobrança e mantém o período anterior, que já estava pago;
+--         nenhum pagamento mais novo foi aprovado depois. Se o período pago ainda não começou, devolve só ele:
+--         renovação antecipada mantém o período anterior; assinatura feita no teste grátis volta a ser teste;
 --       * estorno de OUTRO pagamento (duplicado), notificação repetida ou fora de ordem não revogam nada; o
 --         que não puder ser decidido automaticamente vira "payment_needs_review";
 --       * "aprovado" que chegue depois do estorno é ignorado (não reativa) e vai para revisão;
@@ -25,8 +25,9 @@
 --       * falha temporária: nova tentativa com espera crescente (30 s, 2 min, 8 min, 32 min, ~2 h, 6 h...),
 --         no máximo 8 tentativas; depois o item fica "failed" e aparece no painel de saúde;
 --       * notificação nova durante o processamento recoloca o item na fila (nada se perde);
---       * recuperação: o próprio webhook varre itens vencidos a cada chamada; o MASTER pode recolocar um item
---         na fila (admin_requeue_payment_webhook) e acompanhar a saúde (admin_payment_webhook_health).
+--       * recuperação: o próprio webhook varre itens vencidos depois de responder; o MASTER pode recolocar um
+--         item na fila (admin_requeue_payment_webhook, que reabre evento terminado em erro) e acompanhar a saúde
+--         e os casos em revisão (admin_payment_webhook_health).
 --
 -- Aditiva: nenhuma tabela, coluna, dado ou política existente é alterado. Só service_apply_checkout é
 -- recriada (mesma assinatura e mesmos privilégios) para rotear os novos estados. As funções service_* são só da
@@ -62,8 +63,10 @@ create index payment_webhook_inbox_lease_idx on public.payment_webhook_inbox(loc
 alter table public.payment_webhook_inbox enable row level security;
 revoke all on public.payment_webhook_inbox from public, anon, authenticated, service_role;
 grant select on public.payment_webhook_inbox to authenticated;   -- filtrado pela política abaixo
+-- os privilégios padrão do projeto dariam USAGE/UPDATE da sequência a anon e authenticated
+revoke all on sequence public.payment_webhook_inbox_id_seq from public, anon, authenticated;
 create policy payment_webhook_inbox_admin on public.payment_webhook_inbox for select to authenticated
-  using (private.is_platform_admin());
+  using ((select private.is_platform_admin()));
 
 -- 2. Estorno e chargeback (R2) ------------------------------------------------------------------------------
 create function private.apply_checkout_reversed(p_checkout uuid, p_reversal text, p_provider_payment_id text,
@@ -148,18 +151,34 @@ begin
                               'subscription', 'unchanged', 'subscription_status', v_s.status);
   end if;
 
-  -- Renovação antecipada: o período pago por esta cobrança ainda não começou. Devolve só ele e mantém o anterior.
-  if v_c.kind = 'renewal' and v_s.current_period_start is not null and v_s.current_period_start > now() then
+  -- O período pago por esta cobrança ainda não começou: devolve só ele, sem tirar o que a loja já tinha.
+  if v_s.current_period_start is not null and v_s.current_period_start > now() then
     v_end := v_s.current_period_start;
-    update public.subscriptions
-       set current_period_end = v_end,
-           current_period_start = v_end - private.cycle_interval(v_s.billing_cycle)
-     where id = v_s.id;
-    perform private.log_sub_event(v_s.id, v_c.tenant_id, v_type, v_s.status, v_s.status,
-              v_info || jsonb_build_object('subscription', 'period_reverted', 'previous_period_end', v_s.current_period_end,
-                                           'period_end', v_end));
-    return jsonb_build_object('status', 'reversed', 'checkout_id', v_c.id, 'reversal', p_reversal,
-                              'subscription', 'period_reverted', 'subscription_id', v_s.id, 'period_end', v_end);
+    -- Assinou durante o teste grátis: volta a ser teste até o fim original (os dias grátis não eram pagos).
+    if v_c.kind = 'trial_conversion' then
+      update public.subscriptions
+         set status = 'trialing', trial_ends_at = v_end, current_period_start = null, current_period_end = null
+       where id = v_s.id;
+      perform private.log_sub_event(v_s.id, v_c.tenant_id, v_type, v_s.status, 'trialing',
+                v_info || jsonb_build_object('subscription', 'trial_restored', 'trial_ends_at', v_end));
+      return jsonb_build_object('status', 'reversed', 'checkout_id', v_c.id, 'reversal', p_reversal,
+                                'subscription', 'trial_restored', 'subscription_id', v_s.id, 'trial_ends_at', v_end);
+    end if;
+    -- Renovação antecipada (com ou sem troca de plano): mantém o período anterior, que já estava pago.
+    if v_c.kind = 'renewal' then
+      update public.subscriptions
+         set current_period_end = v_end,
+             current_period_start = v_end - private.cycle_interval(v_s.billing_cycle)
+       where id = v_s.id;
+      perform private.log_sub_event(v_s.id, v_c.tenant_id, v_type, v_s.status, v_s.status,
+                v_info || jsonb_build_object('subscription', 'period_reverted', 'previous_period_end', v_s.current_period_end,
+                                             'period_end', v_end,
+                                             -- renovação com troca de plano criou uma assinatura nova: o plano anterior
+                                             -- é que estava pago até v_end; o MASTER pode querer ajustar
+                                             'review_suggested', v_s.created_at >= v_c.approved_at - interval '5 seconds'));
+      return jsonb_build_object('status', 'reversed', 'checkout_id', v_c.id, 'reversal', p_reversal,
+                                'subscription', 'period_reverted', 'subscription_id', v_s.id, 'period_end', v_end);
+    end if;
   end if;
 
   update public.subscriptions set status = 'suspended' where id = v_s.id;
@@ -330,6 +349,18 @@ begin
                              from public.payment_webhook_inbox where status in ('pending', 'processing')),
     'events_open_10min',  (select count(*) from public.payment_webhook_events
                             where processed_at is null and received_at < now() - interval '10 minutes'),
+    -- casos que o motor não decide sozinho (estorno de pagamento duplicado, "aprovado" depois de chargeback...)
+    'needs_review_30d',   (select count(*) from public.subscription_events
+                            where type = 'payment_needs_review' and created_at > now() - interval '30 days'),
+    'needs_review',       (select coalesce(jsonb_agg(x order by x.created_at desc), '[]'::jsonb) from (
+                             select e.created_at, e.tenant_id, e.payload->>'reason' as reason,
+                                    e.payload->>'checkout_id' as checkout_id, e.payload->>'provider_payment_id' as provider_payment_id
+                               from public.subscription_events e
+                              where e.type = 'payment_needs_review' and e.created_at > now() - interval '30 days'
+                              order by e.created_at desc limit 50) x),
+    'review_suggested_30d', (select count(*) from public.subscription_events
+                              where type in ('payment_refunded', 'payment_charged_back')
+                                and (payload->>'review_suggested')::boolean and created_at > now() - interval '30 days'),
     'needs_attention',    (select coalesce(jsonb_agg(x order by x.last_received_at), '[]'::jsonb) from (
                              select resource_id, status, attempts, notifications, last_error, last_received_at, next_attempt_at
                                from public.payment_webhook_inbox
@@ -339,9 +370,11 @@ begin
 end $$;
 
 -- Recoloca um item na fila para processar já (consulta o estado atual no Mercado Pago; efeitos são idempotentes).
+-- Se o último evento terminou em erro de regra ("erro: ..."), ele é reaberto para ser aplicado de novo depois que a
+-- causa for corrigida (sem isso o reprocessamento só responderia "duplicate").
 create function public.admin_requeue_payment_webhook(p_resource text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare r public.payment_webhook_inbox;
+declare r public.payment_webhook_inbox; v_reopened bigint;
 begin
   if not private.is_platform_admin() then raise exception 'Acesso negado' using errcode = '42501'; end if;
   update public.payment_webhook_inbox
@@ -351,10 +384,16 @@ begin
   if r.id is null then
     raise exception 'Item não encontrado ou em processamento' using errcode = 'P0002';
   end if;
+  update public.payment_webhook_events
+     set processed_at = null
+   where provider = 'mercadopago' and event_key = r.last_event_key and processed_at is not null and result like 'erro:%'
+  returning id into v_reopened;
   insert into public.audit_logs(tenant_id, actor_user_id, action, entity, entity_id, after, reason)
   values (null, auth.uid(), 'payment_webhook.requeue', 'payment_webhook_inbox', r.id::text,
-          jsonb_build_object('resource_id', r.resource_id), 'reprocessamento manual pelo MASTER');
-  return jsonb_build_object('status', r.status, 'resource_id', r.resource_id);
+          jsonb_build_object('resource_id', r.resource_id, 'reopened_event_id', v_reopened,
+                             'event_key', case when v_reopened is not null then r.last_event_key end),
+          'reprocessamento manual pelo MASTER');
+  return jsonb_build_object('status', r.status, 'resource_id', r.resource_id, 'reopened_event', v_reopened is not null);
 end $$;
 
 revoke execute on function public.admin_payment_webhook_health() from public, anon;

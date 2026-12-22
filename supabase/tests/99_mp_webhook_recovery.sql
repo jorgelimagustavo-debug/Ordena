@@ -200,5 +200,68 @@ select test.ok('histórico preservado: nenhuma cobrança ou assinatura apagada',
   (select count(*) from public.billing_checkouts where id in (test.get('ck_ren')::uuid, test.get('ck_b')::uuid)) = 2
   and (select count(*) from public.subscriptions where tenant_id in (test.get('mpw_A')::uuid, test.get('mpw_B')::uuid)) = 2);
 
+-- ============================================================================================
+-- 5. Correções da revisão pré-merge (P4, P5, P6, P9)
+-- ============================================================================================
+select test.ok('P9 sequência da fila sem USAGE/UPDATE para anon e authenticated',
+  not has_sequence_privilege('anon', 'public.payment_webhook_inbox_id_seq', 'usage')
+  and not has_sequence_privilege('authenticated', 'public.payment_webhook_inbox_id_seq', 'usage')
+  and not has_sequence_privilege('authenticated', 'public.payment_webhook_inbox_id_seq', 'update'));
+select test.ok('P9 política da fila avalia o administrador uma vez por consulta ((select ...))',
+  (select qual from pg_policies where tablename = 'payment_webhook_inbox' and policyname = 'payment_webhook_inbox_admin')
+    ilike '%select private.is_platform_admin()%');
+
+-- P4: evento terminado em erro é reaberto ao recolocar; evento com sucesso não
+select test.mp($x$public.service_mp_inbox_receive('q4')$x$);
+insert into test.ctx values ('tk_q4', test.mp($x$public.service_mp_inbox_claim('q4', 1, 60)$x$)->0->>'token');
+insert into test.ctx values ('ev_q4', test.mp(format($x$public.service_mp_event_begin(%L, 'payment:q4:approved', '{}')$x$, test.get('tk_q4')))->>'id');
+select test.mp(format($x$public.service_mp_inbox_finish(%L, 'done', 'erro: Valor pago inferior', null, %s, 'payment:q4:approved')$x$,
+  test.get('tk_q4'), test.get('ev_q4')));
+select test.ok('P4 pré-condição: evento concluído com erro', (select processed_at is not null and result like 'erro:%'
+  from public.payment_webhook_events where id = test.get('ev_q4')::bigint));
+call test.login('mpw.admin@t.local');
+select test.ok('P4 recolocar reabre o evento com erro', (public.admin_requeue_payment_webhook('q4')->>'reopened_event')::boolean);
+call test.su();
+select test.ok('P4 evento reaberto (processed_at nulo) e item pendente', (select processed_at is null from public.payment_webhook_events where id = test.get('ev_q4')::bigint)
+  and (test.mp_inbox('q4')).status = 'pending');
+update public.payment_webhook_events set processed_at = now(), result = '{"status":"activated"}' where id = test.get('ev_q4')::bigint;
+call test.login('mpw.admin@t.local');
+select test.ok('P4 evento concluído com sucesso não é reaberto', not (public.admin_requeue_payment_webhook('q4')->>'reopened_event')::boolean);
+call test.su();
+select test.ok('P4 continua concluído', (select processed_at is not null from public.payment_webhook_events where id = test.get('ev_q4')::bigint));
+
+-- P6: assinatura feita durante o teste grátis volta a ser teste no estorno
+insert into auth.users(email) values ('mpw.owner.c@t.local');
+call test.login('mpw.owner.c@t.local');
+insert into test.ctx values ('mpw_C', public.create_tenant('Webhook C', 'webhook-c', '41999996003', 'pro', 'restaurante')::text);
+call test.su();
+insert into test.ctx values ('C_trial', (test.mp_sub('mpw_C')).trial_ends_at::text);
+with c as (
+  insert into public.billing_checkouts(tenant_id, subscription_id, kind, plan_version_id, billing_cycle, amount, provider)
+  select s.tenant_id, s.id, 'trial_conversion', s.plan_version_id, 'monthly', 10, 'mercadopago'
+    from public.subscriptions s where s.tenant_id = test.get('mpw_C')::uuid and s.is_current
+  returning id)
+insert into test.ctx select 'ck_c', c.id::text from c;
+select test.ok('P6 pré-condição: assinatura no teste aprovada, período pago começa no fim do teste',
+  test.mp(format($x$public.service_apply_checkout(%L, 'approved', 'pay-c-1', 10, '{}')$x$, test.get('ck_c')))->>'status' = 'activated'
+  and (test.mp_sub('mpw_C')).status = 'active'
+  and abs(extract(epoch from (test.mp_sub('mpw_C')).current_period_start - test.get('C_trial')::timestamptz)) < 1);
+insert into test.ctx values ('C_rev', test.mp(format($x$public.service_apply_checkout(%L, 'refunded', 'pay-c-1', null, '{}')$x$, test.get('ck_c')))::text);
+select test.ok('P6 estorno: volta a ser teste até o fim original, sem suspender',
+  test.get('C_rev')::jsonb->>'subscription' = 'trial_restored' and (test.mp_sub('mpw_C')).status = 'trialing'
+  and abs(extract(epoch from (test.mp_sub('mpw_C')).trial_ends_at - test.get('C_trial')::timestamptz)) < 1
+  and private.subscription_is_valid(test.mp_sub('mpw_C')));
+select test.ok('P6 evento registrado de active para trialing',
+  exists (select 1 from public.subscription_events where tenant_id = test.get('mpw_C')::uuid and type = 'payment_refunded'
+           and from_status = 'active' and to_status = 'trialing'));
+
+-- P5: painel conta e lista os casos em revisão e as sugestões de revisão
+call test.login('mpw.admin@t.local');
+select test.ok('P5 painel traz needs_review_30d, needs_review e review_suggested_30d',
+  public.admin_payment_webhook_health() ?& array['needs_review_30d', 'needs_review', 'review_suggested_30d']
+  and (public.admin_payment_webhook_health()->>'needs_review_30d')::int >= 1
+  and public.admin_payment_webhook_health()->'needs_review'->0 ?& array['reason', 'tenant_id', 'checkout_id']);
+call test.su();
+
 call test.su();
 select count(*) from test.results;

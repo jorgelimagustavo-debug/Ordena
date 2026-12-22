@@ -2,7 +2,8 @@
 import http from 'node:http'; import { sql, lit } from './db.mjs'
 export const SERVICE_KEY = 'local-service-key', ANON_KEY = 'local-anon-key'
 export const calls = []
-// Injeção de falhas (só no teste): faults[nome_da_rpc] = n faz as próximas n chamadas responderem como banco fora do ar.
+// Injeção de falhas (só no teste): faults[nome_da_rpc] = n faz as próximas n chamadas responderem como banco fora do ar;
+// faults[nome_da_rpc] = { n, status, code, message } simula um erro específico (ex.: função ausente PGRST202).
 export const faults = {}
 const who = (req) => {
   const a = (req.headers.authorization ?? '').replace(/^Bearer /, '')
@@ -21,7 +22,10 @@ export function start(port) {
       try {
         if (u.pathname === '/auth/v1/user') return ctx.uid ? send(200, { id: ctx.uid, aud: 'authenticated', role: 'authenticated', email: sql(`select email from auth.users where id = ${lit(ctx.uid)}`) }) : send(401, { msg: 'invalid JWT' })
         const rpc = /^\/rest\/v1\/rpc\/(\w+)$/.exec(u.pathname)
-        if (rpc && faults[rpc[1]] > 0) { faults[rpc[1]]--; return send(503, { code: 'PGRST001', message: 'Could not connect with the database (falha simulada)', details: null, hint: null }) }
+        if (rpc && faults[rpc[1]]) {   // número (banco fora do ar) ou { n, status, code, message } (erro específico)
+          const f = typeof faults[rpc[1]] === 'number' ? { n: faults[rpc[1]], status: 503, code: 'PGRST001', message: 'Could not connect with the database (falha simulada)' } : faults[rpc[1]]
+          if (f.n > 0) { f.n--; if (typeof faults[rpc[1]] === 'number') faults[rpc[1]]--; return send(f.status, { code: f.code, message: f.message, details: null, hint: null }) }
+        }
         if (rpc) { const a = JSON.parse(body || '{}'); const args = Object.entries(a).map(([k, v]) => `${k} => ${v !== null && typeof v === 'object' ? lit(JSON.stringify(v)) + '::jsonb' : typeof v === 'number' ? v : lit(v)}`).join(', ')
           return send(200, sql(`select to_jsonb(public.${rpc[1]}(${args}))`, ctx)) }
         const t = /^\/rest\/v1\/(\w+)$/.exec(u.pathname)[1]; const sel = u.searchParams.get('select') ?? '*'

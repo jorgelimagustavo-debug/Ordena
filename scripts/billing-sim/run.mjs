@@ -11,7 +11,7 @@ Object.assign(process.env, { SUPABASE_URL: `http://127.0.0.1:${PORT}`, SUPABASE_
 const setMP = (o) => { for (const k of ['MP_ENV', 'MP_ACCESS_TOKEN', 'MP_ALLOW_NON_TEST_TOKEN', 'MP_WEBHOOK_SECRET']) delete process.env[k]; Object.assign(process.env, o) }
 const logs = []; const origErr = console.error; console.error = (...a) => logs.push(a.map((x) => x instanceof Error ? x.stack : typeof x === 'string' ? x : JSON.stringify(x)).join(' '))
 // ---------- mock da API do Mercado Pago ----------
-const mp = { calls: [], payments: new Map(), down: false }
+const mp = { calls: [], payments: new Map(), down: false, hang: false, meDown: false }
 const realFetch = globalThis.fetch
 globalThis.fetch = async (input, init = {}) => {
   const url = typeof input === 'string' ? input : input.url
@@ -19,6 +19,8 @@ globalThis.fetch = async (input, init = {}) => {
   const path = new URL(url).pathname; const auth = new Headers(init.headers).get('authorization')
   mp.calls.push({ path, method: init.method ?? 'GET', token: auth?.replace('Bearer ', ''), body: init.body ? JSON.parse(init.body) : null })
   if (mp.down) return new Response('{"message":"internal"}', { status: 500 })
+  if (mp.hang) return new Promise((_, rej) => { const s = init.signal; if (s) s.addEventListener('abort', () => rej(s.reason ?? new Error('aborted')), { once: true }) })
+  if (mp.meDown && path === '/users/me') return new Response('{"message":"internal"}', { status: 500 })
   if (path === '/checkout/preferences') { const id = 'pref-' + mp.calls.length; return Response.json({ id, init_point: `https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=${id}`, sandbox_init_point: `https://sandbox.mercadopago.com.br/checkout/v1/redirect?pref_id=${id}` }) }
   if (path === '/users/me') return Response.json(/TESTUSER/.test(auth ?? '') ? { id: 3900000001, site_id: 'MLB', tags: ['test_user', 'normal'] } : { id: 1000000001, site_id: 'MLB', tags: ['normal'] })
   const m = /^\/v1\/payments\/(\w+)$/.exec(path); if (m && mp.payments.has(m[1])) return Response.json(mp.payments.get(m[1]))
@@ -26,6 +28,10 @@ globalThis.fetch = async (input, init = {}) => {
 }
 // ---------- carrega o código REAL das Edge Functions ----------
 const handlers = {}; let current = null
+// EdgeRuntime.waitUntil do Supabase: a varredura roda depois da resposta. O helper webhook() espera por ela (testes
+// determinísticos), menos quando o teste quer conferir a resposta ANTES da varredura.
+const bg = []; globalThis.EdgeRuntime = { waitUntil: (p) => { bg.push(p) } }
+const settle = async () => { while (bg.length) await bg.shift() }
 globalThis.Deno = { env: { get: (k) => process.env[k] }, serve: (h) => { handlers[current] = h } }
 const F = new URL('../../supabase/functions', import.meta.url).pathname
 current = 'checkout'; await import(`${F}/billing-checkout/index.ts`)
@@ -33,7 +39,7 @@ current = 'webhook'; await import(`${F}/mercadopago-webhook/index.ts`)
 const invokeCheckout = async (uid, body) => { const r = await handlers.checkout(new Request('http://fn/billing-checkout', { method: 'POST', headers: { authorization: `user:${uid}`, 'content-type': 'application/json', origin: 'https://ordenaapp.com.br' }, body: JSON.stringify(body) })); return { status: r.status, body: await r.json() } }
 const SECRET = crypto.randomBytes(24).toString('hex')
 const sign = (dataId, { secret = SECRET, ts = Math.floor(Date.now() / 1000), rid = crypto.randomUUID() } = {}) => { const v1 = crypto.createHmac('sha256', secret).update(`id:${dataId};request-id:${rid};ts:${ts};`).digest('hex'); return { 'x-signature': `ts=${ts},v1=${v1}`, 'x-request-id': rid } }
-const webhook = async (dataId, headers = sign(dataId), type = 'payment') => { const r = await handlers.webhook(new Request(`http://fn/mercadopago-webhook?data.id=${dataId}&type=${type}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ type, action: 'payment.updated', data: { id: dataId } }) })); return { status: r.status, text: await r.text() } }
+const webhook = async (dataId, headers = sign(dataId), type = 'payment', { noSettle = false } = {}) => { const r = await handlers.webhook(new Request(`http://fn/mercadopago-webhook?data.id=${dataId}&type=${type}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ type, action: 'payment.updated', data: { id: dataId } }) })); const out = { status: r.status, text: await r.text() }; if (!noSettle) await settle(); return out }
 const PII = { payer: { email: 'comprador.qa@example.com', first_name: 'Joana', last_name: 'Pagadora', identification: { type: 'CPF', number: '12345678909' }, phone: { number: '41988887777' } }, additional_info: { ip_address: '200.100.50.25' }, card: { cardholder: { name: 'JOANA PAGADORA' }, last_four_digits: '4242' } }
 const payment = (id, checkout, o = {}) => mp.payments.set(String(id), { id, status: 'approved', status_detail: 'accredited', external_reference: checkout, transaction_amount: Number(prices.pro.m), currency_id: 'BRL', live_mode: false, date_approved: new Date().toISOString(), payment_method_id: 'master', payment_type_id: 'credit_card', ...PII, ...o })
 const hasPII = (s) => /comprador\.qa@example\.com|Joana|Pagadora|12345678909|41988887777|200\.100\.50\.25|JOANA/.test(s)
@@ -394,6 +400,83 @@ console.log('\n== 10. Estorno, chargeback e fila recuperável do webhook (migrat
   let requeueDenied = 'EXECUTOU'; try { userRpc(`public.admin_requeue_payment_webhook(${lit(idD)})`, L.o) } catch (e) { requeueDenied = e.code }
   check('10.8 lojista não recoloca itens na fila (42501)', requeueDenied === '42501', requeueDenied)
   check('10.8 fila e histórico sem PII', !hasPII(JSON.stringify(sql(`select jsonb_agg(to_jsonb(i)) from public.payment_webhook_inbox i`)) + JSON.stringify(sql(`select jsonb_agg(payload) from public.subscription_events`))) && !hasPII(logs.join('\n')))
+
+  // 9. Correções da revisão pré-merge (P1–P8)
+  console.log('-- 10.9 correções da revisão pré-merge')
+  // P1a: resposta ao Mercado Pago antes da varredura
+  L = fresh(); c = L.ask('pro'); const idZ = String(++pid); payment(idZ, c.checkout_id, { transaction_amount: L.amount(c.checkout_id) })
+  faults.service_apply_checkout = 1; await webhook(idZ); due(idZ)
+  const L2 = fresh(); const c2 = L2.ask('pro'); const idY = String(++pid); payment(idY, c2.checkout_id, { transaction_amount: L2.amount(c2.checkout_id) })
+  w = await webhook(idY, sign(idY), 'payment', { noSettle: true })
+  const zBefore = inbox(idZ).status
+  check('P1 webhook responde com o próprio pagamento aplicado e deixa a varredura para depois da resposta', w.status === 200 && L2.st().status === 'active' && zBefore !== 'done' && bg.length > 0, `Z antes: ${zBefore}`)
+  await settle()
+  check('P1 a varredura (EdgeRuntime.waitUntil) conclui o item atrasado depois', inbox(idZ).status === 'done' && L.st().status === 'active')
+  // P1b: tempo limite na consulta ao Mercado Pago
+  L = fresh(); c = L.ask('pro'); const idH = String(++pid); payment(idH, c.checkout_id, { transaction_amount: L.amount(c.checkout_id) })
+  process.env.MP_WEBHOOK_TIMEOUT_MS = '300'; mp.hang = true; const t0 = Date.now(); w = await webhook(idH); const took = Date.now() - t0; mp.hang = false
+  check('P1 Mercado Pago travado: tempo limite, 502 e item volta para a fila (sem estourar a posse)', w.status === 502 && took < 3000 && inbox(idH).status === 'pending' && /tempo esgotado|timeout|abort/i.test(inbox(idH).last_error), `${took} ms, ${inbox(idH).last_error}`)
+  delete process.env.MP_WEBHOOK_TIMEOUT_MS; due(idH); await reprocess()
+  check('P1 depois que o Mercado Pago volta, o item é concluído', inbox(idH).status === 'done' && L.st().status === 'active')
+  // P2: erro de configuração (função ausente, permissão) é nova tentativa, não conclusão
+  for (const [nome, f] of [['função ausente (PGRST202)', { n: 1, status: 404, code: 'PGRST202', message: 'Could not find the function' }], ['permissão negada (42501)', { n: 1, status: 403, code: '42501', message: 'permission denied' }]]) {
+    L = fresh(); c = L.ask('pro'); const idK = String(++pid); payment(idK, c.checkout_id, { transaction_amount: L.amount(c.checkout_id) })
+    faults.service_apply_checkout = f; w = await webhook(idK)
+    check(`P2 ${nome}: 503, item na fila e evento NÃO concluído`, w.status === 503 && inbox(idK).status === 'pending' && evt(idK, 'approved').processed_at === null && L.st().status === 'expired', `${w.status} ${inbox(idK).status}`)
+    due(idK); await reprocess()
+    check(`P2 ${nome}: corrigida a causa, o reprocessamento aplica`, inbox(idK).status === 'done' && L.st().status === 'active')
+  }
+  // P3: falha ao consultar a conta (/users/me) não vira "ambiente divergente"
+  setMP({ MP_ENV: 'sandbox', MP_ACCESS_TOKEN: 'APP_USR-TESTUSER-p3-' + crypto.randomBytes(4).toString('hex'), MP_ALLOW_NON_TEST_TOKEN: '1', MP_WEBHOOK_SECRET: SECRET })
+  L = fresh(); c = L.ask('pro'); const idA = String(++pid); payment(idA, c.checkout_id, { transaction_amount: L.amount(c.checkout_id), live_mode: true })
+  mp.meDown = true; w = await webhook(idA); mp.meDown = false
+  check('P3 /users/me fora do ar: 502 e nova tentativa (não "env mismatch" definitivo)', w.status === 502 && w.text !== 'env mismatch' && inbox(idA).status === 'pending' && evt(idA, 'approved').processed_at === null && L.st().status === 'expired', `${w.status} ${w.text}`)
+  due(idA); await reprocess()
+  check('P3 conta de usuário de teste confirmada na nova tentativa: plano ativado', L.st().status === 'active' && inbox(idA).status === 'done')
+  setMP({ MP_ENV: 'sandbox', MP_ACCESS_TOKEN: 'TEST-123-fake', MP_WEBHOOK_SECRET: SECRET })
+  // P4: recolocar na fila reabre evento que terminou em erro de regra
+  L = fresh(); c = L.ask('pro'); const idE = String(++pid); payment(idE, c.checkout_id, { transaction_amount: 1 }); await webhook(idE)
+  check('P4 valor menor: evento concluído com "erro:" e plano não ativado', /^erro: .*inferior/.test(evt(idE, 'approved').result) && L.st().status === 'expired')
+  w = await webhook(idE); check('P4 sem recolocar, o reenvio continua "duplicate" (nada aplicado)', w.text === 'duplicate' && L.st().status === 'expired')
+  sql(`update public.billing_checkouts set amount = 1 where id = ${lit(c.checkout_id)}`)   // MASTER corrigiu a causa (teste)
+  const admin2 = sql(`with u as (insert into auth.users(email) values ('qa.admin2.' || gen_random_uuid() || '@ordena.test') returning id) select id from u`)
+  sql(`insert into public.platform_admins(user_id, role) values (${lit(admin2)}, 'platform_admin')`)
+  const rq = userRpc(`public.admin_requeue_payment_webhook(${lit(idE)})`, admin2); await reprocess()
+  check('P4 MASTER recoloca: evento com erro reaberto e aplicado (auditoria registra a reabertura)', rq.reopened_event === true && L.st().status === 'active' && /activated|reactivated/.test(evt(idE, 'approved').result)
+    && sql(`select count(*) from public.audit_logs where action = 'payment_webhook.requeue' and after->>'resource_id' = ${lit(idE)} and after->>'reopened_event_id' is not null`) === 1, evt(idE, 'approved').result)
+  const rq2 = userRpc(`public.admin_requeue_payment_webhook(${lit(idE)})`, admin2); await reprocess()
+  check('P4 evento concluído com sucesso não é reaberto (sem efeito em dobro)', rq2.reopened_event === false && actives(L.t) === 1 && applied(c.checkout_id) === 1)
+  // P5: casos em revisão visíveis no painel de saúde
+  const h5 = userRpc(`public.admin_payment_webhook_health()`, admin2)
+  const reasons = new Set(h5.needs_review.map((x) => x.reason))
+  check('P5 painel lista os casos em revisão (pagamento duplicado, aprovado após chargeback, estorno após pagamento novo)', h5.needs_review_30d >= 3 && ['reversal_of_other_payment', 'approved_after_reversal', 'reversal_after_newer_payment'].every((r) => reasons.has(r)), JSON.stringify([...reasons]))
+  check('P5 lista de revisão sem dados pessoais (só ids e motivo)', !hasPII(JSON.stringify(h5)) && h5.needs_review.every((x) => Object.keys(x).sort().join() === 'checkout_id,created_at,provider_payment_id,reason,tenant_id'))
+  // P6: estorno de assinatura feita durante o teste grátis devolve o teste
+  {
+    const o = sql(`with u as (insert into auth.users(email) values ('qa.trialr.' || gen_random_uuid() || '@ordena.test') returning id) select id from u`)
+    const t = sql(`select private.provision_tenant('QA TrialR', 'qa-trialr-' || substr(md5(random()::text), 1, 6), ${lit(o)}, 'basic', '41999990000', false)`)
+    const trialEnd = sql(`select to_jsonb(trial_ends_at) from public.subscriptions where tenant_id = ${lit(t)} and is_current`)
+    const q = userRpc(`public.quote_plan_change(${lit(t)}, ${lit(plan('pro'))}, 'monthly', true)`, o)
+    const r = userRpc(`public.request_plan_change(${lit(t)}, ${lit(plan('pro'))}, 'monthly', true, ${Number(q.amount)})`, o)
+    const pT = await pay(r.checkout_id, { amount: Number(q.amount) })
+    const stT = () => sql(`select jsonb_build_object('status', status, 'trial', trial_ends_at, 'inicio', current_period_start) from public.subscriptions where tenant_id = ${lit(t)} and is_current`)
+    check('P6 pré-condição: assinou no teste, período pago começa no fim do teste', stT().status === 'active' && new Date(stT().inicio).getTime() === new Date(trialEnd).getTime())
+    setStatus(pT.id, 'refunded'); await webhook(pT.id)
+    const s6 = stT()
+    check('P6 estorno: volta a ser teste até o fim original (não suspende, dias grátis preservados)', s6.status === 'trialing' && new Date(s6.trial).getTime() === new Date(trialEnd).getTime() && /trial_restored/.test(evt(pT.id, 'refunded').result), JSON.stringify(s6))
+    const eT = sql(`select jsonb_object_agg(x.feature_key, x.enabled) from public.get_my_entitlements(${lit(t)}) x`, { role: 'authenticated', uid: o })
+    check('P6 durante o teste restaurado a loja continua usando o sistema', Object.values(eT).some(Boolean))
+  }
+  // P7: token próprio para o reprocessamento (sem precisar da chave de serviço)
+  process.env.MP_REPROCESS_TOKEN = crypto.randomBytes(24).toString('hex')
+  check('P7 reprocessamento com o token próprio → 200', (await reprocess(process.env.MP_REPROCESS_TOKEN)).status === 200)
+  check('P7 chave de serviço continua aceita; token errado → 401', (await reprocess()).status === 200 && (await reprocess(process.env.MP_REPROCESS_TOKEN.slice(0, -1) + 'x')).status === 401)
+  process.env.MP_REPROCESS_TOKEN = 'curto'
+  check('P7 token com menos de 32 caracteres é ignorado (401)', (await reprocess('curto')).status === 401)
+  delete process.env.MP_REPROCESS_TOKEN
+  // P8: resultado de evento retomado diz que foi retomado
+  check('P8 evento retomado depois de falha temporária: resultado "retomado (tentativa N)"', /^retomado \(tentativa 2\): /.test(evt(idF, 'approved').result) && /^retomado \(tentativa 2\): /.test(evt(idX, 'approved').result), evt(idF, 'approved').result)
+  sql(`delete from public.platform_admins where user_id = ${lit(admin2)}`)
   sql(`delete from public.platform_admins where user_id = ${lit(admin)}`)
 }
 
