@@ -1,10 +1,22 @@
 # Progresso
 
-Última atualização: 2026-12-21.
+Última atualização: 2026-12-22.
 
 Homologação: Supabase **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1, free) — separado do protótipo "Projeto 02".
 Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), conectado a `jorgelimagustavo-debug/Ordena` (deploy automático a cada push em `main`). Produção: https://ordenaapp.com.br (domínio próprio; `www` redireciona com 308 para o domínio sem www; https://ordena-eosin.vercel.app continua respondendo). Prévias protegidas por login Vercel.
 GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso a partir deste ambiente (ver Pendências).
+
+## Pente-fino, fase 1 — 22/12/2026 (branch `fix/pente-fino-fase-1`, **não publicado**)
+Correções:
+- B1: venda lançada no Financeiro no dia da loja.
+- B2: a fila sempre mostra os pedidos mais recentes e avisa sobre pedidos antigos em aberto.
+- B3/B4: estoque somado por produto e travado na confirmação, com teste de concorrência real via dblink.
+- S4: sem escalada de permissões em papéis personalizados.
+- CORS mais restrito sem `APP_ORIGINS`.
+- Mensagem própria para senha vazada (proteção ainda desligada).
+- Convenção de numeração de migrations: [MIGRATIONS.md](MIGRATIONS.md).
+
+Migration 0051 apenas local. Detalhes, testes e riscos em [PENTE_FINO_FASE1.md](PENTE_FINO_FASE1.md).
 
 ## Verificado (com evidência)
 | Área | Teste | Resultado |

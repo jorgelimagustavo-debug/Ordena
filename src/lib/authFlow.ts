@@ -80,9 +80,10 @@ export function retryAfterSeconds(msg: string): number | null {
   return m ? Number(m[1]) : null
 }
 
-export function translateAuthError(err: { message?: string; code?: string; status?: number } | string | null | undefined): string {
+export function translateAuthError(err: { message?: string; code?: string; status?: number; reasons?: readonly string[] } | string | null | undefined): string {
   const msg = typeof err === 'string' ? err : err?.message ?? ''
   const code = typeof err === 'string' ? '' : err?.code ?? ''
+  const reasons = typeof err === 'string' ? [] : err?.reasons ?? []
   const wait = retryAfterSeconds(msg)
   if (wait) return `Por segurança, aguarde ${wait} segundos antes de pedir outro e-mail.`
   if (code === 'over_email_send_rate_limit' || /email rate limit/i.test(msg))
@@ -94,6 +95,10 @@ export function translateAuthError(err: { message?: string; code?: string; statu
   if (code === 'email_not_confirmed' || /Email not confirmed/i.test(msg)) return 'Seu e-mail ainda não foi confirmado. Abra o link que enviamos ou peça um novo abaixo.'
   if (code === 'user_already_exists' || /already registered/i.test(msg)) return 'Este e-mail já possui conta. Faça login ou recupere sua senha.'
   if (code === 'same_password' || /should be different from the old/i.test(msg)) return 'A nova senha precisa ser diferente da senha atual.'
+  // Proteção contra senhas vazadas (Supabase Auth → Attack Protection, consulta o Have I Been Pwned): weak_password
+  // com reasons ['pwned']. Mensagem própria, para a pessoa entender que a senha em si já circulou em vazamentos.
+  if (reasons.includes('pwned') || /pwned|leaked|data breach/i.test(msg))
+    return 'Esta senha já apareceu em vazamentos de dados de outros sites. Por segurança, escolha uma senha diferente.'
   if (code === 'weak_password' || /Password should be|weak|known to be/i.test(msg))
     return 'Senha fraca ou muito comum. Use pelo menos 8 caracteres, misturando letras e números.'
   if (code === 'email_address_invalid' || /invalid format|Unable to validate email/i.test(msg)) return 'Informe um e-mail válido.'

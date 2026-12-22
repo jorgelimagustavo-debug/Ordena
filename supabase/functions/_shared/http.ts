@@ -2,14 +2,16 @@
 // Segredos ficam somente em variáveis de ambiente das funções — nunca no frontend.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
-// Origens sem barra final: o navegador manda "https://dominio" e só aceita a resposta se for idêntica.
-const origins = (Deno.env.get('APP_ORIGINS') ?? '').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean)
+import { allowedOrigin, originPolicy, policyWarnings } from './origins.ts'
+
+// Origens normalizadas (o navegador manda "https://dominio" e só aceita a resposta se for idêntica).
+// Regras e alternativas (APP_URL, "*") em ./origins.ts.
+const policy = originPolicy(Deno.env.get('APP_ORIGINS'), Deno.env.get('APP_URL'))
+for (const w of policyWarnings(policy)) console.warn(`[cors] ${w}`)
 
 export function cors(req: Request): Record<string, string> {
-  const origin = req.headers.get('origin') ?? ''
-  const allow = origins.length === 0 ? '*' : origins.includes(origin) ? origin : origins[0]
   return {
-    'Access-Control-Allow-Origin': allow,
+    'Access-Control-Allow-Origin': allowedOrigin(policy, req.headers.get('origin')),
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     Vary: 'Origin',

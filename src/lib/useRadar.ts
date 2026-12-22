@@ -6,6 +6,7 @@ import { supabase } from './supabase'
 import { useTenant } from './tenant'
 import { useData } from './useData'
 import { shiftWindow, todayIn } from './shiftReport'
+import { queueOldestFirst } from './orderQueue'
 import { buildAlerts, daySummary, lateOrders, OPEN_STATUSES, productIssues, type DayOrder, type RadarOrder, type RadarProduct } from './radar'
 
 const PAGE = 1000
@@ -32,10 +33,13 @@ export function useRadar(opt: { day?: boolean } = {}) {
     return { data: { store: s.data?.estimated_minutes ?? null, zones: Object.fromEntries((z.data ?? []).map((r) => [r.id, r.estimated_minutes])) }, error: null }
   }, [tid, canOrders])
 
-  const open = useData<RadarOrder[]>(() => canOrders
-    ? supabase.from('orders').select('id, number, status, fulfillment, zone_id, created_at').eq('tenant_id', tid)
-      .in('status', [...OPEN_STATUSES]).order('created_at').limit(500)
-    : Promise.resolve(empty), [tid, canOrders])
+  // Os 500 em andamento MAIS RECENTES (pedidos antigos sem finalizar não escondem os novos), na ordem de chegada.
+  const open = useData<RadarOrder[]>(async () => {
+    if (!canOrders) return empty
+    const r = await supabase.from('orders').select('id, number, status, fulfillment, zone_id, created_at').eq('tenant_id', tid)
+      .in('status', [...OPEN_STATUSES]).order('created_at', { ascending: false }).limit(500)
+    return { data: r.data ? queueOldestFirst(r.data) : r.data, error: r.error }
+  }, [tid, canOrders])
 
   const tz = useData<{ timezone: string }>(() => wantDay
     ? supabase.from('tenants').select('timezone').eq('id', tid).single() : Promise.resolve(empty), [tid, wantDay])
