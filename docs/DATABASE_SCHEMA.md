@@ -171,3 +171,13 @@ Detalhes em `docs/COMANDAS.md` (seção Cozinha e impressão).
   `delivered`, fora do fechamento da conta) e `orders_table_round_moved_print` (AFTER INSERT, só rodada de comanda criada
   por `move_table_items`).
 - Nada substituído; nenhuma coluna, permissão, recurso de plano ou extensão nova.
+
+## 0051 — pente-fino, fase 1 (branch `fix/pente-fino-fase-1`, não publicada)
+- Sem tabela, coluna, extensão ou dado novo. Só recria funções e uma policy:
+  - `private.order_payment_to_finance` e `private.add_table_payment`: data do lançamento por
+    `private.tenant_today(tenant)` em vez de `current_date`;
+  - `private.price_order`: o estoque é conferido somando as linhas do mesmo produto;
+  - `private.orders_stock`: na confirmação, trava os produtos com `FOR UPDATE` (ordem de id), soma por produto e
+    recusa com 22023 se faltar estoque;
+  - `public.set_role_permissions` e a policy `role_permissions_write`: quem não é proprietário só concede permissões
+    que também tem.

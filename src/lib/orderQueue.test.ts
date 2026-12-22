@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressLine, changeToBring, estimateFor, hasNotes, itemsSummary, nextActions, orderAge, orderTiming, primaryAction, queueTitle, sortQueue, unseenPending } from './orderQueue'
+import { addressLine, changeToBring, estimateFor, hasNotes, itemsSummary, nextActions, orderAge, orderTiming, primaryAction, QUEUE_LIMIT, queueNotice, queueOldestFirst, queueTitle, sortQueue, unseenPending } from './orderQueue'
 
 const T0 = Date.parse('2026-12-10T20:00:00Z')
 const at = (min: number) => new Date(T0 - min * 60000).toISOString()
@@ -131,5 +131,65 @@ describe('tempo estimado e atrasados', () => {
       { id: '3', status: 'confirmed', source: 'storefront' }, { id: '4', status: 'pending', source: 'manual' }]
     expect(unseenPending(rows, new Set(['2']))).toEqual(['1'])
     expect(unseenPending(rows, new Set())).toEqual(['1', '2'])
+  })
+})
+
+// ── Pente-fino B2: fila com mais pedidos em andamento do que o limite ────────────────────────────────
+describe('janela da fila (B2)', () => {
+  // 230 pedidos esquecidos de ontem + 30 de hoje, todos em andamento
+  const day = (d: number, i: number) => new Date(Date.UTC(2026, 11, d, 12, 0) + i * 60_000).toISOString()
+  const orders = [
+    ...Array.from({ length: 230 }, (_, i) => ({ id: `velho-${i}`, created_at: day(20, i) })),
+    ...Array.from({ length: 30 }, (_, i) => ({ id: `hoje-${i}`, created_at: day(22, i) })),
+  ]
+  // o que o servidor devolve para cada forma de consulta (order + limit), como o PostgREST
+  const fetch = (asc: boolean, limit: number) =>
+    [...orders].sort((a, b) => (asc ? 1 : -1) * (Date.parse(a.created_at) - Date.parse(b.created_at))).slice(0, limit)
+
+  it('a consulta antiga (do mais antigo, limite 200) escondia TODOS os pedidos de hoje', () => {
+    expect(fetch(true, QUEUE_LIMIT).some((o) => o.id.startsWith('hoje'))).toBe(false)
+  })
+  it('a consulta nova (mais recentes, limite 200) traz todos os pedidos de hoje', () => {
+    const shown = queueOldestFirst(fetch(false, QUEUE_LIMIT))
+    expect(shown).toHaveLength(QUEUE_LIMIT)
+    expect(shown.filter((o) => o.id.startsWith('hoje'))).toHaveLength(30)
+    expect(shown.at(-1)?.id).toBe('hoje-29') // o mais novo de todos está na lista
+  })
+  it('mostra do mais antigo para o mais novo (ordem de chegada preservada para sortQueue)', () => {
+    const shown = queueOldestFirst(fetch(false, QUEUE_LIMIT))
+    const times = shown.map((o) => Date.parse(o.created_at))
+    expect(times).toEqual([...times].sort((a, b) => a - b))
+    expect(shown[0].id).toBe('velho-60') // os 60 mais antigos ficaram de fora da janela
+  })
+  it('queueOldestFirst não altera a lista recebida', () => {
+    const rows = fetch(false, 3); const copy = [...rows]
+    queueOldestFirst(rows)
+    expect(rows).toEqual(copy)
+  })
+  it('avisa os pedidos antigos e os que ficaram de fora', () => {
+    const n = queueNotice({ total: 260, shown: 200, older: 230 })
+    expect(n.older).toBe(230)
+    expect(n.hidden).toBe(60)
+    expect(n.olderText).toBe('230 pedidos continuam em andamento desde dias anteriores. Finalize ou cancele para manter a fila em dia.')
+    expect(n.hiddenText).toBe('Mostrando os 200 pedidos mais recentes. 60 pedidos mais antigos ficaram de fora desta lista.')
+  })
+  it('singular e plural', () => {
+    expect(queueNotice({ total: 201, shown: 200, older: 1 }).olderText).toMatch(/^1 pedido continua em andamento/)
+    expect(queueNotice({ total: 201, shown: 200, older: 1 }).hiddenText).toMatch(/1 pedido mais antigo ficou de fora/)
+  })
+  it('fila normal: nenhum aviso', () => {
+    const n = queueNotice({ total: 12, shown: 12, older: 0 })
+    expect(n).toEqual({ older: 0, hidden: 0, olderText: null, hiddenText: null })
+  })
+  it('contagens ainda carregando ou com erro não geram aviso', () => {
+    expect(queueNotice({ total: null, shown: 200, older: null })).toEqual({ older: 0, hidden: 0, olderText: null, hiddenText: null })
+  })
+  it('visão de antigos com mais de 200: avisa que há mais para finalizar', () => {
+    const n = queueNotice({ total: 260, shown: 200, older: 230, oldView: true })
+    expect(n.hidden).toBe(30)
+    expect(n.hiddenText).toBe('Mostrando os 200 pedidos antigos mais antigos. Finalize estes para ver os demais (30).')
+  })
+  it('visão de antigos que cabe na tela: sem aviso de janela', () => {
+    expect(queueNotice({ total: 40, shown: 10, older: 10, oldView: true }).hiddenText).toBeNull()
   })
 })

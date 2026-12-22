@@ -48,3 +48,22 @@ describe('isInviteLink', () => {
     expect(isInviteLink({ hash: '' })).toBe(false)
   })
 })
+
+describe('senha vazada (proteção do Supabase Auth, ainda desligada em produção)', () => {
+  const PWNED = 'Esta senha já apareceu em vazamentos de dados de outros sites. Por segurança, escolha uma senha diferente.'
+  it('weak_password com motivo "pwned" (formato do AuthWeakPasswordError do supabase-js)', () => {
+    expect(translateAuthError({ code: 'weak_password', status: 422, reasons: ['pwned'],
+      message: 'Password is known to be weak and easy to guess, please choose a different one.' })).toBe(PWNED)
+  })
+  it('mensagem citando vazamento, sem o código', () => {
+    expect(translateAuthError('Password has been found in a data breach')).toBe(PWNED)
+  })
+  it('senha curta continua com a mensagem de senha fraca', () => {
+    expect(translateAuthError({ code: 'weak_password', reasons: ['length'], message: 'Password should be at least 8 characters.' }))
+      .toBe('Senha fraca ou muito comum. Use pelo menos 8 caracteres, misturando letras e números.')
+  })
+  it('motivo de caracteres também continua como senha fraca', () => {
+    expect(translateAuthError({ code: 'weak_password', reasons: ['characters'], message: 'Password should contain at least one character of each' }))
+      .toMatch(/^Senha fraca/)
+  })
+})

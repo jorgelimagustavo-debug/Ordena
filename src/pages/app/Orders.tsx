@@ -8,12 +8,13 @@ import { dateTime, FULFILLMENT, money, ORDER_STATUS, PAYMENT_METHODS, paymentLab
 import { Badge, Button, cn, Empty, Field, Input, LoadError, Modal, PageHeader, Select, Spinner, StaleDataAlert, Textarea, useToast } from '@/components/ui'
 import { FeatureGate, useAction } from '@/components/gates'
 import { isValidWhatsapp, noticesFor, statusMessage, STATUS_NOTICES, whatsappUrl } from '@/lib/whatsapp'
-import { BellRing, Bike, Clock, MessageCircle, MessageSquareText, Printer, ShoppingBag, Utensils, Volume2, VolumeX } from 'lucide-react'
+import { BellRing, Bike, CalendarClock, Clock, MessageCircle, MessageSquareText, Printer, ShoppingBag, Utensils, Volume2, VolumeX } from 'lucide-react'
 import { loadAddonGroups, markPrinted, preparePrintFrame, printedIds, printHtml, usePrintSettings } from '@/lib/printing'
 import { fmtPhone, PAPERS, shouldAutoPrint, ticketHtml } from '@/lib/ticket'
 import { dispatchLink } from '@/lib/dispatchCode'
-import { addressLine, changeToBring, estimateFor, hasNotes, itemsSummary, nextActions, orderTiming, primaryAction, queueTitle, sortQueue, unseenPending,
-  type NextAction, type OrderTiming, type Urgency } from '@/lib/orderQueue'
+import { addressLine, changeToBring, estimateFor, hasNotes, itemsSummary, nextActions, orderTiming, primaryAction, QUEUE_LIMIT, queueNotice, queueOldestFirst,
+  queueTitle, sortQueue, unseenPending, type NextAction, type OrderTiming, type Urgency } from '@/lib/orderQueue'
+import { storeTodayRange } from '@/lib/shiftReport'
 import { PauseBanner, PauseButton, useStorePause } from '@/components/StorePause'
 import { alertTick, loadSeen, markSeen, newTabId, soundUnlocked, unlockSound, type AnnounceLog } from '@/lib/newOrderAlert'
 import { OrderSoundFields, useSoundPrefs } from '@/components/OrderSound'
@@ -59,10 +60,31 @@ function OrdersInner() {
   const [printed, setPrinted] = useState<string[]>(() => printedIds(tid))
   const [lastPrint, setLastPrint] = useState<Record<string, string>>({})
   const statuses = tab === 'open' ? OPEN : DONE
-  const { data, loading, error, reload } = useData<Order[]>(() => supabase.from('orders')
-    .select('*, order_items(id, name, quantity, total, addons, notes)').eq('tenant_id', tid)
-    .in('status', statuses).order('created_at', { ascending: tab === 'open' }).limit(tab === 'open' ? 200 : 100),
-    [tid, tab])
+  // Fuso da loja: "pedido antigo" = em andamento desde antes da meia-noite de hoje na loja.
+  const tzq = useData<{ timezone: string | null }>(() => supabase.from('tenants').select('timezone').eq('id', tid).single(), [tid])
+  const dayStart = storeTodayRange(tzq.data?.timezone || 'America/Sao_Paulo', now).from
+  // Só os antigos (para finalizar ou cancelar), do mais antigo ao mais novo.
+  const [oldView, setOldView] = useState(false)
+  // Contagens no servidor (cabeçalho apenas): pedidos em andamento e quantos são de dias anteriores.
+  // Declarada antes da lista: quando os antigos acabam, a visão de antigos se desliga sozinha (showOld derivado).
+  const counts = useData<{ total: number; older: number }>(async () => {
+    if (tab !== 'open') return { data: { total: 0, older: 0 }, error: null }
+    const base = () => supabase.from('orders').select('id', { count: 'exact', head: true }).eq('tenant_id', tid).in('status', OPEN)
+    const [all, old] = await Promise.all([base(), base().lt('created_at', dayStart)])
+    return { data: { total: all.count ?? 0, older: old.count ?? 0 }, error: all.error ?? old.error }
+  }, [tid, tab, dayStart])
+  const reloadCounts = counts.reload
+  const showOld = tab === 'open' && oldView && (counts.data?.older ?? 1) > 0
+  // A fila busca sempre os MAIS RECENTES (com limite) e mostra do mais antigo ao mais novo: pedido novo nunca fica de
+  // fora por causa de pedidos antigos sem finalizar (pente-fino B2).
+  const { data: rows, loading, error, reload } = useData<Order[]>(() => {
+    const q = supabase.from('orders').select('*, order_items(id, name, quantity, total, addons, notes)').eq('tenant_id', tid).in('status', statuses)
+    return showOld ? q.lt('created_at', dayStart).order('created_at', { ascending: true }).limit(QUEUE_LIMIT)
+      : q.order('created_at', { ascending: false }).limit(tab === 'open' ? QUEUE_LIMIT : 100)
+  }, [tid, tab, showOld, showOld ? dayStart : ''])
+  const data = useMemo(() => (rows && tab === 'open' ? queueOldestFirst(rows) : rows), [rows, tab])
+  const notice = tab === 'open' ? queueNotice({ total: counts.data?.total ?? null, shown: rows?.length ?? 0, older: counts.data?.older ?? null, oldView: showOld }) : null
+
   // a janela acompanha o pedido atualizado em tempo real; se ele saiu desta aba, mantém a última versão
   const sel = (selId && data?.find((o) => o.id === selId)) || (snap?.id === selId ? snap : null)
   const [seen, setSeen] = useState<string[]>(() => loadSeen(tid))
@@ -95,7 +117,7 @@ function OrdersInner() {
 
   // pendentes (qualquer aba): base do alerta de pedido novo
   const { data: pendingRows, error: pendingError, reload: reloadPending } = useData<{ id: string; status: string; source: string }[]>(() => supabase.from('orders')
-    .select('id, status, source').eq('tenant_id', tid).eq('status', 'pending').limit(200), [tid])
+    .select('id, status, source').eq('tenant_id', tid).eq('status', 'pending').order('created_at', { ascending: false }).limit(QUEUE_LIMIT), [tid])
   // tempo estimado configurado (loja e regiões de entrega): base do destaque de atrasados
   const { data: storeEta } = useData<{ estimated_minutes: number | null } | null>(() => supabase.from('tenant_settings')
     .select('estimated_minutes').eq('tenant_id', tid).maybeSingle(), [tid])
@@ -108,10 +130,10 @@ function OrdersInner() {
   useEffect(() => {
     const ch = supabase.channel(`orders-${tid}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `tenant_id=eq.${tid}` }, () => {
-        reload(); reloadPending()
+        reload(); reloadPending(); reloadCounts()
       }).subscribe()
     return () => { supabase.removeChannel(ch) }
-  }, [tid, reload, reloadPending])
+  }, [tid, reload, reloadPending, reloadCounts])
 
   // relógio da fila (tempo de espera nos cartões)
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(i) }, [])
@@ -161,7 +183,7 @@ function OrdersInner() {
   useEffect(() => () => { document.title = 'ORDENA' }, [])
   // erro de carga (A1): sem dados desta aba mostra o erro com "Tentar de novo", nunca "Nenhum pedido aqui"
   const hasCurrent = (data ?? []).some((o) => statuses.includes(o.status))
-  const retry = () => Promise.all([reload(), reloadPending()])
+  const retry = () => Promise.all([reload(), reloadPending(), reloadCounts()])
   const visible = grouped.filter((g) => tab === 'done' || g.items.length > 0 || g.s === 'pending')
 
   /** Imprime a comanda. O iframe é criado já no clique (gesto do usuário); os nomes dos grupos de adicionais
@@ -262,6 +284,16 @@ function OrdersInner() {
             <Button variant="secondary" className="px-3 py-1.5" onClick={() => see(unseen)}>Marcar como vistos</Button></span>
         </div>
       )}
+      {notice?.olderText && (
+        <div role="status" data-testid="fila-antigos" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-warning-200 bg-warning-50 px-3 py-2.5 text-sm text-warning-950">
+          <CalendarClock className="size-5 shrink-0 text-warning-700" aria-hidden />
+          <span className="min-w-0 flex-1 basis-48">{notice.olderText}</span>
+          <Button variant="secondary" className="px-3 py-1.5" aria-pressed={showOld} onClick={() => setOldView((v) => !v)}>
+            {showOld ? 'Voltar à fila' : 'Ver pedidos antigos'}</Button>
+        </div>
+      )}
+      {showOld && <p className="mb-3 text-sm font-medium text-stone-700">Mostrando só pedidos em andamento de dias anteriores, do mais antigo ao mais novo.</p>}
+      {notice?.hiddenText && <p role="note" data-testid="fila-janela" className="mb-3 text-sm text-stone-600">{notice.hiddenText}</p>}
       {!loading && error && hasCurrent && <StaleDataAlert className="mb-3" title="Não foi possível atualizar os pedidos" message={error} onRetry={retry} />}
       {!loading && !error && pendingError && <StaleDataAlert className="mb-3" title="Não foi possível verificar pedidos novos" message={pendingError} onRetry={reloadPending} />}
       {loading ? <Spinner /> : error && !hasCurrent ? <LoadError title="Não foi possível carregar os pedidos" message={error} onRetry={retry} />

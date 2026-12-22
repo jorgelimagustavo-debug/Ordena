@@ -109,3 +109,46 @@ export function sortQueue<T extends { created_at: string }>(items: T[], lateBy: 
 /** Pedidos pendentes ainda não abertos neste aparelho (lançados no balcão não contam: quem lançou já viu). */
 export const unseenPending = (orders: { id: string; status: string; source?: string }[], seen: ReadonlySet<string>) =>
   orders.filter((o) => o.status === 'pending' && o.source !== 'manual' && !seen.has(o.id)).map((o) => o.id)
+
+// ── Janela da fila (pente-fino B2) ────────────────────────────────────────────────────────────────
+/** Quantos pedidos em andamento a fila carrega de uma vez. */
+export const QUEUE_LIMIT = 200
+
+/** A fila busca sempre os MAIS RECENTES (do mais novo para o mais antigo, com limite) e mostra do mais antigo para
+ *  o mais novo. Assim um pedido novo nunca fica de fora porque há pedidos antigos sem finalizar. */
+export const queueOldestFirst = <T extends { created_at: string }>(rows: readonly T[]): T[] =>
+  [...rows].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+
+export interface QueueNotice {
+  /** pedidos em andamento de dias anteriores (no fuso da loja) */
+  older: number
+  /** pedidos em andamento que não cabem na janela atual */
+  hidden: number
+  /** texto do aviso de pedidos antigos, ou null */
+  olderText: string | null
+  /** texto do aviso de janela cheia, ou null */
+  hiddenText: string | null
+}
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
+
+/** Avisos da fila. `total` = pedidos em andamento; `shown` = quantos vieram na janela; `older` = quantos são de dias
+ *  anteriores; `oldView` = a tela está mostrando só os antigos. Contagens nulas (ainda carregando ou erro) não avisam. */
+export function queueNotice(p: { total: number | null; shown: number; older: number | null; oldView?: boolean; limit?: number }): QueueNotice {
+  const limit = p.limit ?? QUEUE_LIMIT
+  const older = Math.max(0, p.older ?? 0)
+  const pool = p.oldView ? older : Math.max(0, p.total ?? 0)
+  const hidden = p.total === null && !p.oldView ? 0 : Math.max(0, pool - Math.min(p.shown, limit))
+  return {
+    older,
+    hidden,
+    olderText: older > 0
+      ? `${plural(older, 'pedido continua', 'pedidos continuam')} em andamento desde dias anteriores. Finalize ou cancele para manter a fila em dia.`
+      : null,
+    hiddenText: hidden > 0
+      ? p.oldView
+        ? `Mostrando os ${Math.min(p.shown, limit)} pedidos antigos mais antigos. Finalize estes para ver os demais (${hidden}).`
+        : `Mostrando os ${Math.min(p.shown, limit)} pedidos mais recentes. ${plural(hidden, 'pedido mais antigo ficou', 'pedidos mais antigos ficaram')} de fora desta lista.`
+      : null,
+  }
+}

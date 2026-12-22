@@ -125,3 +125,19 @@ estoque e cupom (com bloqueio de linha) no servidor.
 - **Trilha:** `kitchen_printed` (quem imprimiu, rodadas, reimpressão) e `round_served` (quem entregou, rodada, pedido)
   na linha do tempo; a entrega também segue no histórico de status do pedido.
 - **Regras inalteradas:** a transição de status continua pronta → entregue; Financeiro, estoque e fila da cozinha não mudam.
+
+## Pente-fino, fase 1 (0051, branch `fix/pente-fino-fase-1`, ainda não publicado)
+- **Papéis personalizados (S4):**
+  - quem não é proprietário só concede permissões que também tem, tanto no `set_role_permissions` quanto no INSERT
+    direto em `role_permissions` (código 42501);
+  - manter ou retirar permissões continua livre;
+  - o proprietário segue sem restrição.
+- **CORS das Edge Functions:**
+  - a regra fica em `_shared/origins.ts`;
+  - sem `APP_ORIGINS`, o CORS passa a se limitar à origem de `APP_URL` (antes era `*`);
+  - itens inválidos são ignorados, com aviso no log;
+  - vale quando as funções forem reimplantadas.
+- **Senhas vazadas:** a mensagem própria está pronta no app. Ativar exige autorização: Authentication → Attack
+  Protection. Passos em [PENTE_FINO_FASE1.md](PENTE_FINO_FASE1.md).
+- **Estoque:** a confirmação trava os produtos do pedido (`FOR UPDATE`, em ordem de id). Duas confirmações
+  simultâneas da última unidade não deixam mais o estoque negativo.
