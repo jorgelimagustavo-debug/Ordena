@@ -10,6 +10,7 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "test:db": "bash scripts/db-test.sh",
+    "test:csp": "node scripts/csp/run-all.mjs",
     "test:e2e": "playwright test",
     "test:e2e:file": "node tests/e2e/run-file.mjs",
     "test:e2e:ui": "playwright test --ui",
