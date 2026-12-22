@@ -1,6 +1,6 @@
 # Procedimento de publicação da migration 0051 (pente-fino, fase 1)
 
-**Estado:** preparado, **não executado**. Só executar com autorização específica do proprietário.
+**Estado:** **executado em 22/12/2026 às 14:58:59 UTC** (versão registrada `20261222145859`), com autorização do proprietário. Todas as validações passaram e a reversão não foi necessária. Registro em `docs/PROGRESS.md`.
 
 Arquivo: `supabase/migrations/20261231010000_ordena_0051_pente_fino_fase1.sql`.
 Reversão testada: `supabase/rollbacks/ordena_0051_rollback.sql`.
