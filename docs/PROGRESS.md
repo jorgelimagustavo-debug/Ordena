@@ -6,6 +6,51 @@ Homologação: Supabase **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1, free) —
 Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), conectado a `jorgelimagustavo-debug/Ordena` (deploy automático a cada push em `main`). Produção: https://ordenaapp.com.br (domínio próprio; `www` redireciona com 308 para o domínio sem www; https://ordena-eosin.vercel.app continua respondendo). Prévias protegidas por login Vercel.
 GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso a partir deste ambiente (ver Pendências).
 
+## Pente-fino, fase 2 — publicação de S3, S6 e S5 em 22/12/2026 (S1 pendente)
+Escopo e testes: [PENTE_FINO_FASE2_S3.md](PENTE_FINO_FASE2_S3.md) e [PENTE_FINO_FASE2_S6.md](PENTE_FINO_FASE2_S6.md).
+
+**S3 — CSP só relatório (Report-Only):**
+- merge `de09523` no `main`; deploy Vercel `dpl_6v47CUdFNMYc4BQYYuq9b9MMiyJ4` (produção, READY);
+- cabeçalho `Content-Security-Policy-Report-Only` em todas as rotas, idêntico ao `vercel.json`, sem cabeçalho de bloqueio;
+- o bundle do app em produção ficou idêntico ao anterior (`index-bE8NOCDJ.js`): só o cabeçalho mudou;
+- `npm run test:csp`: 0 violações em 158 páginas (testes de tela locais com os cabeçalhos de produção);
+- o navegador automatizado deste ambiente recebe o desafio padrão anti-robô da Vercel em produção (projeto sem
+  regra de firewall própria); não foi contornado nem alterado.
+
+**S6 — limite de convites e rollback da conta:**
+- merge `4acebe6` no `main`; deploy Vercel `dpl_41KJ7UQLvpDSqykmt5kg6DfJZgYa` (produção, READY);
+- migration `ordena_0052_staff_invite_limits` aplicada com `apply_migration` às 17:05:07 UTC, versão registrada
+  `20261222170507` (arquivo `20270101010000_ordena_0052_staff_invite_limits.sql`, sha256 `720cee2f…`);
+  0048–0050 não aplicadas;
+- antes: dependências conferidas, sem conflito de nomes, hashes de funções/tabelas/políticas e advisors registrados;
+- depois: hashes das funções, tabelas e políticas existentes idênticos; `EXECUTE` das duas funções só para
+  `service_role` (além do dono); `private.staff_invites` com RLS, sem privilégios para `anon`/`authenticated`/
+  `service_role`, 0 linhas; advisors de segurança iguais aos de antes, exceto o INFO esperado "RLS sem política"
+  da tabela nova; logs do Postgres sem erros;
+- Edge Function `staff-invite` reimplantada a partir do `main` (v16 → **v17**, `verify_jwt` ligado).
+
+**S5 — CORS pelo `_shared/origins.ts`:**
+- reimplantadas a partir do `main`, só com a troca do `_shared/http.ts` (código das funções inalterado desde a
+  versão publicada): `admin-test-users` v16 → **v17**, `billing-checkout` v17 → **v18**, `menu-import-extract`
+  v3 → **v4**, todas com `verify_jwt` ligado;
+- o pacote da `billing-checkout` passou a levar o `mercadopago.ts` atual; as funções que ela usa (`mp`,
+  `checkoutLink`, `assertSandboxAccount`) são as mesmas;
+- `mercadopago-webhook` (v21) não foi tocada.
+
+**Testes de fumaça (sem dados reais, sem convite):** nas 4 funções reimplantadas, `OPTIONS` responde 200 com
+`Access-Control-Allow-Origin: https://ordenaapp.com.br` (origem estranha também recebe o domínio do app, e o navegador
+recusa), `POST` sem login responde 401; logs: inicialização em 30–35 ms, sem avisos `[cors]` nem erros.
+
+**Pendente:**
+- S1: excluir a `mp-diagnostic` (v5, exige JWT e responde 410). Não há referências no código; as ferramentas deste
+  ambiente não excluem funções. Fazer no painel do Supabase (Edge Functions → mp-diagnostic → Delete).
+- Teste real de convite de equipe: aguarda o SMTP (L1).
+- CSP em modo de bloqueio e endpoint de relatórios: não autorizados nesta etapa.
+
+**Reversão:** CSP — remover o cabeçalho do `vercel.json` ou promover o deploy anterior na Vercel. S6 — reimplantar a
+`staff-invite` com o código de `8a3bf84` e depois remover as duas funções e a tabela da 0052. S5 — reimplantar as
+funções com o `_shared/http.ts` de `8501892^`.
+
 ## Pente-fino, fase 1 — 22/12/2026 (branch `fix/pente-fino-fase-1`, **não publicado**)
 Correções:
 - B1: venda lançada no Financeiro no dia da loja.
