@@ -2,7 +2,7 @@
 // rodando em Node com um shim de Deno, um PostgREST mínimo sobre o Postgres local (todas as migrations) e a API do
 // Mercado Pago simulada. Não usa segredos nem rede externa. Rodar: npm run test:billing
 import crypto from 'node:crypto'
-import { sql, lit } from './db.mjs'; import { start, SERVICE_KEY, ANON_KEY } from './rest.mjs'
+import { sql, lit } from './db.mjs'; import { start, SERVICE_KEY, ANON_KEY, faults } from './rest.mjs'
 let fails = 0; const results = []
 const check = (n, c, extra = '') => { results.push([c, n]); console.log(c ? '  ✔' : '  ✘', n, extra); if (!c) fails++ }
 // ---------- ambiente das funções ----------
@@ -280,7 +280,124 @@ console.log('\n== 9. Assinar durante o teste e crédito excedente (migration 002
   check('9 aplicado sem passar pelo Mercado Pago, período = 1 mês + bônus', rm.applied && sm.plano === 'master' && mp.calls.length === n1 && days > 28 + qm.bonus_days - 1 && days < 31 + qm.bonus_days + 1, `${days.toFixed(1)} dias`)
 }
 
+console.log('\n== 10. Estorno, chargeback e fila recuperável do webhook (migration 0053, R2 e R3)')
+{
+  setMP({ MP_ENV: 'sandbox', MP_ACCESS_TOKEN: 'TEST-123-fake', MP_WEBHOOK_SECRET: SECRET })
+  const inbox = (id) => sql(`select to_jsonb(i) from public.payment_webhook_inbox i where resource_id = ${lit(String(id))}`)
+  const evt = (id, st) => sql(`select to_jsonb(e) from public.payment_webhook_events e where event_key = ${lit(`payment:${id}:${st}`)}`)
+  const subEvents = (t, type) => sql(`select count(*) from public.subscription_events where tenant_id = ${lit(t)} and type = ${lit(type)}`)
+  const lastSubEvent = (t, type) => sql(`select to_jsonb(e) from public.subscription_events e where tenant_id = ${lit(t)} and type = ${lit(type)} order by id desc limit 1`)
+  const applied = (ck) => sql(`select count(*) from public.subscription_events where payload->>'checkout_id' = ${lit(ck)} and to_status = 'active' and type in ('activated','reactivated','upgraded','renewed','renewed_with_change','subscribed_during_trial')`)
+  const raw = (ck) => sql(`select raw from public.billing_checkouts where id = ${lit(ck)}`)
+  const actives = (t) => sql(`select count(*) from public.subscriptions where tenant_id = ${lit(t)} and status = 'active'`)
+  const setStatus = (id, status) => { const p = mp.payments.get(String(id)); mp.payments.set(String(id), { ...p, status }) }
+  const reprocess = async (auth = SERVICE_KEY) => { const r = await handlers.webhook(new Request('http://fn/mercadopago-webhook', { method: 'POST', headers: { 'x-ordena-reprocess': '1', authorization: `Bearer ${auth}` } })); return { status: r.status, body: await r.text() } }
+  const due = (id) => sql(`update public.payment_webhook_inbox set next_attempt_at = now() - interval '1 second' where resource_id = ${lit(String(id))}`)
+
+  // 1. Pagamento aprovado: fila concluída e evento fechado só depois do sucesso
+  let L = fresh(); let c = L.ask('pro'); let p = await pay(c.checkout_id, { amount: L.amount(c.checkout_id) })
+  check('10.1 aprovado: PRO ativo, item da fila "done" e evento concluído', L.st().status === 'active' && inbox(p.id).status === 'done' && evt(p.id, 'approved').processed_at !== null && p.result.status === 'activated', JSON.stringify(p.result))
+
+  // 2. Estorno depois da aprovação
+  setStatus(p.id, 'refunded'); let w = await webhook(p.id)
+  const r2 = evt(p.id, 'refunded').result
+  check('10.2 estorno: cobrança "refunded" com o tipo registrado', L.ck(c.checkout_id) === 'refunded' && raw(c.checkout_id).reversal === 'refunded' && raw(c.checkout_id).reversed_from === 'approved')
+  check('10.2 estorno: assinatura suspensa e recursos bloqueados', L.st().status === 'suspended' && L.ent().crm === false, JSON.stringify(L.ent()))
+  const e2 = lastSubEvent(L.t, 'payment_refunded')
+  check('10.2 estorno: evento "payment_refunded" de active para suspended', e2?.from_status === 'active' && e2?.to_status === 'suspended' && e2?.payload.provider_payment_id === p.id)
+  check('10.2 estorno: resultado registrado = operação feita (reversed / suspended)', /"status":"reversed"/.test(r2) && /"subscription":"suspended"/.test(r2), r2)
+  const ev2 = subEvents(L.t, 'payment_refunded'); w = await webhook(p.id)
+  check('10.2 aviso de estorno repetido: duplicate, nenhum evento novo', w.text === 'duplicate' && subEvents(L.t, 'payment_refunded') === ev2 && L.st().status === 'suspended')
+  check('10.2 reativação continua possível pela tela de Assinatura (cotação "reactivation")', userRpc(`public.quote_plan_change(${lit(L.t)}, ${lit(plan('pro'))}, 'monthly')`, L.o).kind === 'reactivation')
+
+  // 3. Chargeback depois da aprovação
+  L = fresh(); c = L.ask('pro'); p = await pay(c.checkout_id, { amount: L.amount(c.checkout_id) })
+  setStatus(p.id, 'charged_back'); w = await webhook(p.id)
+  check('10.3 chargeback: cobrança "refunded" com reversal=charged_back, assinatura suspensa', L.ck(c.checkout_id) === 'refunded' && raw(c.checkout_id).reversal === 'charged_back' && L.st().status === 'suspended' && L.ent().crm === false)
+  check('10.3 chargeback: evento próprio "payment_charged_back" (não confundido com estorno)', subEvents(L.t, 'payment_charged_back') === 1 && subEvents(L.t, 'payment_refunded') === 0 && /"reversal":"charged_back"/.test(evt(p.id, 'charged_back').result))
+
+  // 4. Notificação duplicada (aprovação)
+  L = fresh(); c = L.ask('pro'); p = await pay(c.checkout_id, { amount: L.amount(c.checkout_id) })
+  const outs = []; for (let i = 0; i < 3; i++) outs.push((await webhook(p.id)).text)
+  check('10.4 três reenvios da aprovação: duplicate, uma assinatura ativa, ativação registrada uma vez', outs.every((x) => x === 'duplicate') && actives(L.t) === 1 && applied(c.checkout_id) === 1 && inbox(p.id).notifications === 4, JSON.stringify(outs))
+  L = fresh(); c = L.ask('pro'); const idC = String(++pid); payment(idC, c.checkout_id, { transaction_amount: L.amount(c.checkout_id) })
+  const both = await Promise.all([webhook(idC), webhook(idC)])
+  check('10.4 duas notificações simultâneas do mesmo pagamento: aplicado uma vez só', actives(L.t) === 1 && applied(c.checkout_id) === 1 && inbox(idC).status === 'done', both.map((x) => `${x.status} ${x.text}`).join(' | '))
+
+  // 5. Fora de ordem
+  L = fresh(); c = L.ask('pro'); const idO = String(++pid); payment(idO, c.checkout_id, { transaction_amount: L.amount(c.checkout_id), status: 'refunded' })
+  w = await webhook(idO)   // o aviso de aprovação se perdeu/atrasou; o MP já mostra o estorno
+  check('10.5 estorno processado antes da aprovação: cobrança "refunded", nada liberado', L.ck(c.checkout_id) === 'refunded' && L.st().status === 'expired' && /never_granted/.test(evt(idO, 'refunded').result))
+  w = await webhook(idO)   // o aviso de "aprovado" atrasado chega: a API continua dizendo "refunded"
+  check('10.5 aviso de aprovação atrasado: não ativa (estado atual consultado na API)', w.text === 'duplicate' && L.st().status === 'expired' && evt(idO, 'approved') === null)
+  // aprovado depois de um estorno já aplicado (ex.: chargeback revertido): não reativa, vai para revisão
+  L = fresh(); c = L.ask('pro'); p = await pay(c.checkout_id, { amount: L.amount(c.checkout_id) }); setStatus(p.id, 'charged_back'); await webhook(p.id)
+  sql(`update public.payment_webhook_events set event_key = event_key || ':old' where event_key = ${lit(`payment:${p.id}:approved`)}`)   // força uma nova leitura "approved"
+  setStatus(p.id, 'approved'); w = await webhook(p.id)
+  check('10.5 "aprovado" depois do chargeback: ignorado, assinatura continua suspensa, revisão registrada', L.st().status === 'suspended' && /approved_after_reversal/.test(evt(p.id, 'approved').result) && subEvents(L.t, 'payment_needs_review') >= 1)
+  // estorno de OUTRO pagamento da mesma cobrança (pagamento duplicado devolvido)
+  L = fresh(); c = L.ask('pro'); const pA = await pay(c.checkout_id, { amount: L.amount(c.checkout_id) }); const pB = await pay(c.checkout_id, { amount: L.amount(c.checkout_id) })
+  setStatus(pB.id, 'refunded'); await webhook(pB.id)
+  check('10.5 estorno do pagamento duplicado: assinatura continua ativa, revisão', L.st().status === 'active' && L.ck(c.checkout_id) === 'approved' && /reversal_of_other_payment/.test(evt(pB.id, 'refunded').result))
+  void pA
+  // estorno de um pagamento antigo depois de um pagamento mais novo
+  L = fresh(); const cOld = L.ask('pro'); const pOld = await pay(cOld.checkout_id, { amount: L.amount(cOld.checkout_id) })
+  const cNew = L.ask('master'); await pay(cNew.checkout_id, { amount: L.amount(cNew.checkout_id) })
+  setStatus(pOld.id, 'refunded'); await webhook(pOld.id)
+  check('10.5 estorno antigo depois de pagamento mais novo: MASTER continua ativo, revisão', L.st().status === 'active' && L.st().plano === 'master' && /reversal_after_newer_payment/.test(evt(pOld.id, 'refunded').result))
+
+  // 6. Falha temporária do banco
+  L = fresh(); c = L.ask('pro'); const idF = String(++pid); payment(idF, c.checkout_id, { transaction_amount: L.amount(c.checkout_id) })
+  faults.service_mp_inbox_receive = 1; w = await webhook(idF)
+  check('10.6 banco fora do ar no recebimento: 500 (o MP reenvia), nada gravado', w.status === 500 && inbox(idF) === null && L.st().status === 'expired')
+  faults.service_apply_checkout = 1; w = await webhook(idF)
+  let it = inbox(idF)
+  check('10.6 banco fora do ar no processamento: 503, item volta para a fila com nova tentativa agendada', w.status === 503 && it.status === 'pending' && it.attempts === 1 && new Date(it.next_attempt_at) > new Date() && /banco/.test(it.last_error), JSON.stringify({ s: it.status, a: it.attempts, e: it.last_error }))
+  check('10.6 evento NÃO marcado como concluído antes do sucesso; plano não ativado', evt(idF, 'approved').processed_at === null && L.st().status === 'expired')
+
+  // 7. Recuperação de evento pendente
+  check('10.7 reprocessamento sem a chave de serviço → 401', (await reprocess('chave-errada')).status === 401 && (await reprocess('')).status === 401)
+  let rp = await reprocess(); check('10.7 item ainda dentro da espera não é pego antes da hora', inbox(idF).status === 'pending' && L.st().status === 'expired', rp.body)
+  due(idF); rp = await reprocess()
+  check('10.7 reprocessamento retoma o item vencido: PRO ativo, item "done", evento concluído', L.st().status === 'active' && inbox(idF).status === 'done' && evt(idF, 'approved').processed_at !== null, rp.body)
+  // processamento que caiu no meio (posse vencida + evento aberto)
+  L = fresh(); c = L.ask('pro'); const idX = String(++pid); payment(idX, c.checkout_id, { transaction_amount: L.amount(c.checkout_id) })
+  sql(`insert into public.payment_webhook_inbox(resource_id, status, lease_token, claimed_rev, attempts, locked_until) values (${lit(idX)}, 'processing', gen_random_uuid(), 1, 1, now() - interval '1 minute')`)
+  sql(`insert into public.payment_webhook_events(provider, event_key, payload) values ('mercadopago', ${lit(`payment:${idX}:approved`)}, '{}'::jsonb)`)
+  rp = await reprocess()
+  check('10.7 processamento interrompido (posse vencida, evento aberto) é recuperado', L.st().status === 'active' && inbox(idX).status === 'done' && evt(idX, 'approved').processed_at !== null && applied(c.checkout_id) === 1, rp.body)
+  // limite de tentativas → failed (visível no painel) e reativação por nova notificação
+  L = fresh(); c = L.ask('pro'); const idD = String(++pid); payment(idD, c.checkout_id, { transaction_amount: L.amount(c.checkout_id) })
+  mp.down = true; await webhook(idD); sql(`update public.payment_webhook_inbox set attempts = 7, next_attempt_at = now() - interval '1 second' where resource_id = ${lit(idD)}`)
+  await reprocess(); mp.down = false
+  check('10.7 após 8 tentativas o item fica "failed" (não fica preso em processamento)', inbox(idD).status === 'failed' && inbox(idD).attempts === 8 && L.st().status === 'expired')
+  const admin = sql(`with u as (insert into auth.users(email) values ('qa.admin.' || gen_random_uuid() || '@ordena.test') returning id) select id from u`)
+  sql(`insert into public.platform_admins(user_id, role) values (${lit(admin)}, 'platform_admin')`)
+  const h = userRpc(`public.admin_payment_webhook_health()`, admin)
+  check('10.7 painel de saúde mostra o item com falha', h.failed >= 1 && h.needs_attention.some((x) => x.resource_id === idD && x.status === 'failed'), JSON.stringify({ failed: h.failed, pending: h.pending }))
+  let denied = 'EXECUTOU'; try { userRpc(`public.admin_payment_webhook_health()`, L.o) } catch (e) { denied = e.code }
+  check('10.7 lojista não vê o painel de saúde (42501)', denied === '42501', denied)
+  w = await webhook(idD)
+  check('10.7 nova notificação reativa o item "failed" e conclui', L.st().status === 'active' && inbox(idD).status === 'done' && inbox(idD).attempts === 1)
+
+  // 8. Reprocessamento sem duplicar efeitos
+  const snap = (t) => JSON.stringify([actives(t), sql(`select count(*) from public.subscriptions where tenant_id = ${lit(t)}`), sql(`select count(*) from public.subscription_events where tenant_id = ${lit(t)}`)])
+  const before8 = snap(L.t)
+  userRpc(`public.admin_requeue_payment_webhook(${lit(idD)})`, admin); rp = await reprocess()
+  check('10.8 MASTER recoloca um pagamento já aplicado na fila: reprocessado sem efeito novo', snap(L.t) === before8 && inbox(idD).status === 'done', rp.body)
+  sql(`update public.payment_webhook_events set processed_at = null where event_key = ${lit(`payment:${idD}:approved`)}`)
+  userRpc(`public.admin_requeue_payment_webhook(${lit(idD)})`, admin); await reprocess()
+  check('10.8 mesmo com o evento reaberto, o motor não aplica de novo (already_applied)', snap(L.t) === before8 && /already_applied/.test(evt(idD, 'approved').result), evt(idD, 'approved').result)
+  setStatus(idD, 'refunded'); await webhook(idD); const afterRefund = snap(L.t)
+  userRpc(`public.admin_requeue_payment_webhook(${lit(idD)})`, admin); await reprocess(); await reprocess()
+  check('10.8 estorno reprocessado várias vezes: uma suspensão, nenhum evento extra', snap(L.t) === afterRefund && L.st().status === 'suspended' && subEvents(L.t, 'payment_refunded') === 1)
+  let requeueDenied = 'EXECUTOU'; try { userRpc(`public.admin_requeue_payment_webhook(${lit(idD)})`, L.o) } catch (e) { requeueDenied = e.code }
+  check('10.8 lojista não recoloca itens na fila (42501)', requeueDenied === '42501', requeueDenied)
+  check('10.8 fila e histórico sem PII', !hasPII(JSON.stringify(sql(`select jsonb_agg(to_jsonb(i)) from public.payment_webhook_inbox i`)) + JSON.stringify(sql(`select jsonb_agg(payload) from public.subscription_events`))) && !hasPII(logs.join('\n')))
+  sql(`delete from public.platform_admins where user_id = ${lit(admin)}`)
+}
+
 console.log(`\n${results.filter((x) => x[0]).length}/${results.length} verificações aprovadas`)
 // limpeza do banco local
-sql(`delete from public.payment_webhook_events where event_key like 'payment:9%'`); sql(`delete from public.tenants where owner_user_id in (select id from auth.users where email like 'qa.%@ordena.test')`); sql(`delete from auth.users where email like 'qa.%@ordena.test'`)
+sql(`delete from public.payment_webhook_events where event_key like 'payment:9%'`); sql(`delete from public.payment_webhook_inbox where resource_id like '9%'`); sql(`delete from public.tenants where owner_user_id in (select id from auth.users where email like 'qa.%@ordena.test')`); sql(`delete from auth.users where email like 'qa.%@ordena.test'`)
 console.error = origErr; process.exit(fails ? 1 : 0)
