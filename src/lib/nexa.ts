@@ -170,3 +170,58 @@ export function nexaChannelRows(c: NexaChannelOverview) {
     empty: c.ai_usage.text + c.ai_usage.audio + c.ai_usage.image + c.messages_month.received === 0,
   }
 }
+
+// ---- Onda 3: Central de atendimento (nexa_inbox / nexa_conversation_thread) --------------------------------------------
+export type NexaHandoffKind = 'request' | 'payment_proof' | 'quota' | 'ai_error' | 'order'
+export interface NexaInboxCounts { ai: number; human: number; closed: number; handoffs: number; payment_proofs: number }
+export interface NexaInboxConversation {
+  id: string; customer_name: string | null; customer_wa_id: string; status: 'ai_active' | 'human_active' | 'closed'; ai_paused: boolean
+  lock_expires_at: string | null; locked_by_me: boolean; last_message_at: string; last_inbound_at: string | null; window_open: boolean
+  last_message: { direction: 'in' | 'out'; sender_type: string; preview: string; created_at: string } | null
+  handoff: { id: string; kind: NexaHandoffKind; reason: string; status: string } | null
+  draft: { id: string; total: number; expires_at: string } | null
+}
+export interface NexaInboxHandoff {
+  id: string; conversation_id: string; kind: NexaHandoffKind; reason: string; status: string; created_at: string; message_id: string | null
+  assigned_to_me: boolean; customer_name: string | null; customer_wa_id: string
+}
+export interface NexaInbox { counts: NexaInboxCounts; handoffs: NexaInboxHandoff[]; conversations: NexaInboxConversation[] }
+export interface NexaThreadMessage {
+  id: string; direction: 'in' | 'out'; sender_type: 'customer' | 'ai' | 'human' | 'system'; type: 'text' | 'audio' | 'image' | 'unsupported'
+  body: string | null; status: string; error: string | null; created_at: string; has_media: boolean; product_id: string | null; sender_name?: string | null
+}
+export interface NexaThread {
+  conversation: { id: string; customer_name: string | null; customer_wa_id: string; status: NexaInboxConversation['status']; ai_paused: boolean
+    lock_expires_at: string | null; locked_by_me: boolean; last_inbound_at: string | null; window_open: boolean }
+  messages: NexaThreadMessage[]
+  handoff: { id: string; kind: NexaHandoffKind; reason: string; status: string; created_at: string; message_id: string | null } | null
+  drafts: { id: string; status: string; total: number; summary: string; created_at: string; expires_at: string; error: string | null; order_number: number | null }[]
+}
+export type NexaInboxFilter = 'all' | 'ai' | 'human' | 'handoffs' | 'closed'
+
+const HANDOFF_KIND: Record<NexaHandoffKind, string> = {
+  request: 'Pediu atendimento', payment_proof: 'Comprovante de pagamento', quota: 'Franquia atingida', ai_error: 'Falha da IA', order: 'Pedido',
+}
+export function handoffKindLabel(kind: string): string { return HANDOFF_KIND[kind as NexaHandoffKind] ?? 'Atendimento' }
+
+export const CONVERSATION_STATUS: Record<NexaInboxConversation['status'], { label: string; tone: string }> = {
+  ai_active: { label: 'IA ativa', tone: 'green' }, human_active: { label: 'Com a equipe', tone: 'amber' }, closed: { label: 'Encerrada', tone: 'stone' },
+}
+
+export function messageSenderLabel(m: Pick<NexaThreadMessage, 'direction' | 'sender_type'> & { sender_name?: string | null }, customerName: string | null): string {
+  if (m.direction === 'in') return customerName || 'Cliente'
+  if (m.sender_type === 'ai') return 'Atendente virtual'
+  if (m.sender_type === 'human') return m.sender_name ? `${m.sender_name} (equipe)` : 'Equipe'
+  return 'Sistema'
+}
+
+export function nexaWindowText(open: boolean): string {
+  return open ? 'Você pode responder por aqui.'
+    : 'Fora da janela de 24 horas do WhatsApp: o cliente precisa mandar uma nova mensagem para a equipe responder.'
+}
+
+export function inboxFilterCounts(c: NexaInboxCounts): Record<NexaInboxFilter, number> {
+  return { all: c.ai + c.human, ai: c.ai, human: c.human, handoffs: c.handoffs, closed: c.closed }
+}
+
+export interface NexaChannelOptions { catalog_images_enabled: boolean; audio_reply_enabled: boolean; order_taking_enabled: boolean; can_manage: boolean }

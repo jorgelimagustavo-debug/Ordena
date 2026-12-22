@@ -46,3 +46,7 @@ verify_jwt = false
 
 [functions.nexa-whatsapp-send]
 verify_jwt = false
+
+# NEXA Onda 3: mídia para a Central (valida o usuário dentro da função; o cliente supabase-js envia o JWT)
+[functions.nexa-media]
+verify_jwt = true

@@ -11,6 +11,7 @@ import {
 } from '@/lib/nexa'
 import { Alert, Badge, Button, Card, confirmAction, Field, Input, LoadError, Modal, PageHeader, PageSkeleton, Select, Switch, Textarea, useToast } from '@/components/ui'
 import { useAction } from '@/components/gates'
+import { ChannelOptionsCard, NexaInbox } from './NexaInbox'
 
 // ORDENA NEXA: adicional pago, paralelo ao plano principal. Esta tela só mostra o que o banco devolve (nexa_overview)
 // e pede ações por RPC; o acesso pago só existe depois do webhook próprio confirmar o pagamento no Mercado Pago.
@@ -129,13 +130,21 @@ function Inner() {
             <li>Configuração inicial do atendente e pedido de conexão assistida do número.</li>
             <li>Atendimento automático preparado para o WhatsApp oficial: entende texto, áudio e foto e responde só com o cardápio, os horários e o status de pedido reais da loja.</li>
             <li>Passa para uma pessoa da equipe quando o cliente pede ou quando o assunto é pagamento.</li>
+            <li>Central de atendimento: conversas, histórico, assumir/devolver e fila de quem precisa da equipe (inclusive comprovantes).</li>
+            <li>Pedidos pelo WhatsApp (opcional): resumo com os valores do cardápio e pedido criado só quando o cliente responde SIM.</li>
           </ul>
           <p className="mt-2 text-xs text-stone-500">As respostas automáticas começam depois que a conexão do seu número estiver validada com a Meta.</p>
-          <p className="mt-2 text-xs text-stone-500"><span className="font-medium text-stone-700">Próxima etapa:</span> montagem de pedidos pelo WhatsApp e a Central de atendimento completa.</p>
         </Card>
       </div>
 
       <ChannelCard tenantId={tid} />
+
+      {d.can_manage && (
+        <>
+          <ChannelOptionsCard tenantId={tid} />
+          <NexaInbox tenantId={tid} />
+        </>
+      )}
 
       {d.can_manage ? <SettingsCard ov={d} reload={ov.reload} /> : (
         <Card title="Configuração inicial"><p className="text-sm text-stone-500">Somente quem tem permissão para configurar o NEXA altera o atendente.</p></Card>

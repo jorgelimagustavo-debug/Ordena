@@ -145,11 +145,68 @@ Escopo entregue no branch (nada aplicado em produção, nenhuma função implant
   recebida (ou chamando o worker com o segredo interno). Agendamento automático: decisão da próxima onda.
 - Mensagens fora da janela de 24 h (modelos aprovados), opt-out, retenção/expurgo e caixa de conversas humana: Onda 3.
 
-## Onda 3 — Pedidos pelo WhatsApp e Central de atendimento
-- [ ] Montagem de pedidos (`place_order` com confirmação), carrinho na conversa.
-- [ ] Central de atendimento completa (caixa de conversas, resposta humana, assumir/devolver).
-- [ ] Modelos aprovados fora da janela de 24 h, opt-out, retenção e expurgo; resposta em áudio (síntese).
-- [ ] Agendamento do worker (cron/pg_net, se aprovado) e bateria adversarial ampliada.
+## Onda 3 — Central de atendimento, pedidos com confirmação e fila agendada (branch `feat/nexa-wave-3`, 22/12/2026) — NÃO publicada
+Branch criado a partir de `f5d458b` (`feat/nexa-wave-2`). Sem merge no `main`, sem deploy, sem alteração em produção.
+
+### Banco — migração `0049_nexa_inbox_orders` (aditiva, RLS por `tenant_id`)
+- `nexa_tenant_settings.order_taking_enabled` (**desligado por padrão**); `nexa_human_handoffs.kind`
+  (`request`, `payment_proof`, `quota`, `ai_error`, `order`) e `message_id` (a mensagem que gerou o transbordo,
+  ex.: a foto do comprovante), classificados por gatilho.
+- `nexa_order_drafts`: rascunho de pedido por conversa (um só aguardando por vez, expira em 30 min). Leitura só com
+  `nexa.manage`; escrita só por `service_role`.
+- `private.nexa_prepare_order` (ferramenta `prepare_order` da IA): valida itens/entrega/pagamento/endereço e calcula
+  **somente** com `private.price_order` (o mesmo motor da vitrine). O resumo (itens, subtotal, entrega, total,
+  pagamento, troco, nome) é montado em SQL; preços/totais enviados pela IA são descartados.
+- `service_nexa_order_confirmation`: decisão **determinística** sobre a resposta do cliente (SIM/NÃO e variações), sem
+  IA. No SIM chama `public.place_order` (mesmas regras da vitrine: loja aberta, vitrine publicada, limite por telefone,
+  formas de pagamento); se o total divergir do resumo, desfaz e pede novo resumo (`stale`). Exige rascunho no prazo,
+  anterior à mensagem, IA não pausada, NEXA ativo e WhatsApp conectado. Respostas fixas do sistema.
+- Fila: `service_nexa_claim_event_by_key` (envio imediato de uma mensagem, `SKIP LOCKED`), `service_nexa_queue_due` e
+  `private.nexa_tick()` (vence rascunhos, manda para a dead letter processamentos esquecidos e respostas com mais de
+  30 min e, **se `pg_net` e os secrets do Vault existirem**, chama o worker). Rotina `ordena_nexa_tick` a cada minuto no
+  `pg_cron` (só criada onde a extensão `cron` existe).
+- Central (`nexa.manage`): `nexa_inbox` (contadores, fila de transbordos com comprovantes primeiro, conversas com
+  prévia/rascunho), `nexa_conversation_thread`, `nexa_send_human_message` (só dentro da janela de 24 h; assume a
+  conversa e pausa a IA), `nexa_message_media_ref`; opções do canal `nexa_channel_options`/`nexa_save_channel_options`.
+
+### Edge Functions (não implantadas)
+- `nexa-queue-worker`: depois de drenar, reagenda a si mesmo (até 3 saltos, máx. 60 s) quando há retentativa próxima —
+  falhas não dependem mais da próxima mensagem do cliente. Prazos maiores ficam com `ordena_nexa_tick`.
+- `nexa-whatsapp-send`: além da chamada interna, aceita o JWT do usuário da Central para enviar **uma** mensagem humana
+  na hora (confere pela RLS que a mensagem é da loja dele).
+- `nexa-media` (nova, `verify_jwt = true`): entrega a foto/áudio recebidos para a Central (ex.: conferir comprovante),
+  com o token do WhatsApp só no servidor e `Cache-Control: no-store`.
+- AI CORE: ferramenta `prepare_order` oferecida só com a opção ligada; o resumo do banco vai **direto** ao cliente (o
+  modelo não reescreve); a IA é bloqueada se disser que um pedido foi feito/confirmado (exceto status real via
+  `get_order_status`). Worker: SIM/NÃO é resolvido antes da IA (não consome franquia).
+
+### Tela `/app/<loja>/nexa`
+- **Central de atendimento** (só `nexa.manage`; Garçom, Cozinha e Entregador continuam bloqueados): fila de
+  atendimento humano (comprovante de pagamento em destaque, com aviso de que a IA nunca aprova pagamento), filtros
+  (Abertas, Precisam da equipe, Com a equipe, IA ativa, Encerradas), histórico com remetente/estado de entrega, selo
+  IA ativa / Com a equipe / Com você, Assumir, Devolver para a IA, Encerrar, resposta da equipe (janela de 24 h), foto e
+  áudio sob demanda, resumo aguardando SIM. Atualiza sozinha (10 s a lista, 8 s a conversa) com a aba visível.
+- **Opções do atendimento**: receber pedidos pelo WhatsApp (com confirmação), fotos do cardápio, flag de áudio.
+
+### Validação
+- `test:db`: `99_nexa_wave3.sql` passa inteiro (privilégios, opção desligada por padrão, cálculo 100 % do banco
+  ignorando valores da IA, resumo, SIM/NÃO/stale/loja fechada/prazo, papéis e isolamento entre lojas, fila, tick,
+  integridade do plano principal e das vendas fechadas). Total da bateria: 1843 asserções, ALL OK.
+- vitest 668/668 (UTC e São Paulo); typecheck ×3; ESLint 0 erros/39 avisos; `deno check` das 4 funções; build OK e
+  bundle sem endpoint/segredo de Meta ou LLM.
+- Checagem visual no stack **local** (loja de QA isolada, desktop e celular, sem estouro horizontal): fila com
+  comprovante, conversa com resumo, envio humano assumindo a conversa, assumir/devolver.
+
+### Decisões do proprietário (Onda 3)
+1. Ativar `pg_net` em produção e criar no Vault `nexa_worker_url` (URL do `nexa-queue-worker`) e `nexa_internal_secret`
+   (igual a `NEXA_INTERNAL_SECRET`) para o `ordena_nexa_tick` acionar o worker. Sem isso o tick só vence
+   rascunhos/dead letter e o reagendamento fica a cargo do próprio worker.
+2. Ligar `order_taking_enabled` loja a loja (padrão desligado).
+
+### Limitações conhecidas
+- Pedidos pelo WhatsApp não aplicam cupom; a região de entrega é casada pelo nome do bairro informado.
+- Mídia recebida fica disponível só enquanto a Meta guarda o arquivo; nada é armazenado no ORDENA.
+- Modelos aprovados fora da janela de 24 h, opt-out, retenção/expurgo e resposta em áudio (síntese): próxima onda.
 
 ## Decisões que dependem do proprietário
 1. **Modelo de número:** cada loja conecta o **próprio** número (Embedded Signup; o ORDENA vira Tech Provider da Meta)

@@ -361,9 +361,9 @@ describe('worker: orquestração com banco falso', () => {
     const chat = fakeChat([{ toolCalls: [{ name: 'search_menu', args: { query: 'pizza' } }] }, { text: 'Não encontrei pizza no cardápio.' }])
     const r = await processReplyEvent({ rpc: d.rpc, fetch: mediaFetch, chat, audio, appPublicUrl: 'https://ordenaapp.com.br/' }, { message_id: 'm4' })
     expect(r).toEqual({ result: 'answered', sendQueued: 1 })
-    expect(d.names()).toEqual(['service_nexa_begin_ai_reply', 'service_nexa_media_access', 'service_nexa_tool', 'service_nexa_finish_ai_reply'])
-    expect(d.calls[2][1]).toEqual({ p_conversation: 'c1', p_tool: 'search_menu', p_args: { query: 'pizza' } })
-    const fin = d.calls[3][1] as { p_reply: { text: string }; p_usage: { modality: string }[] }
+    expect(d.names()).toEqual(['service_nexa_order_confirmation', 'service_nexa_begin_ai_reply', 'service_nexa_media_access', 'service_nexa_tool', 'service_nexa_finish_ai_reply'])
+    expect(d.calls[3][1]).toEqual({ p_conversation: 'c1', p_tool: 'search_menu', p_args: { query: 'pizza' } })
+    const fin = d.calls[4][1] as { p_reply: { text: string }; p_usage: { modality: string }[] }
     expect(fin.p_usage.map((u) => u.modality)).toEqual(['audio', 'text', 'text'])
     expect(JSON.stringify(fin)).not.toContain('WA_TOKEN')
     const prompt = (chat.calls[0].turns[0] as { text: string }).text

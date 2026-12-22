@@ -44,6 +44,9 @@ export interface ReplyDeps {
 /** Processa um evento 'whatsapp.message_received'. Devolve um resumo curto (sem dados do cliente) para o log. */
 export async function processReplyEvent(d: ReplyDeps, payload: { message_id?: string }): Promise<{ result: string; sendQueued: number }> {
   if (!payload?.message_id) return { result: 'invalid_payload', sendQueued: 0 }
+  // Resposta SIM/NÃO a um resumo de pedido: decidida no banco, sem IA e sem consumir franquia
+  const conf = await d.rpc('service_nexa_order_confirmation', { p_message: payload.message_id }) as { action?: string } | null
+  if (conf?.action && conf.action !== 'none') return { result: `order:${conf.action}`, sendQueued: 1 }
   const begin = await d.rpc('service_nexa_begin_ai_reply', { p_message: payload.message_id }) as Record<string, any>
   if (begin.action === 'skip') return { result: `skip:${begin.reason}`, sendQueued: 0 }
   if (begin.action === 'retry') throw new RetryLater(`busy`)
@@ -82,7 +85,7 @@ export async function processReplyEvent(d: ReplyDeps, payload: { message_id?: st
         storeName: begin.store?.name ?? 'Loja', assistantName: s.assistant_name ?? 'Assistente', tone: s.tone ?? 'friendly',
         greeting: s.greeting, awayMessage: s.away_message, isOpen: !!begin.store?.is_open,
         menuUrl: d.appPublicUrl && slug ? `${d.appPublicUrl.replace(/\/+$/, '')}/${encodeURIComponent(slug)}` : null,
-        catalogImagesEnabled: !!s.catalog_images_enabled, audioReplyEnabled: !!s.audio_reply_enabled, handoffEnabled: s.handoff_enabled !== false,
+        catalogImagesEnabled: !!s.catalog_images_enabled, orderTakingEnabled: !!s.order_taking_enabled, audioReplyEnabled: !!s.audio_reply_enabled, handoffEnabled: s.handoff_enabled !== false,
       },
     })
     const fin = await d.rpc('service_nexa_finish_ai_reply', { p_conversation: conv, p_reply: result.reply, p_usage: result.usage }) as { message_ids?: string[] }
@@ -130,4 +133,31 @@ export async function drainQueue(rpc: Rpc, worker: string, kind: string, limit: 
     }
   }
   return { processed: results.length, results }
+}
+
+/** Envio imediato de UMA mensagem (pedido pela Central): reserva o evento dela pela chave, para nunca enviar duas vezes. */
+export async function sendOneNow(d: SendDeps, worker: string, messageId: string): Promise<string> {
+  const evs = await d.rpc('service_nexa_claim_event_by_key', { p_worker: worker, p_key: `nexa:wa:out:${messageId}` }) as { id: number; payload: Record<string, unknown> }[]
+  const ev = evs?.[0]
+  if (!ev) return 'skip:not_pending' // já enviado ou em envio por outro processo
+  try {
+    const r = await processSendEvent(d, { message_id: messageId })
+    await d.rpc('service_nexa_finish_event', { p_id: ev.id, p_ok: true, p_error: null })
+    return r
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'erro'
+    await d.rpc('service_nexa_finish_event', { p_id: ev.id, p_ok: false, p_error: msg.slice(0, 300) }).catch(() => undefined)
+    return `retry:${msg.slice(0, 60)}`
+  }
+}
+
+/** Reagendamento do próprio worker: só se houver evento vencendo em até maxSeconds e ainda houver saltos. */
+export function nextHopDelayMs(due: { due?: number; next_at?: string | null } | null, nowMs: number, hop: number,
+  opts: { maxHops?: number; maxSeconds?: number } = {}): number | null {
+  const maxHops = opts.maxHops ?? 3, maxSeconds = opts.maxSeconds ?? 60
+  if (!due || !due.due || !due.next_at || hop >= maxHops) return null
+  const at = Date.parse(due.next_at)
+  if (!Number.isFinite(at)) return null
+  const wait = Math.max(at - nowMs, 0) + 1000
+  return wait <= maxSeconds * 1000 ? wait : null
 }

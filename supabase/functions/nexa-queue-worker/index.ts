@@ -5,7 +5,13 @@
 import { env, serviceClient } from '../_shared/http.ts'
 import { parsePriceTable } from '../_shared/nexa-ai-core.ts'
 import { createGeminiAudio, createGeminiChat, createGeminiVision } from '../_shared/nexa-ai-gemini.ts'
-import { INTERNAL_HEADER, drainQueue, isInternalCall, processReplyEvent, processSendEvent, type Rpc } from '../_shared/nexa-worker.ts'
+import { INTERNAL_HEADER, drainQueue, isInternalCall, nextHopDelayMs, processReplyEvent, processSendEvent, type Rpc } from '../_shared/nexa-worker.ts'
+
+const HOP_HEADER = 'x-nexa-hop'
+function background(p: Promise<unknown>) {
+  const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime
+  if (rt?.waitUntil) rt.waitUntil(p); else p.catch(() => undefined)
+}
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -39,6 +45,19 @@ Deno.serve(async (req) => {
   const sends = await drainQueue(rpc, worker, 'whatsapp.send_requested', 20,
     (p) => processSendEvent({ rpc, fetch, supabaseUrl: env('SUPABASE_URL'), graphVersion }, p))
   // Só contagens e códigos: nada de texto de cliente, telefone ou token no log
-  console.log('nexa worker', JSON.stringify({ replies: replies.results, sends: sends.results }))
-  return json({ replies: replies.processed, sends: sends.processed, ai_configured: ready })
+  // Reagendamento curto (sem esperar a próxima mensagem do cliente): retentativas que vencem em até 60 s. Prazos maiores
+  // ficam com a rotina por minuto do banco (ordena_nexa_tick, que aciona este worker quando o pg_net estiver ativo).
+  const hop = Math.max(0, Number(req.headers.get(HOP_HEADER) ?? '0') | 0)
+  const due = await rpc('service_nexa_queue_due', { p_within_seconds: 60 }).catch(() => null) as { due?: number; next_at?: string | null } | null
+  const wait = nextHopDelayMs(due, Date.now(), hop)
+  if (wait !== null) {
+    const secret = Deno.env.get('NEXA_INTERNAL_SECRET')!
+    background((async () => {
+      await new Promise((r) => setTimeout(r, wait))
+      await fetch(`${env('SUPABASE_URL')}/functions/v1/nexa-queue-worker`, { method: 'POST', headers: { [INTERNAL_HEADER]: secret, [HOP_HEADER]: String(hop + 1) } })
+        .catch((e) => console.error('nexa worker hop', e instanceof Error ? e.message : 'erro'))
+    })())
+  }
+  console.log('nexa worker', JSON.stringify({ replies: replies.results, sends: sends.results, hop, rescheduled_ms: wait }))
+  return json({ replies: replies.processed, sends: sends.processed, ai_configured: ready, rescheduled: wait !== null })
 })

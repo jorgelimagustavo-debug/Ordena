@@ -1797,3 +1797,11 @@ Publicação dos e-mails, 18/12/2026:
 - Tela `/app/<loja>/nexa`: indicadores reais de conexão e consumo (texto/áudio/imagem); pedidos e Central na Onda 3.
 - Testes: `test:db` 1780/1780; vitest 657/657 (UTC e São Paulo); tipos OK; ESLint 0 erros/39 avisos; `deno check` OK.
 - Sem `pgmq`/`pg_net`, billing atual intocado, `accepting_new = false`. Credenciais Meta/LLM: `docs/nexa/PROGRESS.md`.
+
+## ORDENA NEXA — Onda 3: Central de atendimento, pedidos com confirmação e fila agendada (branch `feat/nexa-wave-3`), 22/12/2026 — NÃO publicada
+- Migração `0049_nexa_inbox_orders` (aditiva, RLS): rascunhos de pedido calculados só pelo banco (`price_order`),
+  confirmação determinística SIM/NÃO que cria o pedido por `place_order`, tipos de transbordo (comprovante de Pix em
+  destaque), funções da Central e rotina `ordena_nexa_tick` no `pg_cron` (chama o worker só com `pg_net` + Vault).
+- Edge Functions (não implantadas): worker com reagendamento curto, envio imediato pela Central, `nexa-media` nova.
+- Tela `/app/<loja>/nexa`: Central de atendimento e Opções do atendimento (pedidos desligados por padrão).
+- `accepting_new = false`, sem cobrança real, sem `pgmq`/`pg_net` instalados; detalhes em `docs/nexa/PROGRESS.md`.
