@@ -16,7 +16,28 @@ Correções:
 - Mensagem própria para senha vazada (proteção ainda desligada).
 - Convenção de numeração de migrations: [MIGRATIONS.md](MIGRATIONS.md).
 
-Migration 0051 apenas local. Detalhes, testes e riscos em [PENTE_FINO_FASE1.md](PENTE_FINO_FASE1.md).
+Detalhes, testes e riscos em [PENTE_FINO_FASE1.md](PENTE_FINO_FASE1.md).
+
+**Publicação (22/12/2026):**
+- `main` `e30de75` no ar pelo Vercel.
+- Migration `ordena_0051_pente_fino_fase1` aplicada em produção às 14:58:59 UTC (11:58 em Brasília), versão registrada
+  `20261222145859`, seguindo [PUBLICACAO_0051.md](PUBLICACAO_0051.md).
+
+Antes de aplicar:
+- última migration era a 0047;
+- 7 assinaturas iguais à coluna "Antes";
+- md5 do arquivo `ae51224d…`;
+- 0 pedidos nas 3 horas anteriores;
+- cópia das definições tirada de produção.
+
+Depois de aplicar:
+- 6 assinaturas iguais à coluna "Depois";
+- ACL, donos, gatilhos e RLS inalterados;
+- alertas de segurança idênticos aos de antes;
+- logs sem erros.
+
+Testes que criam dados em produção não foram executados (dependem de autorização). Edge Functions não foram
+reimplantadas.
 
 ## Verificado (com evidência)
 | Área | Teste | Resultado |
