@@ -6,7 +6,41 @@ Homologação: Supabase **`rwxxbsijionspnocilat`** (ORDENA, sa-east-1, free) —
 Vercel: projeto **`ordena`** (`prj_Q8FQrNF3zo7Iyl5e2rKGnOfrxwK5`, time MJ SITES), conectado a `jorgelimagustavo-debug/Ordena` (deploy automático a cada push em `main`). Produção: https://ordenaapp.com.br (domínio próprio; `www` redireciona com 308 para o domínio sem www; https://ordena-eosin.vercel.app continua respondendo). Prévias protegidas por login Vercel.
 GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso a partir deste ambiente (ver Pendências).
 
-## Webhook do Mercado Pago: estorno/chargeback (R2) e fila recuperável (R3) — 22/12/2026 (branch `fix/mp-webhook-r2-r3`, **não publicado**)
+## Webhook do Mercado Pago: estorno/chargeback (R2) e fila recuperável (R3) — 22/12/2026 (merge `af227bf`, **publicado em 22/12/2026**)
+
+**Publicação em produção (22/12/2026, autorizada):**
+- Código: `main` no commit `af227bf` (merge de `fix/mp-webhook-r2-r3` em `b3aff8b`); deploy Vercel do merge
+  `dpl_CeYKkkAXHRczoojjWX5M9sJyDRtg` READY.
+- Migration `ordena_0053_mp_webhook_recovery` aplicada sozinha às 19:11:44 UTC, registrada como versão
+  **`20261222191144`** (conteúdo idêntico ao arquivo de `af227bf`, sha256 `c5705f46…`). 0048, 0049 e 0050 **não**
+  aplicadas; 49 → 50 migrations.
+- Conferência da migration: RLS ligado na fila; tabela só leitura para `authenticated` (via política
+  `(select private.is_platform_admin())`), nada para `anon`; sequência sem uso por `anon`/`authenticated`;
+  `service_mp_*` e `service_apply_checkout` só `service_role`; `admin_*` sem `anon`; hashes das funções novas iguais
+  aos do banco testado. Objetos antigos idênticos à linha de base (funções, tabelas, políticas, cron, triggers e
+  planos); +8 funções e +1 política, todas da 0053. Dados inalterados (fila 0, eventos 0, checkouts, assinaturas,
+  `subscription_events` 14, `audit_logs` 2367, 3 lojas). Advisors: só +2 WARN (as duas funções `admin_*`, de
+  administrador por desenho) e +2 INFO de índice ainda não usado. Cache do PostgREST recarregado sozinho (as RPCs
+  novas respondem 401 `42501` pela API; RPC inexistente responde 404 `PGRST202`).
+- `mercadopago-webhook` **v22** publicada às 19:15:45 UTC a partir de `af227bf` (v21 → v22, ezbr `3b7611ec…`),
+  `verify_jwt=false`, mesmos arquivos (`source/index.ts` e `_shared/http.ts`, `origins.ts`, `mercadopago.ts`). Secrets
+  inalterados; outras Edge Functions inalteradas.
+- Fumaça: GET 405; POST sem assinatura 401; reprocessamento sem token 401; reprocessamento com token aleatório 401;
+  notificação que não é de pagamento 200 "ignored". Painel de saúde zerado (`failed`, `pending`, `processing`,
+  `needs_review` e eventos abertos = 0). Logs da v22: inicialização em 32 ms e só o aviso esperado
+  "Webhook recusado: sem cabeçalho x-signature"; sem erros de banco além das recusas provocadas no teste do cache.
+- Reversão: reimplantar a v21 (código de `8fae200`), compatível com a 0053; a migration não precisa ser desfeita.
+
+**Pendente após a publicação (não autorizado ainda):**
+- L2: alinhar o `MP_WEBHOOK_SECRET` com a aplicação dona do `MP_ACCESS_TOKEN` e validar um pagamento sandbox de ponta
+  a ponta (estorno e chargeback reais também não foram exercitados).
+- Agendador do reprocessamento: nenhum configurado; sem ele, a fila só é retomada pela varredura feita depois de cada
+  notificação nova (recomendação: Vercel Cron, se o plano for Pro).
+- `MP_REPROCESS_TOKEN`: não criado (sem ele, o reprocessamento aceita só a chave de serviço).
+- L1: SMTP próprio (e-mails de Auth e teste real de convite).
+- S1: excluir a `mp-diagnostic` (v5) pelo painel do Supabase.
+
+**Desenvolvimento:**
 - R2: estorno e chargeback de pagamento aprovado suspendem a assinatura quando ela é a vigente e foi paga por essa
   cobrança. A renovação antecipada preserva o período anterior. Repetição, ordem trocada, estorno de pagamento duplicado
   e pagamento mais novo não revogam nada indevidamente; o que for ambíguo vai para revisão.
@@ -20,7 +54,8 @@ GitHub: repositório definido como **`contatomorvik/ordena`**, ainda sem acesso 
   `/users/me` viram nova tentativa, recolocar na fila reabre evento com erro, casos em revisão no painel, assinatura
   feita no teste estornada volta a ser teste, token próprio `MP_REPROCESS_TOKEN`, rótulo "retomado" e privilégios da
   sequência. Agendamento recomendado: Vercel Cron (se Pro); nada configurado.
-- Publicação e reversão: [MP_WEBHOOK_R2_R3.md](MP_WEBHOOK_R2_R3.md). Ordem: migration primeiro, função depois.
+- Plano de publicação e reversão: [MP_WEBHOOK_R2_R3.md](MP_WEBHOOK_R2_R3.md). Ordem: migration primeiro, função depois
+  (seguida na publicação acima).
 
 ## Pente-fino, fase 2 — publicação de S3, S6 e S5 em 22/12/2026 (S1 pendente)
 Escopo e testes: [PENTE_FINO_FASE2_S3.md](PENTE_FINO_FASE2_S3.md) e [PENTE_FINO_FASE2_S6.md](PENTE_FINO_FASE2_S6.md).
