@@ -94,7 +94,19 @@ export function accessWhatsappUrl(phone: string | null | undefined, message: str
 }
 
 /** Erro do convite por e-mail (função staff-invite) em linguagem simples, pelo status HTTP devolvido. */
-export function inviteErrorText(status: number | null | undefined): string {
+/** Espera em texto curto ("5 minutos", "1 hora", "3 horas") a partir dos segundos do Retry-After. */
+export function waitText(seconds: number): string {
+  const min = Math.max(1, Math.ceil(seconds / 60))
+  if (min < 60) return min === 1 ? '1 minuto' : `${min} minutos`
+  const h = Math.ceil(min / 60)
+  return h === 1 ? '1 hora' : `${h} horas`
+}
+
+export function inviteErrorText(status: number | null | undefined, retryAfter?: number | null): string {
+  if (status === 429) {
+    const when = retryAfter && retryAfter > 0 ? ` Tente de novo em ${waitText(retryAfter)}.` : ' Tente de novo mais tarde.'
+    return `Esta loja atingiu o limite de convites por e-mail (10 por hora e 30 por dia).${when} Quem já tem conta no ORDENA pode ser adicionado agora mesmo.`
+  }
   if (status === 402) return 'O plano atingiu o limite de funcionários. Revogue um acesso ou mude de plano para adicionar mais.'
   if (status === 403) return 'Sua conta não tem permissão para adicionar funcionários nesta loja.'
   if (status === 409) return 'Não foi possível enviar o convite para este e-mail agora. Confira o endereço e tente de novo em alguns minutos.'

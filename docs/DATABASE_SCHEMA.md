@@ -181,3 +181,17 @@ Detalhes em `docs/COMANDAS.md` (seção Cozinha e impressão).
     recusa com 22023 se faltar estoque;
   - `public.set_role_permissions` e a policy `role_permissions_write`: quem não é proprietário só concede permissões
     que também tem.
+
+## 0052 — limite e desfazer do convite de funcionário (branch `fix/s6-staff-invite-limits`, não publicada)
+- Aditiva: uma tabela e duas funções novas; nada existente é alterado.
+- `private.staff_invites` (fora da API, RLS ligado, sem acesso para `anon`/`authenticated`): uma linha por convite por
+  e-mail que chega ao envio — `tenant_id`, `actor_id`, `user_id`, `status` (`reserved`, `linked`, `failed`,
+  `rolled_back`, `kept`), `created_at`, `finished_at`. **Não guarda e-mail.** Linhas com mais de 7 dias são apagadas na
+  reserva seguinte da mesma loja.
+- `public.service_reserve_staff_invite(tenant, actor)` → `jsonb`: confere `employees.manage` + plano com a identidade de
+  quem convida, trava a loja (`pg_advisory_xact_lock`) e recusa com `allowed=false`, `reason` (`hour`/`day`), `limit` e
+  `retry_after` (segundos) quando a loja já tem 10 convites na última hora ou 30 nas últimas 24 h.
+- `public.service_finish_staff_invite(reserva, user, resultado)` → `boolean`: fecha a reserva uma vez. Com
+  `rolled_back`, devolve `true` só se a conta foi criada depois da reserva, nunca entrou (`last_sign_in_at` nulo) e não
+  tem vínculo em `tenant_users`; senão registra `kept` e devolve `false`.
+- As duas só para `service_role` (Edge Function `staff-invite`).

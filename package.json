@@ -21,6 +21,7 @@
     "test:e2e:remote": "node --env-file=.env.local scripts/e2e-remote.mjs",
     "test:e2e:ops": "node --env-file=.env.local scripts/e2e-remote-ops.mjs",
     "test:billing": "bash scripts/db-test.sh >/dev/null && node --experimental-transform-types --no-warnings --import ./scripts/billing-sim/register.mjs scripts/billing-sim/run.mjs",
+    "test:invite": "bash scripts/db-test.sh >/dev/null && node --experimental-transform-types --no-warnings --import ./scripts/billing-sim/register.mjs scripts/staff-invite-sim/run.mjs",
     "test:ai": "bash scripts/db-test.sh >/dev/null && node --experimental-transform-types --no-warnings --import ./scripts/billing-sim/register.mjs scripts/ai-import-sim/run.mjs",
     "lint": "eslint ."
   },

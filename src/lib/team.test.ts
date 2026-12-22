@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accessMessage, accessWhatsappUrl, defaultRoleId, inviteErrorText, isValidEmail, pickerRoles, rolePreset, type TeamRole } from './team'
+import { accessMessage, accessWhatsappUrl, defaultRoleId, inviteErrorText, isValidEmail, waitText, pickerRoles, rolePreset, type TeamRole } from './team'
 
 const role = (key: string, name: string, extra: Partial<TeamRole> = {}): TeamRole =>
   ({ id: `id-${key}`, key, name, description: null, base_role: key, is_system: true, ...extra })
@@ -70,5 +70,17 @@ describe('validações e erros', () => {
     expect(inviteErrorText(403)).toMatch(/permissão/)
     expect(inviteErrorText(409)).toMatch(/convite/)
     expect(inviteErrorText(undefined)).toMatch(/conexão/)
+  })
+  it('limite de convites (429): explica o limite, quando tentar e a alternativa', () => {
+    expect(inviteErrorText(429, 300)).toBe('Esta loja atingiu o limite de convites por e-mail (10 por hora e 30 por dia). Tente de novo em 5 minutos. Quem já tem conta no ORDENA pode ser adicionado agora mesmo.')
+    expect(inviteErrorText(429, 75_000)).toMatch(/Tente de novo em 21 horas\./)
+    expect(inviteErrorText(429)).toMatch(/Tente de novo mais tarde\./)
+    expect(inviteErrorText(429, Number.NaN)).toMatch(/mais tarde/)
+  })
+  it('waitText: minutos e horas arredondados para cima', () => {
+    expect(waitText(1)).toBe('1 minuto')
+    expect(waitText(61)).toBe('2 minutos')
+    expect(waitText(3600)).toBe('1 hora')
+    expect(waitText(3601)).toBe('2 horas')
   })
 })
