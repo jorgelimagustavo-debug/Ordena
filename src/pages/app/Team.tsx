@@ -76,8 +76,9 @@ function Inner() {
         // conta inexistente: convite por e-mail via Edge Function (permissão e limite conferidos no servidor)
         const r = await supabase.functions.invoke<{ member_id?: string }>('staff-invite', { body: { tenant_id: tid, email, role_id: f.role_id, display_name: name } })
         if (r.error) {
-          const status = (r.error as { context?: { status?: number } }).context?.status
-          setInviteError(inviteErrorText(status))
+          const res = (r.error as { context?: { status?: number; headers?: Headers } }).context
+          const retry = Number(res?.headers?.get?.('Retry-After'))
+          setInviteError(inviteErrorText(res?.status, Number.isFinite(retry) ? retry : null))
           return null
         }
         return { kind: 'invited', memberId: r.data?.member_id ?? null, form: f, roleName: role?.name ?? '', baseRole: role?.base_role ?? '' }
