@@ -36,6 +36,12 @@ estoque e cupom (com bloqueio de linha) no servidor.
 ## Cabeçalhos HTTP (Vercel)
 `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options: DENY`, `Permissions-Policy`.
 
+`Content-Security-Policy-Report-Only` (pente-fino S3, branch `fix/s3-csp-report-only`, **só relata, não bloqueia**):
+scripts só do próprio site, sem `eval`; conexões só com o site e o Supabase do projeto (`https` e `wss`); imagens do
+site, `data:`, `blob:` e do Storage do Supabase; estilos do site e em linha (impressão e componentes); `object-src
+'none'`, `base-uri` e `form-action` restritos. Detalhes, testes e passos para virar bloqueio em
+`docs/PENTE_FINO_FASE2_S3.md`.
+
 ## Pontos a revisar no ambiente real
 - Rodar `get_advisors` (segurança e desempenho) do Supabase após aplicar as migrations.
 - Ativar proteção contra senhas vazadas e confirmação de e-mail no Auth.
