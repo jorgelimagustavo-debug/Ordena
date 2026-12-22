@@ -1,7 +1,8 @@
 # Webhook do Mercado Pago — estorno/chargeback (R2) e processamento recuperável (R3)
 
 Branch `fix/mp-webhook-r2-r3`, a partir do `main` `8fae200`. Riscos levantados na auditoria pós-publicação de
-22/12/2026. **Não publicado**: a migration 0053 e a Edge Function só vão para produção com autorização específica.
+22/12/2026. **Publicado em 22/12/2026** a partir do `main` `af227bf`: migration 0053 aplicada como versão
+`20261222191144` e `mercadopago-webhook` v22 (ver "Publicação em produção" abaixo).
 
 ## O que estava errado
 
@@ -138,7 +139,7 @@ Bateria completa no branch: `test:db` ALL OK, `test:billing` 145/145, `test:invi
 656/656 (UTC e São Paulo), typecheck ok, ESLint 0 erros, build ok. Não foi possível rodar `deno check` neste
 ambiente; o código da função é executado pelo simulador (Node com shim de Deno).
 
-## Publicação (quando autorizada) — ordem obrigatória
+## Publicação — ordem obrigatória (seguida em 22/12/2026)
 
 1. Conferir `list_migrations` (última = 0052) e fotografar hashes/advisors, como na 0052.
 2. `apply_migration` com o nome `ordena_0053_mp_webhook_recovery` (sem `db push`, sem 0048–0050).
@@ -149,6 +150,23 @@ ambiente; o código da função é executado pelo simulador (Node com shim de De
 5. Fumaça: `GET` → 405; `POST` sem assinatura → 401; reprocessamento sem token → 401;
    `admin_payment_webhook_health()` zerado; logs sem erros.
 6. `MP_REPROCESS_TOKEN` e agendador: só quando autorizados (o painel do Supabase pede o valor; nunca no GitHub).
+
+## Publicação em produção — 22/12/2026
+
+| Etapa | Resultado |
+|---|---|
+| Linha de base (19:09 UTC) | última migration `20261222170507` (0052), 49 migrations; hashes de funções, tabelas, políticas, cron, triggers e planos registrados |
+| Migration | `ordena_0053_mp_webhook_recovery` aplicada às 19:11:44 UTC, versão **`20261222191144`**, conteúdo idêntico ao de `af227bf` (sha256 `c5705f46…`); 0048–0050 não aplicadas |
+| Privilégios e RLS | RLS ligado; fila só leitura para administrador; sequência sem uso por `anon`/`authenticated`; `service_*` só `service_role`; `admin_*` sem `anon` |
+| Objetos antigos | funções, tabelas, políticas, cron, triggers e planos com hashes iguais aos da linha de base; dados inalterados |
+| Advisors | só +2 WARN (`admin_*`, de administrador por desenho) e +2 INFO de índice ainda não usado |
+| Cache do PostgREST | recarga automática; RPCs novas respondem 401 `42501` pela API |
+| Função | `mercadopago-webhook` v21 → **v22** às 19:15:45 UTC, `verify_jwt=false`, secrets e outras funções inalterados |
+| Fumaça | `GET` 405; `POST` sem assinatura 401; reprocessamento sem token 401 (e com token aleatório 401); notificação que não é de pagamento 200 |
+| Saúde e logs | `admin_payment_webhook_health()` zerado; logs da v22 só com o aviso esperado de assinatura ausente |
+
+Pendente: L2 (`MP_WEBHOOK_SECRET` alinhado e pagamento sandbox de ponta a ponta), agendador do reprocessamento,
+`MP_REPROCESS_TOKEN`, L1 (SMTP) e S1 (excluir `mp-diagnostic`).
 
 ## Reversão
 
