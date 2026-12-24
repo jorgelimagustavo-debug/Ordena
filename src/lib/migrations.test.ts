@@ -15,8 +15,8 @@ describe('migrations do repositório', () => {
       for (const p of here) expect(p.version).toBe(r.version)
     }
   })
-  it('a próxima migration vem depois da 0053 (dia seguinte à maior versão)', () => {
-    expect(nextMigration(files, 'exemplo')).toBe('20270103010000_ordena_0054_exemplo.sql')
+  it('a próxima migration vem depois da 0054 (dia seguinte à maior versão)', () => {
+    expect(nextMigration(files, 'exemplo')).toBe('20270104010000_ordena_0055_exemplo.sql')
   })
 })
 

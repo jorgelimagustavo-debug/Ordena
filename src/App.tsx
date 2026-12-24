@@ -10,6 +10,7 @@ import { RouteAnalytics } from '@/components/RouteAnalytics'
 import { ActionProvider } from '@/components/gates'
 import { AppShell } from '@/components/AppShell'
 import { useNexaMaster } from '@/lib/nexaMaster'
+import { LegalAcceptanceGate } from '@/components/LegalAcceptanceGate'
 
 const Home = lazy(() => import('@/pages/public/Home'))
 const Stores = lazy(() => import('@/pages/public/Stores'))
@@ -20,6 +21,9 @@ const ResetPassword = lazy(() => import('@/pages/public/Auth').then((m) => ({ de
 const ForgotPassword = lazy(() => import('@/pages/public/Auth').then((m) => ({ default: m.ForgotPassword })))
 const Privacy = lazy(() => import('@/pages/public/Legal').then((m) => ({ default: m.Privacy })))
 const Terms = lazy(() => import('@/pages/public/Legal').then((m) => ({ default: m.Terms })))
+const LegalIndex = lazy(() => import('@/pages/public/LegalCenter').then((m) => ({ default: m.LegalIndex })))
+const LegalDocPage = lazy(() => import('@/pages/public/LegalCenter').then((m) => ({ default: m.LegalDocPage })))
+const SubjectRequest = lazy(() => import('@/pages/public/LegalCenter').then((m) => ({ default: m.SubjectRequestPage })))
 const Onboarding = lazy(() => import('@/pages/public/Onboarding'))
 const TenantPicker = lazy(() => import('@/pages/public/TenantPicker'))
 const Storefront = lazy(() => import('@/pages/public/Storefront'))
@@ -91,7 +95,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   if (loading) return <Spinner />
   // leva junto a busca (ex.: ?conferir= do QR do talão) para voltar ao mesmo ponto depois do login
   if (!session) return <Navigate to={`/entrar?next=${encodeURIComponent(location.pathname + location.search)}`} replace />
-  return <>{children}</>
+  return <LegalAcceptanceGate>{children}</LegalAcceptanceGate>
 }
 
 function RequireMaster({ children }: { children: ReactNode }) {
@@ -153,6 +157,9 @@ export default function App() {
               <Route path="/pedido/:token" element={<OrderTracking />} />
               <Route path="/privacidade" element={<Privacy />} />
               <Route path="/termos" element={<Terms />} />
+              <Route path="/legal" element={<LegalIndex />} />
+              <Route path="/legal/:slug" element={<LegalDocPage />} />
+              <Route path="/privacidade/solicitar" element={<SubjectRequest />} />
               <Route path="/onboarding" element={<RequireAuth><Onboarding /></RequireAuth>} />
               <Route path="/app" element={<RequireAuth><TenantPicker /></RequireAuth>} />
               <Route path="/app/:slug" element={<RequireAuth><TenantRoute /></RequireAuth>}>
